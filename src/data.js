@@ -40,7 +40,9 @@ const TASKS={
   if(id)try{files=await docFiles(id,part)}catch(e){}
   const b0=bbox(U),c=mid(b0),W=[c[0]-260,c[1]-200,c[0]+260,c[1]+200];let around=[];try{around=(await wfs('wfs_du:zone_urba',{b:W})).map(f=>({code:f.properties.libelle,type:f.properties.typezone,P:polys(f.geometry)}))}catch(e){around=res['zone-urba'].map(f=>({code:f.properties.libelle,type:f.properties.typezone,P:polys(f.geometry).map(p=>p.map(r=>r.map(fwd)))}))}
   const mun=(res.municipality[0]||{}).properties||{};
-  return()=>{S.plu={rnu:mun.is_rnu===true,zones,docType:doc.du_type||'',docName:doc.grid_title||mun.name||'',id,part,files,around,ko,
+  // communes d'un PLU intercommunal : pour écarter les règles propres aux autres communes
+  let communes=[];{const m=part.match(/^DU_(\d{9})/);if(m)try{communes=(await wfs('BDTOPO_V3:commune',{cql:`codes_siren_des_epci LIKE '%${m[1]}%'`,max:1000})).map(f=>f.properties.nom_officiel).filter(Boolean)}catch(e){}}
+  return()=>{S.plu={communes,com:mun.name||S.parcels[0]?.commune||'',rnu:mun.is_rnu===true,zones,docType:doc.du_type||'',docName:doc.grid_title||mun.name||'',id,part,files,around,ko,
    presc:conv([...res['prescription-surf'],...res['prescription-lin'],...res['prescription-pct']],p=>[p.typepsc,p.stypepsc].filter(Boolean).join('-')),
    info:conv([...res['info-surf'],...res['info-lin'],...res['info-pct']],p=>[p.typeinf,p.stypeinf].filter(Boolean).join('-')),
    sup:conv([...res['assiette-sup-s'],...res['assiette-sup-l'],...res['assiette-sup-p']],p=>(p.suptype||'').toUpperCase())};
