@@ -1,0 +1,12 @@
+import fs from 'fs';import esbuild from 'esbuild';
+const r=f=>fs.readFileSync(new URL(f,import.meta.url),'utf8'), safe=s=>s.replace(/<\/script/gi,'<\\/script').replace(/\/\/# sourceMappingURL.*$/gm,'');
+const css=r('node_modules/leaflet/dist/leaflet.css').replace(/url\(images[^)]*\)/g,'none')+r('src/style.css');
+const js=['node_modules/leaflet/dist/leaflet.js','node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/proj4/dist/proj4.js','node_modules/fflate/umd/index.js','src/geo.js','src/data.js','src/pdf.js','src/app.js'];
+let h=r('src/index.html').replace('/*CSS*/',()=>css).replace('<!--JS-->',()=>js.map(f=>'<script>'+safe(esbuild.transformSync(r(f),{target:['es2018'],minifyWhitespace:f.startsWith('node_modules'),charset:'utf8'}).code)+'</script>').join('\n'));
+fs.writeFileSync(new URL('ACDM-Faisabilite.html',import.meta.url),h);console.log((h.length/1e6).toFixed(2)+' Mo');
+
+// version en ligne (dossier docs/, publié par GitHub Pages ou tout hébergeur)
+fs.mkdirSync(new URL('docs/',import.meta.url),{recursive:true});const w=(f,c)=>fs.writeFileSync(new URL('docs/'+f,import.meta.url),c);
+w('index.html',h.replace('<!--WEB-->','<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">'));
+w('manifest.webmanifest',JSON.stringify({name:'ACDM – Études de faisabilité',short_name:'Faisabilité',lang:'fr',start_url:'./',display:'standalone',background_color:'#f4f5f5',theme_color:'#1d2126',icons:[{src:'icon.png',sizes:'512x512',type:'image/png'}]}));
+w('robots.txt','User-agent: *\nDisallow: /\n');w('.nojekyll','');

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACDM Architecture – Études de faisabilité</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1d2126"><!--WEB-->
+<style>/*CSS*/</style></head><body>
+<header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span>
+<button id="bOpen">Ouvrir</button><button id="bSave">Enregistrer</button><button id="bCfg">Réglages</button></header>
+<aside>
+<div class="search">
+ <div class="seg"><button id="mA" class="on">Adresse</button><button id="mP">N° de parcelle</button></div>
+ <div id="fA"><div class="row"><div class="ac"><input id="qA" aria-label="Adresse du terrain" placeholder="12 rue des Lilas, Bordeaux" autocomplete="off" enterkeyhint="search"><ul id="lA"></ul></div><button type="button" id="bA" class="pri fix">Chercher</button></div></div>
+ <div id="blk" class="err" role="alert"><b>Le logiciel n'a pas pu démarrer.</b> Ce fichier est probablement ouvert dans un aperçu (Claude, messagerie, téléphone). Enregistrez-le sur votre ordinateur, puis faites un clic droit dessus et « Ouvrir avec » Chrome, Edge ou Firefox.<span id="why"></span></div>
+ <div id="fP" hidden><div class="row"><div class="ac" style="flex:2.4"><label>Commune ou identifiant complet<input id="qC" autocomplete="off" placeholder="Bordeaux"></label><ul id="lC"></ul></div>
+ <label>Section<input id="qS" placeholder="AB"></label><label>Numéro<input id="qN" placeholder="123"></label><button type="button" id="bP" class="pri fix">Chercher</button></div></div>
+ <p id="msg" class="mut" role="status">Saisissez une adresse ou une parcelle. Cliquez ensuite sur le plan pour ajouter ou retirer des parcelles voisines.</p>
+</div>
+<nav id="tabs"><button data-t="ter" class="on">Terrain</button><button data-t="plu">PLU</button><button data-t="top">Relief</button><button data-t="pho">Photos</button><button data-t="fai">Faisabilité</button><button data-t="dos">Dossier</button></nav>
+<section id="ter" class="on"></section><section id="plu"></section><section id="top"></section>
+<section id="pho"><h2>Photographies du site</h2><div class="row"><button id="bSV">Importer Street View</button><button id="bPX">Importer Panoramax</button></div>
+<p id="phoMsg" class="mut"></p><div class="drop" id="drop">Glissez vos photos ici, collez une capture d'écran (Ctrl+V) ou <button id="bF">choisissez des fichiers</button><input type="file" id="fF" accept="image/*" multiple hidden></div><div id="phoL" class="ph"></div></section>
+<section id="fai"></section><section id="dos"></section>
+</aside><div id="map"></div>
+<dialog id="cfg"><h2>Réglages</h2><p><label>Clé Google Maps Platform (API « Street View Static »)<input id="cK" autocomplete="off"></label></p>
+<p class="mut">La clé reste enregistrée dans ce navigateur. Sans clé, le logiciel ouvre Street View dans un onglet et vous collez vos captures.</p>
+<p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
+<div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
+<input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
+<script>window.onerror=function(m,f,l){var w=document.getElementById("why");if(w&&!window.acdmOk)w.textContent=" Détail technique : "+m+" (ligne "+l+"). Navigateur : "+navigator.userAgent}</script>
+<!--JS-->
+</body></html>
