@@ -114,6 +114,17 @@ function dosUI(){const run=Object.values(S.st).some(s=>s.s==='run');return`<h2>P
  <h2>Extrait officiel</h2><p>${a('https://www.cadastre.gouv.fr/scpc/accueil.do','Demander l\'extrait sur cadastre.gouv.fr')}</p><p class="mut">La planche produite ici reprend les données du plan cadastral mais n'a pas valeur d'extrait officiel.</p>`}
 const off=new Set();
 document.addEventListener('input',e=>{const f=e.target.dataset?.f;if(f){const[o,k]=f.split('.');S[o][k]=e.target.value;if(o==='rules'){if(S.auto[k]){delete S.auto[k];const b=$('src-'+k);if(b)b.textContent='saisi',b.className='mut'}if(k==='sc')collect(['cad']);else{capUI();clearTimeout(deb2);deb2=setTimeout(drawEnv,300)}}}const c=e.target.dataset?.cap;if(c)S.photos[c].cap=e.target.value;const s=e.target.dataset?.sh;if(s)e.target.checked?off.delete(s):off.add(s)});let deb2;
+// planche affichée dans le logiciel : bouton Retour, touche Échap ou retour du navigateur
+let vw=null;
+async function drawView(){const v=vw,p=v.page,z=++v.n,b=p.getViewport({scale:1}),fit=($('vC').clientWidth-28)/b.width,css=fit*v.z,r=Math.min(window.devicePixelRatio||1,2),k=Math.min(css*r,Math.sqrt(16e6/(b.width*b.height))),q=p.getViewport({scale:k}),c=document.createElement('canvas');c.width=q.width;c.height=q.height;c.style.width=b.width*css+'px';c.style.height=b.height*css+'px';
+ await p.render({canvasContext:c.getContext('2d'),viewport:q}).promise;if(vw!==v||z!==v.n)return;const e=$('vC'),x=(e.scrollLeft+e.clientWidth/2)/(e.scrollWidth||1),y=(e.scrollTop+e.clientHeight/2)/(e.scrollHeight||1);e.replaceChildren(c);e.scrollLeft=x*e.scrollWidth-e.clientWidth/2;e.scrollTop=v.seen?y*e.scrollHeight-e.clientHeight/2:0;v.seen=1}
+async function view(blob,name,title){let t;try{pdfInit();t=pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),verbosity:0});const page=await(await t.promise).getPage(1);vw={blob,name,page,t,z:1,n:0,from:document.activeElement};$('vT').textContent=title;$('vC').replaceChildren();$('vw').hidden=false;history.pushState({vw:1},'');await drawView();$('vR').focus()}
+ catch(e){console.error(e);if(!$('vw').hidden)history.back();else t?.destroy();save(blob,name)}}
+const closeView=()=>{if(!vw)return;const v=vw;vw=null;$('vw').hidden=true;$('vC').replaceChildren();v.t.destroy();v.from?.focus?.()};
+addEventListener('popstate',closeView);addEventListener('keydown',e=>{if(e.key==='Escape'&&vw)history.back()});
+$('vR').onclick=()=>history.back();$('vD').onclick=()=>save(vw.blob,vw.name);
+const zoom=f=>{vw.z=Math.min(6,Math.max(1,vw.z*f));drawView()};$('vP').onclick=()=>zoom(1.5);$('vM').onclick=()=>zoom(1/1.5);
+let vwT;addEventListener('resize',()=>{clearTimeout(vwT);vwT=setTimeout(()=>vw&&drawView(),200)});
 const save=(data,name,type)=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type})),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 const slug=()=>('Faisabilite_'+(S.project.num?S.project.num+'_':'')+(S.project.name||addrTxt()||'terrain')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'_').slice(0,80);
 const keys=()=>Object.keys(SHEETS).filter(k=>!off.has(k)&&(k!=='pho'||S.photos.length));
@@ -124,8 +135,8 @@ let work=false;
 document.addEventListener('click',async e=>{const d=e.target.dataset||{};
  if(d.rm!=null){S.parcels.splice(+d.rm,1);changed()}if(d.re)collect([d.re]);if(d.rok){for(const f in S.auto)S.auto[f].ok=true;paintReg()}if(d.rv!=null&&d.rk){const c=S.regl.cand[d.rk][+d.rv];S.rules[d.rk]=String(c.v);S.auto[d.rk]={p:c.p,plan:!!c.plan,lab:c.lab,ok:true};paintReg();capUI();drawEnv()}if(d.rgo)startRegl(true);if(d.rstop)rCtl?.abort();if(d.delph!=null){S.photos.splice(+d.delph,1);phoUI()}
  if(e.target.id==='bCon'){conL.addTo(map)}
- if(!(d.pdf||d.dl)||work)return;work=true;let win;try{
-  if(d.pdf){win=window.open('','_blank');const b=(await build([d.pdf])).output('blob');if(win)win.location=URL.createObjectURL(b);else save(b,slug()+'_'+d.pdf+'.pdf')}
+ if(!(d.pdf||d.dl)||work)return;work=true;try{
+  if(d.pdf)await view((await build([d.pdf])).output('blob'),slug()+'_'+d.pdf+'.pdf',SHEETS[d.pdf].n);
   if(d.dl==='pdf'){const ks=keys();if(!ks.length)toast('Cochez au moins une planche.');else save((await build(ks)).output('blob'),slug()+'.pdf')}
   if(d.dl==='csv')save('\ufeff'+csv(),slug()+'_topo.csv','text/csv');if(d.dl==='dxf')save(makeDxf(false),slug()+'.dxf','application/dxf');if(d.dl==='dxfcc')save(makeDxf(true),slug()+'_CC'+ccZone(inv(center())[1])+'.dxf','application/dxf');
   if(d.dl==='zip'){const enc=new TextEncoder,o={},ko=[],n=slug(),ks=keys();o[n+'.pdf']=new Uint8Array((await build(ks.length?ks:['syn'])).output('arraybuffer'));o['CAO/'+n+'_'+crs+'.dxf']=makeDxf(false);if(crs===2154)o['CAO/'+n+'_CC'+ccZone(inv(center())[1])+'.dxf']=makeDxf(true);if(S.topo)o['Topographie/points.csv']=enc.encode('\ufeff'+csv());
@@ -134,7 +145,7 @@ document.addEventListener('click',async e=>{const d=e.target.dataset||{};
    for(const[u,f]of L){toast('Règlement du PLU : '+f+'…',0);try{const r=await get(u,{ms:90000},1),b=new Uint8Array(await r.arrayBuffer());if(b[0]!==37)throw 0;o['PLU/'+f.split('/').pop().replace(/[^\w.-]+/g,'_')]=b}catch(x){ko.push(f)}}
    if(S.risk)try{o['Risques/rapport_georisques.pdf']=new Uint8Array(await(async()=>{for(let i=0;;i++)try{return await(await get(S.risk.pdf,{ms:20000},1)).arrayBuffer()}catch(e){if(i>1)throw e;await wait(2000)}})())}catch(x){ko.push('rapport Géorisques')}
    o['etude.json']=enc.encode(proj());save(fflate.zipSync(o,{level:1}),n+'.zip','application/zip');toast(ko.length?'Dossier créé. À télécharger depuis l\'onglet PLU : '+ko.join(', '):'Dossier créé.',ko.length?14000:4000)}
- }catch(x){console.error(x);win?.close();toast('Échec : '+x.message,9000)}work=false});
+ }catch(x){console.error(x);toast('Échec : '+x.message,9000)}work=false});
 // ---- photos
 function phoUI(){if($('phoL').contains(document.activeElement)&&document.activeElement.dataset.cap)return;$('phoL').innerHTML=S.photos.map((p,i)=>`<figure><img src="${esc(p.src)}" alt="${esc(p.cap||'Photographie '+(i+1))}"><input data-cap="${i}" value="${esc(p.cap)}" placeholder="Légende" aria-label="Légende de la photo ${i+1}"><div class="t"><span>${esc(p.by||'')}</span><button class="x" data-delph="${i}" aria-label="Retirer la photo ${i+1}">✕</button></div></figure>`).join('')}
 async function files(l){for(const f of l)if(/^image\//.test(f.type))try{S.photos.push({...await shrink(await b64(f)),cap:'',by:''})}catch(e){toast('Image illisible : '+f.name)}phoUI()}

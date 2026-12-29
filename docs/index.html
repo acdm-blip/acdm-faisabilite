@@ -707,6 +707,7 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 .leaflet-container{font:inherit}.plab{background:none;border:0;box-shadow:none;font-weight:700;color:var(--acc);text-shadow:0 0 3px #fff,0 0 3px #fff}.plab:before{display:none}
 @media(max-width:900px){body{display:block;height:auto}aside{border:0}#map{height:55vh}header{flex-wrap:wrap}header .sub{display:none}}
 .sm{padding:3px 8px;font-size:12.5px;margin:0 2px 4px 0}.rt{width:100%;border-collapse:collapse;font-size:13.5px}.rt td{padding:4px 6px 4px 0;vertical-align:middle;border:0}.rt .g td{border-top:1px solid var(--line)}.rt input{width:74px;padding:6px 8px;margin:0}.rt .u{width:18px}.rt td[id]{white-space:nowrap;text-align:right}
+#vw{position:fixed;inset:0;z-index:3000;background:#5b6167;display:flex;flex-direction:column}#vw[hidden]{display:none}.vb{display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--ink);color:#fff}.vb .sp{flex:1}.vb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vb button{background:transparent;color:#fff;border-color:#6d747c;white-space:nowrap}#vR{background:#fff;color:var(--ink)}#vC{flex:1;overflow:auto;padding:14px}#vC canvas{display:block;margin:0 auto;background:#fff}
 </style></head><body>
 <header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span>
 <button id="bOpen">Ouvrir</button><button id="bSave">Enregistrer</button><button id="bCfg">Réglages</button></header>
@@ -729,6 +730,7 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 <p class="mut">La clé reste enregistrée dans ce navigateur. Sans clé, le logiciel ouvre Street View dans un onglet et vous collez vos captures.</p>
 <p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
 <div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
+<div id="vw" hidden role="dialog" aria-label="Planche"><div class="vb"><button id="vR">← Retour</button><b id="vT"></b><span class="sp"></span><button id="vM" aria-label="Réduire">−</button><button id="vP" aria-label="Agrandir">+</button><button id="vD">Télécharger</button></div><div id="vC"></div></div>
 <input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
 <script>window.onerror=function(m,f,l){var w=document.getElementById("why");if(w&&!window.acdmOk)w.textContent=" Détail technique : "+m+" (ligne "+l+"). Navigateur : "+navigator.userAgent}</script>
 <script>/* @preserve
@@ -1769,10 +1771,13 @@ function fromPlan(presc) {
 }
 const PLAN_K = { emp: ["38"], hau: ["39"], voi: ["15", "40"], lim: ["15", "40"], ptt: ["43"], sta: ["44"] };
 let pdfWk = null;
-async function readPdf(url, step, ctl) {
-  var _a;
+const pdfInit = () => {
   if (!pdfWk) pdfWk = URL.createObjectURL(new Blob([document.getElementById("pdfworker").textContent], { type: "text/javascript" }));
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWk;
+};
+async function readPdf(url, step, ctl) {
+  var _a;
+  pdfInit();
   const r = await fetch(url.replace(/#.*$/, ""), { signal: ctl.signal });
   if (!r.ok) throw new Error("le règlement n'a pas pu être téléchargé (erreur " + r.status + ")");
   const parts = [];
@@ -2973,6 +2978,68 @@ document.addEventListener("input", (e) => {
   if (s) e.target.checked ? off.delete(s) : off.add(s);
 });
 let deb2;
+let vw = null;
+async function drawView() {
+  const v = vw, p = v.page, z = ++v.n, b = p.getViewport({ scale: 1 }), fit = ($("vC").clientWidth - 28) / b.width, css = fit * v.z, r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(css * r, Math.sqrt(16e6 / (b.width * b.height))), q = p.getViewport({ scale: k }), c = document.createElement("canvas");
+  c.width = q.width;
+  c.height = q.height;
+  c.style.width = b.width * css + "px";
+  c.style.height = b.height * css + "px";
+  await p.render({ canvasContext: c.getContext("2d"), viewport: q }).promise;
+  if (vw !== v || z !== v.n) return;
+  const e = $("vC"), x = (e.scrollLeft + e.clientWidth / 2) / (e.scrollWidth || 1), y = (e.scrollTop + e.clientHeight / 2) / (e.scrollHeight || 1);
+  e.replaceChildren(c);
+  e.scrollLeft = x * e.scrollWidth - e.clientWidth / 2;
+  e.scrollTop = v.seen ? y * e.scrollHeight - e.clientHeight / 2 : 0;
+  v.seen = 1;
+}
+async function view(blob, name, title) {
+  let t;
+  try {
+    pdfInit();
+    t = pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), verbosity: 0 });
+    const page = await (await t.promise).getPage(1);
+    vw = { blob, name, page, t, z: 1, n: 0, from: document.activeElement };
+    $("vT").textContent = title;
+    $("vC").replaceChildren();
+    $("vw").hidden = false;
+    history.pushState({ vw: 1 }, "");
+    await drawView();
+    $("vR").focus();
+  } catch (e) {
+    console.error(e);
+    if (!$("vw").hidden) history.back();
+    else t == null ? void 0 : t.destroy();
+    save(blob, name);
+  }
+}
+const closeView = () => {
+  var _a, _b;
+  if (!vw) return;
+  const v = vw;
+  vw = null;
+  $("vw").hidden = true;
+  $("vC").replaceChildren();
+  v.t.destroy();
+  (_b = (_a = v.from) == null ? void 0 : _a.focus) == null ? void 0 : _b.call(_a);
+};
+addEventListener("popstate", closeView);
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && vw) history.back();
+});
+$("vR").onclick = () => history.back();
+$("vD").onclick = () => save(vw.blob, vw.name);
+const zoom = (f) => {
+  vw.z = Math.min(6, Math.max(1, vw.z * f));
+  drawView();
+};
+$("vP").onclick = () => zoom(1.5);
+$("vM").onclick = () => zoom(1 / 1.5);
+let vwT;
+addEventListener("resize", () => {
+  clearTimeout(vwT);
+  vwT = setTimeout(() => vw && drawView(), 200);
+});
 const save = (data, name, type) => {
   const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), l = document.createElement("a");
   l.href = u;
@@ -3026,14 +3093,8 @@ document.addEventListener("click", async (e) => {
   }
   if (!(d.pdf || d.dl) || work) return;
   work = true;
-  let win;
   try {
-    if (d.pdf) {
-      win = window.open("", "_blank");
-      const b = (await build([d.pdf])).output("blob");
-      if (win) win.location = URL.createObjectURL(b);
-      else save(b, slug() + "_" + d.pdf + ".pdf");
-    }
+    if (d.pdf) await view((await build([d.pdf])).output("blob"), slug() + "_" + d.pdf + ".pdf", SHEETS[d.pdf].n);
     if (d.dl === "pdf") {
       const ks = keys();
       if (!ks.length) toast("Cochez au moins une planche.");
@@ -3078,7 +3139,6 @@ document.addEventListener("click", async (e) => {
     }
   } catch (x) {
     console.error(x);
-    win == null ? void 0 : win.close();
     toast("Échec : " + x.message, 9e3);
   }
   work = false;

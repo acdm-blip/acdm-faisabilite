@@ -24,6 +24,7 @@
 <p class="mut">La clé reste enregistrée dans ce navigateur. Sans clé, le logiciel ouvre Street View dans un onglet et vous collez vos captures.</p>
 <p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
 <div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
+<div id="vw" hidden role="dialog" aria-label="Planche"><div class="vb"><button id="vR">← Retour</button><b id="vT"></b><span class="sp"></span><button id="vM" aria-label="Réduire">−</button><button id="vP" aria-label="Agrandir">+</button><button id="vD">Télécharger</button></div><div id="vC"></div></div>
 <input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
 <script>window.onerror=function(m,f,l){var w=document.getElementById("why");if(w&&!window.acdmOk)w.textContent=" Détail technique : "+m+" (ligne "+l+"). Navigateur : "+navigator.userAgent}</script>
 <!--JS-->

@@ -63,8 +63,8 @@ function fromPlan(presc){const o={};for(const x of presc||[]){if(x.pct!=null&&x.
  return o}
 const PLAN_K={emp:['38'],hau:['39'],voi:['15','40'],lim:['15','40'],ptt:['43'],sta:['44']};
 // lecture du PDF dans le navigateur
-let pdfWk=null;
-async function readPdf(url,step,ctl){if(!pdfWk)pdfWk=URL.createObjectURL(new Blob([document.getElementById('pdfworker').textContent],{type:'text/javascript'}));pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWk;
+let pdfWk=null;const pdfInit=()=>{if(!pdfWk)pdfWk=URL.createObjectURL(new Blob([document.getElementById('pdfworker').textContent],{type:'text/javascript'}));pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWk;};
+async function readPdf(url,step,ctl){pdfInit();
  const r=await fetch(url.replace(/#.*$/,''),{signal:ctl.signal});if(!r.ok)throw new Error('le règlement n\'a pas pu être téléchargé (erreur '+r.status+')');const parts=[];let n=0,tot=+r.headers.get('content-length')||0;
  if(r.body?.getReader){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;step('Téléchargement du règlement : '+(n/1e6).toFixed(0)+(tot?' / '+(tot/1e6).toFixed(0):'')+' Mo')}}else parts.push(new Uint8Array(await r.arrayBuffer()));
  let data=new Uint8Array(await new Blob(parts).arrayBuffer());parts.length=0;const task=pdfjsLib.getDocument({data,verbosity:0,disableFontFace:true}),d=await task.promise,o=[];
