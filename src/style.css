@@ -41,3 +41,4 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 .leaflet-control-layers-toggle{width:auto!important;height:auto!important;padding:6px 10px;font:13px inherit;color:var(--ink)!important;text-decoration:none}.leaflet-control-layers-toggle:after{content:'Calques'}
 .leaflet-container{font:inherit}.plab{background:none;border:0;box-shadow:none;font-weight:700;color:var(--acc);text-shadow:0 0 3px #fff,0 0 3px #fff}.plab:before{display:none}
 @media(max-width:900px){body{display:block;height:auto}aside{border:0}#map{height:55vh}header{flex-wrap:wrap}header .sub{display:none}}
+.sm{padding:3px 8px;font-size:12.5px;margin:0 2px 4px 0}.rt{width:100%;border-collapse:collapse;font-size:13.5px}.rt td{padding:4px 6px 4px 0;vertical-align:middle;border:0}.rt .g td{border-top:1px solid var(--line)}.rt input{width:74px;padding:6px 8px;margin:0}.rt .u{width:18px}.rt td[id]{white-space:nowrap;text-align:right}

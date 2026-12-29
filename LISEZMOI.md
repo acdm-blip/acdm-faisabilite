@@ -13,3 +13,5 @@ Photos : Google Street View Static API (clé requise) et Panoramax.
 ## Version en ligne
 `npm run build` met à jour `docs/`, le site complet. GitHub Pages : Settings > Pages > Deploy from a branch > `main` / `docs`.
 Aucune étude, photo ni clé n'est stockée dans ce dépôt : tout reste dans le navigateur de l'utilisateur.
+
+Règles d'urbanisme : l'onglet Faisabilité lit le règlement PDF du Géoportail et remplit les valeurs principales de la zone (emprise, hauteur, reculs, pleine terre, stationnement) avec leur page. Lecture automatique à vérifier. Code : `src/regl.js`.
