@@ -102,12 +102,12 @@ async function panoramax(){const T=inv(center()),b=bbox(union()),m=35,a=inv([b[0
  for(const o of l){if(out.length>=6||bad>5)break;if(out.some(x=>Math.hypot(x.q[0]-o.q[0],x.q[1]-o.q[1])<10))continue;const s=o.f.assets?.sd?.href||o.f.assets?.hd?.href;if(!s)continue;try{const im=await shrink(await b64(await(await get(s,{ms:20000},1)).blob()),1600,o.pan?180+o.h-o.az:null);out.push({...im,q:o.q,cap:'Vue vers le terrain',pos:o.p,head:o.pan?o.h:o.az,by:'Panoramax, '+(o.f.providers?.[0]?.name||'contributeur')+', '+o.date.slice(0,10)+(o.f.properties.license?', '+o.f.properties.license:'')})}catch(x){bad++}}
  if(!out.length&&bad)throw new Error('photos momentanément indisponibles');return out.map(({q,...r})=>r)}
 // recul sur limites : le plus grand du minimum fixe et de la fraction de hauteur (ex. H/2)
-const reculLim=()=>{const r=S.rules,H=+r.h||(+r.niv||0)*3;return Math.max(+r.rl||0,+r.rh>0?H/+r.rh:0)};
+const reculLim=()=>{const r=S.rules,H=+r.hf||+r.h||(+r.niv||0)*3;return Math.max(+r.rl||0,+r.rh>0?H/+r.rh:0)};
 // calcul de capacité
 function capacity(){const r=S.rules,n=k=>r[k]===''||r[k]==null||isNaN(+r[k])?null:+r[k],A=surf();if(!S.parcels.length)return null;
  const env=S.bd?.length&&(n('rv')!=null||n('rl')!=null||reculLim()>0)?envelope(S.parcels,S.bd,n('rv')||0,reculLim()):null,k2=local(center()).k**2;if(env)env.area/=k2;
  const cand=[['Terrain entier',A]];if(n('ces')!=null)cand.push(['Emprise au sol maximale du PLU',A*n('ces')/100]);if(n('pt')!=null)cand.push(['Emprise maximale hors pleine terre',A*(1-n('pt')/100)]);if(env)cand.push(['Reculs sur voie et limites'+(n('rl')==null&&!reculLim()?' (limites : non renseigné)':n('rv')==null?' (voie : non renseigné)':''),Math.min(env.area,A)]);
- const lim=cand.reduce((a,b)=>b[1]<a[1]?b:a),constrained=cand.length>1,lev=n('niv')??(n('h')!=null?Math.max(1,Math.floor(n('h')/3)):null);
+ const lim=cand.reduce((a,b)=>b[1]<a[1]?b:a),constrained=cand.length>1,lev=n('niv')??((n('hf')??n('h'))!=null?Math.max(1,Math.floor((n('hf')??n('h'))/3)):null);
  const sdp=constrained&&lev?lim[1]*lev*(n('kp')??85)/100:null,shab=sdp?sdp*(n('ks')??92)/100:null,log=shab&&n('sl')?Math.floor(shab/n('sl')):null;
  const pts=S.ctx.bat.length?sample(union(),2500):[],bb=S.ctx.bat.map(b=>({P:b.P,b:bbox(b.P)})),ex=pts.length?pts.filter(p=>bb.some(b=>inB(p,b.b)&&inP(p,b.P))).length/pts.length*A:0;
  return{A,env,cand,lim,constrained,lev,sdp,shab,log,park:log!=null&&n('st')!=null?Math.ceil(log*n('st')):null,exist:ex,pt:n('pt')!=null?A*n('pt')/100:null}}
