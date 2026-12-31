@@ -4640,7 +4640,7 @@ const live = () => {
   });
 };
 </script>
-<script>const PAY = { herbe: "#eef5ed", hach: "#cbdfc8", arbre: "#a6d56c", massif: "#8fc060", trait: "#23281f", lot: "#9db59a", fond: "#ebf1ea", parc: "#b4c6b3", lim: "#e0201b", env: "#2438d6", sol: "#e4e0db", ombre: "#1c1c1c" };
+<script>const PAY = { herbe: "#eef5ed", hach: "#cbdfc8", arbre: "#a6d56c", trait: "#23281f", lot: "#9db59a", fond: "#ebf1ea", parc: "#b4c6b3", lim: "#e0201b", env: "#2438d6", sol: "#e4e0db", ombre: "#1c1c1c" };
 const TOIT = ["#ffffff", "#e3e3e3"];
 const alea = (n) => {
   const x = Math.sin(n * 127.1 + 11.7) * 43758.5453;
@@ -4711,10 +4711,6 @@ const entailles = (a) => Array.from({ length: 13 }, (_, i) => {
   const t = (i + alea(a.k + i * 3.1) * 0.7) * Math.PI * 2 / 13, q = a.r * (0.5 + 0.35 * alea(a.k * 2.3 + i)), w = 0.06;
   return [[a.x + a.r * Math.cos(t - w), a.y + a.r * Math.sin(t - w)], [a.x + q * Math.cos(t), a.y + q * Math.sin(t)], [a.x + a.r * Math.cos(t + w), a.y + a.r * Math.sin(t + w)]];
 });
-const buisson = (x, y, a, l, w, k) => Array.from({ length: 40 }, (_, i) => {
-  const t = i * Math.PI / 20, q = 0.84 + 0.16 * Math.abs(Math.sin(t * 4 + k)), u = l / 2 * q * Math.cos(t), v = w / 2 * q * Math.sin(t), [c, s] = [Math.cos(a), Math.sin(a)];
-  return [x + u * c - v * s, y + u * s + v * c];
-});
 const fleche = (p, d, t) => [[p[0] + d[0] * t, p[1] + d[1] * t], [p[0] - d[1] * t * 0.6, p[1] + d[0] * t * 0.6], [p[0] + d[1] * t * 0.6, p[1] - d[0] * t * 0.6]];
 function fleches(els) {
   const o = [], res = els.filter((e) => e.t === "vo" || e.t === "pk" || e.t === "rt"), vu = [];
@@ -4740,7 +4736,7 @@ const memP = /* @__PURE__ */ new Map();
 function paysage(els) {
   const cle = JSON.stringify([els, T.c, T.A, HP.pay, HP.da, HP.keep]);
   if (memP.has(cle)) return memP.get(cle);
-  const b = bbox(T.P), E = [...els, ...keepOld(T, HP)], bat = E.filter((e) => e.t === "col" || e.t === "ind" || e.t === "old"), dur = E.filter((e) => e.t === "pk" || e.t === "vo" || e.t === "rt"), lots = E.filter((e) => e.t === "ind"), out = { arbres: [], massifs: [] };
+  const b = bbox(T.P), E = [...els, ...keepOld(T, HP)], bat = E.filter((e) => e.t === "col" || e.t === "ind" || e.t === "old"), dur = E.filter((e) => e.t === "pk" || e.t === "vo" || e.t === "rt"), lots = E.filter((e) => e.t === "ind"), out = { arbres: [] };
   const mind = (l, p, f) => {
     let d = 1 / 0;
     for (const e of l) {
@@ -4774,18 +4770,6 @@ function paysage(els) {
       if (bruit(c.p) < (c.l < 5 ? 0.36 : c.u < 3.4 ? 0.5 : 0.6) || c.l < Math.max(2, r) || c.u < 1.3 || out.arbres.some((a) => Math.hypot(a.x - c.p[0], a.y - c.p[1]) < ec) || dLot(c.p) < r - 0.6 || dBat(c.p) < r + 1) continue;
       out.arbres.push({ x: c.p[0], y: c.p[1], r, k: c.k % 7 });
     }
-    const a0 = (els.find((e) => e.t === "col" || e.t === "ind") || els.find((e) => e.a != null) || { a: 0 }).a;
-    for (const c of [...C].sort((a, z) => (a.u < 2.4 ? 0 : 1) + a.h - (z.u < 2.4 ? 0 : 1) - z.h)) {
-      if (out.massifs.some((m) => Math.hypot(m.x - c.p[0], m.y - c.p[1]) < 6.5) || out.arbres.some((a) => Math.hypot(a.x - c.p[0], a.y - c.p[1]) < a.r + 1)) continue;
-      const l = 3 + alea(c.k + 2.1) * 2, w = 1.5 + alea(c.k + 8.9) * 0.6;
-      for (const a of [a0, a0 + Math.PI / 2]) {
-        const P = buisson(...c.p, a, l, w, c.k % 5);
-        if (P.every((q, i) => i % 4 || inP(q, T.P) && bord(q) > 0.5 && dBat(q) > 0.8 && dDur(q) > 0.35 && dLot(q) > 0.3 && out.arbres.every((t) => Math.hypot(t.x - q[0], t.y - q[1]) > t.r + 0.2))) {
-          out.massifs.push({ x: c.p[0], y: c.p[1], P });
-          break;
-        }
-      }
-    }
   }
   if (memP.size > 5) memP.delete(memP.keys().next().value);
   memP.set(cle, out);
@@ -4796,7 +4780,7 @@ const svgHerbe = (cid) => `<defs><pattern id="hz${cid}" width=".8" height=".8" p
 const svgOmbres = (els) => `<g opacity=".36" pointer-events="none">${els.filter((e) => e.t === "col" || e.t === "ind").flatMap(ombres).map((p) => `<path d="${chem(p)}Z" fill="${PAY.ombre}"/>`).join("")}</g>`;
 const svgPlantes = (els) => {
   const y = paysage(els);
-  return `<g pointer-events="none" stroke="${PAY.trait}" stroke-width=".07" stroke-linejoin="round">${y.massifs.map((m) => `<path d="${chem(m.P)}Z" fill="${PAY.massif}" fill-opacity=".6"/>`).join("")}${y.arbres.map((a) => `<circle cx="${a.x.toFixed(2)}" cy="${(-a.y).toFixed(2)}" r="${a.r.toFixed(2)}" fill="${PAY.arbre}" fill-opacity=".62"/><path d="${entailles(a).map(chem).join("")}" fill="none"/><circle cx="${a.x.toFixed(2)}" cy="${(-a.y).toFixed(2)}" r=".13" fill="none"/>`).join("")}</g>`;
+  return `<g pointer-events="none" stroke="${PAY.trait}" stroke-width=".07" stroke-linejoin="round">${y.arbres.map((a) => `<circle cx="${a.x.toFixed(2)}" cy="${(-a.y).toFixed(2)}" r="${a.r.toFixed(2)}" fill="${PAY.arbre}" fill-opacity=".62"/><path d="${entailles(a).map(chem).join("")}" fill="none"/><circle cx="${a.x.toFixed(2)}" cy="${(-a.y).toFixed(2)}" r=".13" fill="none"/>`).join("")}</g>`;
 };
 const svgFleches = (els, mini) => `<g pointer-events="none">${fleches(els).map((f) => `<path d="${chem(f.P)}Z" fill="${PAY.lim}"/>${f.acces && !mini ? (() => {
   const [p, q] = [f.acces, f.P[0]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), x = p[0] + (q[0] - p[0]) / l * 0.5, y = p[1] + (q[1] - p[1]) / l * 0.5;
@@ -4841,8 +4825,6 @@ function pdfPlantes(d, F, els) {
   d.setLineWidth(0.035);
   d.setDrawColor(...rgb(PAY.trait));
   alpha(d, 0.62, () => {
-    d.setFillColor(...rgb(PAY.massif));
-    for (const m of y.massifs) path(d, F, [[m.P.map(T.G)]], "B");
     d.setFillColor(...rgb(PAY.arbre));
     for (const a of y.arbres) {
       const [x, z] = F.to(T.G([a.x, a.y]));
@@ -5748,7 +5730,6 @@ function dxfProjet(cc) {
       pl("PAYSAGE_ARBRES", rond(a.x, a.y, a.r));
       for (const l of entailles(a)) pl("PAYSAGE_ARBRES", l, 0);
     }
-    for (const m of y.massifs) pl("PAYSAGE_MASSIFS", m.P);
     const J = T.P.map((q) => q[0]);
     if (HP.pay !== false) for (const l of J.flatMap((q) => hachures(q, Math.PI / 4, 1.6))) {
       const n = Math.ceil(Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) / 0.4), at = (i) => [l[0][0] + (l[1][0] - l[0][0]) * i / n, l[0][1] + (l[1][1] - l[0][1]) * i / n], lib = (i) => {
@@ -5769,7 +5750,7 @@ function dxfProjet(cc) {
     for (const f of fleches(els)) pl("PROJET_ACCES", f.P);
   }
   dxfCoupe(E, cur(), tr);
-  return dxf(E, [...CAL_COUPE, ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_STATIONNEMENT", 8], ["PROJET_PLACES", 9], ["PROJET_RETOURNEMENT", 5], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_MASSIFS", 62], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
+  return dxf(E, [...CAL_COUPE, ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_STATIONNEMENT", 8], ["PROJET_PLACES", 9], ["PROJET_RETOURNEMENT", 5], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
 }
 </script>
 <script>let P = null, T = null, HP = null, B = null;
@@ -6156,7 +6137,7 @@ const HY = [
   { n: "Collectif", m: ["col", "mix"], l: [["nb", "Nombre maximum d'immeubles", ""], ["fo", "Forme des immeubles", "", ["auto", "barre", "L"]], ["nc", "Niveaux (RDC compris)", "", "auto"], ["cc", "Combles ou attique", "", ["auto", "oui", "non"]], ["ep", "Épaisseur maximale", "m"], ["lx", "Longueur maximale", "m"], ["ln", "Longueur minimale", "m"], ["kp", "SDP / emprise bâtie", "%"], ["ks", "Surface habitable / SDP", "%"], ["ss", "Niveaux de sous-sol (parking)", ""], ["ms", "Surface par place en sous-sol", "m²"], ["stc", "Places par logement collectif", "pl.", "st"]] },
   { n: "Maisons", m: ["ind", "mix"], l: [["ni", "Niveaux maximum (RDC compris)", ""], ["ci", "Combles ou attique", "", ["auto", "oui", "non"]], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison", "m"], ["ja", "Profondeur du jardin", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
   { n: "Répartition du terrain", m: ["mix"], l: [["pc", "Part du terrain pour le collectif", "%"], ["pos", "Place du collectif", "", ["auto", "voie", "fond", "gauche", "droite"]]] },
-  { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Façades principales", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un étage", "m"], ["hc", "Hauteur des combles ou attique", "m"], ["kc", "Surface utile en combles ou attique", "%"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Écartement minimal des arbres", "m"], ["pay", "Dessiner les arbres et les massifs", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
+  { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Façades principales", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un étage", "m"], ["hc", "Hauteur des combles ou attique", "m"], ["kc", "Surface utile en combles ou attique", "%"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Écartement minimal des arbres", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
 ];
 function hypUI() {
   const v = P.vue === "cmp" ? null : P.vue, fl = ([k, n, u, o]) => o === "bool" ? `<label style="grid-column:1/-1"><input type="checkbox" data-h="${k}" ${HP[k] ? "checked" : ""}> ${n}</label>` : Array.isArray(o) ? `<label>${n}<select data-h="${k}">${o.map((x) => `<option value="${x}" ${HP[k] === x ? "selected" : ""}>${LBL[x]}</option>`).join("")}</select></label>` : `<label>${n}${u ? " (" + u + ")" : ""}<input type="number" min="0" step="any" data-h="${k}" value="${esc(HP[k])}" placeholder="${o === "st" ? isN(R().st) ? nf(+R().st, +R().st % 1 ? 1 : 0) + " (PLU)" : isN(R().sm) ? "selon PLU" : nf(STDEF[k === "stc" ? "col" : "ind"], 1) + " (hypothèse)" : o || ""}"></label>`;
@@ -6198,7 +6179,7 @@ function bilUI() {
     const z = deniv(e);
     return [`<button class="sm" data-sel="${e.id}">${nomE(els, e)}</button>${e.t === "col" ? '<br><span class="mut">' + dimE(e) + "</span>" : ""}`, nivC(e), nf(sdpE(e, HP)) + " m²", logE(e, HP), z == null ? "-" : nf(z, 1) + " m"];
   }))}<p class="mut">Dénivelé : écart de terrain naturel sous l'emprise du bâtiment.${pn != null ? ` Toits à deux pans : pente possible jusqu'à ${nf(Math.floor(pn))}° sans dépasser la hauteur maximale.` : ""}</p>
- ${solUI()}<h2>Occupation du sol</h2>${tb(["Surface", ">m²", ">Part"], occ(b).map(([n, v]) => [n, nf(v), nf(v / T.A * 100) + " %"]))}${HP.pay !== false ? `<p class="mut">Plantations proposées : ${py.arbres.length} arbres de haute tige et ${py.massifs.length} massifs.</p>` : ""}
+ ${solUI()}<h2>Occupation du sol</h2>${tb(["Surface", ">m²", ">Part"], occ(b).map(([n, v]) => [n, nf(v), nf(v / T.A * 100) + " %"]))}${HP.pay !== false ? `<p class="mut">Plantations proposées : ${py.arbres.length} arbres de haute tige.</p>` : ""}
  <h2>À vérifier ensuite</h2><ul class="mut" style="padding-left:18px">${b.nI ? "<li>Les règles sont appréciées sur le terrain entier. Si le PLU s'oppose à l'article R.151-21 du code de l'urbanisme, elles s'appliquent lot par lot.</li>" : ""}<li>Accès des secours : non étudié.</li><li>Servitudes, risques et protections : voir l'étude d'urbanisme.</li></ul>`;
 }
 function solUI() {
