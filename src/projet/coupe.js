@@ -1,0 +1,127 @@
+// Coupe de principe : terrain naturel (altitudes IGN), adaptation des bâtiments au sol, terrain projeté
+// La coupe est décrite en mètres (distance, altitude) puis dessinée à l'écran, dans le PDF et dans le DXF.
+const PLATE=.3,SOUS=2.8,TALUS=.5; // plate-forme sous le rez-de-chaussée, hauteur d'un sous-sol, pente des talus (1 pour 2)
+const COU={deb:'#f0d28a',rem:'#dca48c',terre:'#efeae3',tn:'#7a5a35',poche:'#3a3a3a'};
+const zTN=p=>S.topo?bil(S.topo.g,T.G(p)):NaN;
+// ---- niveau du rez-de-chaussée : altitude moyenne du terrain sous le bâtiment, plus l'écart choisi (dz)
+function assise(e){const Z=[];for(const q of parts(e)){const n=Math.max(2,Math.round(q.w)),m=Math.max(2,Math.round(q.d));for(let i=0;i<n;i++)for(let j=0;j<m;j++){const z=zTN(glo(q,(i+.5)/n*q.w-q.w/2,(j+.5)/m*q.d-q.d/2));if(isFinite(z))Z.push(z)}}if(!Z.length)return null;
+ const moy=Z.reduce((a,b)=>a+b,0)/Z.length,z0=Math.round((moy+(e.dz||0))*20)/20,ss=e.t==='col'?val(HP.ss,0):0,pf=z0-PLATE-ss*SOUS,A=empE(e)/Z.length,B=foot(e).map(zTN).filter(isFinite),min=Math.min(...Z,...B),max=Math.max(...Z,...B);let deb=0,rem=0;for(const z of Z)z>pf?deb+=(z-pf)*A:rem+=(pf-z)*A;
+ return{z0,moy,min,max,ss,pf,deb,rem,aval:z0-min,amont:max-z0}}
+const faite=(e,he=hBat(e,HP),hm=val(R().h))=>Math.max(he,Math.min(he+(e.c?val(HP.hc,3):porteeT(e)/2*.58),hm??1/0));
+// ---- tracé : la ligne choisie sur le plan, sinon celle qui coupe le plus de bâtiments en travers du faîtage
+const croise=(a,b,p,q)=>{const x=b[0]-a[0],y=b[1]-a[1],u=q[0]-p[0],v=q[1]-p[1],D=x*v-y*u;if(Math.abs(D)<1e-9)return null;const t=((p[0]-a[0])*v-(p[1]-a[1])*u)/D,w=((p[0]-a[0])*y-(p[1]-a[1])*x)/D;return w>=0&&w<=1?t:null};
+function traverse(p,d,m=6){const b=[p[0]+d[0],p[1]+d[1]],t=T.E.map(e=>croise(p,b,e.a,e.b)).filter(v=>v!=null);if(t.length<2)return null;const at=v=>[p[0]+d[0]*v,p[1]+d[1]*v];return[at(Math.min(...t)-m),at(Math.max(...t)+m)]}
+let memC=null;
+function ligneCoupe(o){if(o.cp)return o.cp;const k=JSON.stringify(o.els)+S.parcels[0].id+!!S.topo;if(memC?.k===k)return memC.l;const B=o.els.filter(e=>e.t==='col'||e.t==='ind'),gr=new Map;let best=null;
+ for(const e of B)if(!gr.has(e)){const l=[e];gr.set(e,l);if(e.t==='ind')for(let i=0;i<l.length;i++)for(const x of B)if(x.t==='ind'&&!gr.has(x)&&dPoly(foot(l[i]),foot(x))<.15){gr.set(x,l);l.push(x)}}
+ const essai=(p,d)=>{const l=traverse(p,d);if(!l)return;let n=0;const vu=new Map;for(const e of B)for(const q of parts(e)){const F=foot(q),t=F.map((a,i)=>croise(l[0],l[1],a,F[(i+1)%4])).filter(v=>v!=null&&v>=0&&v<=1);if(t.length<2)continue;const L=Math.hypot(l[1][0]-l[0][0],l[1][1]-l[0][1])*(Math.max(...t)-Math.min(...t)),c=axes(q.a),tr=Math.abs(axeV(q)||q.w<q.d&&enL(e)?d[0]*c[0]+d[1]*c[1]:-d[0]*c[1]+d[1]*c[0]);if(L>4)vu.set(gr.get(e),Math.max(vu.get(gr.get(e))||0,tr>.95?3:tr>.7?1.2:.8))}for(const v of vu.values())n+=v;
+  for(const e of o.els)if((e.t==='pk'||e.t==='vo')&&(e.t==='pk'?[0,1,2,3].some(i=>croise(l[0],l[1],foot(e)[i],foot(e)[(i+1)%4])!=null):e.pts.some((a,i)=>i&&croise(l[0],l[1],e.pts[i-1],a)!=null)))n+=.4;
+  const z=[0,.25,.5,.75,1].map(t=>zTN([l[0][0]+(l[1][0]-l[0][0])*t,l[0][1]+(l[1][1]-l[0][1])*t])).filter(isFinite);if(z.length)n+=(Math.max(...z)-Math.min(...z))*.15;if(!best||n>best.n+1e-6)best={n,l}};
+ for(const e of B)for(const q of parts(e)){const c=axes(q.a),D=[[-c[1],c[0]],c];for(const d of D)for(const u of[-.25,0,.25])essai(glo(q,u*q.w,u*q.d),d)}
+ if(!best){const b=bbox(T.P);essai([(b[0]+b[2])/2,(b[1]+b[3])/2],[1,0])}
+ let l=best?.l||[[0,0],[1,0]];if(l[0][0]>l[1][0])l=[l[1],l[0]];l=l.map(p=>p.map(v=>Math.round(v*10)/10));memC={k,l};return l}
+// ---- calcul de la coupe
+function coupe(o){const els=o.els,[A,Z]=ligneCoupe(o),L=Math.hypot(Z[0]-A[0],Z[1]-A[1])||1,d=[(Z[0]-A[0])/L,(Z[1]-A[1])/L],at=s=>[A[0]+d[0]*s,A[1]+d[1]*s],plat=!S.topo;
+ const ds=.1,N=Math.round(L/ds),tn=new Array(N+1);for(let i=0;i<=N;i++)tn[i]=plat?0:zTN(at(i*ds));
+ // hors du relevé : altitude la plus proche connue
+ {let v=tn.find(isFinite)??0;for(let i=0;i<=N;i++)isFinite(tn[i])?v=tn[i]:tn[i]=v;}
+ const TNs=s=>{const u=Math.max(0,Math.min(N,s/ds)),i=Math.min(N-1,Math.floor(u));return tn[i]+(tn[i+1]-tn[i])*(u-i)};
+ const lim=T.E.map(e=>({s:croise(A,Z,e.a,e.b),v:e.v})).filter(x=>x.s!=null&&x.s>=0&&x.s<=1).map(x=>({...x,s:x.s*L})).sort((a,b)=>a.s-b.s),dedans=s=>inP(at(s),T.P);
+ // bâtiments coupés : intervalles exacts, profil du toit entre les points remarquables
+ const bat=[];for(const e of els)if(e.t==='col'||e.t==='ind'){const F=foot(e),t=toit(e),X=F.map((p,i)=>croise(A,Z,p,F[(i+1)%F.length])).filter(v=>v!=null).map(v=>v*L).sort((a,b)=>a-b),K=t.lig.flatMap(l=>l.map((p,i)=>i?croise(A,Z,l[i-1],p):null)).filter(v=>v!=null).map(v=>v*L),as=plat?{z0:0,min:0,max:0,moy:0,ss:e.t==='col'?val(HP.ss,0):0,aval:0,amont:0,deb:0,rem:0}:assise(e);if(!as)continue;
+  const he=hBat(e,HP),hf=faite(e),haut=s=>{const p=at(s);let h=0;for(const q of parts(e)){const[u,v]=loc(q,p),lon=enL(e)&&q.w<=q.d||axeV(q),tr=(lon?q.w:q.d)/2,x=Math.abs(lon?u:v);if(Math.abs(u)<=q.w/2+.02&&Math.abs(v)<=q.d/2+.02||enL(e)&&x<=tr&&Math.abs(lon?v:u)<=(lon?q.d:q.w)/2+e.d/2&&inPoly(p,F))h=Math.max(h,(hf-he)*(1-x/tr))}return he+Math.max(0,h)};
+  for(let i=0;i+1<X.length;i++){const a=X[i],b=X[i+1];if(b-a<.3||!inPoly(at((a+b)/2),F)||a<0||b>L)continue;const P=[a+.001,...K.filter(k=>k>a+.05&&k<b-.05),b-.001].sort((x,y)=>x-y);bat.push({e,a,b,as,he,hf,toit:P.map(s=>[s,as.z0+haut(s)])})}}
+ bat.sort((x,y)=>x.a-y.a);
+ // nature du sol le long de la coupe
+ const sol=s=>{const p=at(s);if(!dedans(s))return'x';if(bat.some(b=>s>=b.a&&s<=b.b))return'b';for(const e of els){if((e.t==='pk'||e.t==='rt')&&dRect(e,p)===0||e.t==='ind'&&e.f>0&&dRect(e,p,e.d/2,e.d/2+e.f)===0||e.t==='vo'&&dLine(e.pts,p)<=e.w/2)return'v'}return'l'};
+ const cl=Array.from({length:N+1},(_,i)=>sol(i*ds)),runs=[];for(let i=0;i<=N;i++){const q=runs[runs.length-1];q&&q.k===cl[i]?q.j=i:runs.push({k:cl[i],i,j:i})}
+ // un vide de moins de 40 cm entre deux sols revêtus ou contre une façade n'est pas un espace vert
+ for(let r=1;r<runs.length-1;r++)if(runs[r].k==='l'&&runs[r].j-runs[r].i<4&&[runs[r-1].k,runs[r+1].k].includes('v'))runs[r].k='v';
+ for(let r=runs.length-1;r>0;r--)if(runs[r].k===runs[r-1].k&&runs[r].k==='v'){runs[r-1].j=runs[r].j;runs.splice(r,1)}
+ const tp=[...tn],bAt=s=>bat.find(b=>s>=b.a-.06&&s<=b.b+.06),murs=[];
+ const seuil=(r,c)=>{const q=runs[r];if(!q||q.k!=='b')return null;return bAt((c?q.i:q.j)*ds)?.as.z0??null};
+ runs.forEach((r,n)=>{if(r.k==='b'){for(let i=r.i;i<=r.j;i++)tp[i]=bAt(i*ds)?.as.z0??tn[i];return}if(r.k!=='v')return;
+  const w=(r.j-r.i)*ds||ds,za=seuil(n-1,0),zb=seuil(n+1,1),G=.06;let p,q;
+  if(za!=null&&zb!=null){p=za-.1;q=zb-.1}else{let sx=0,sy=0,sxx=0,sxy=0,m=0;for(let i=r.i;i<=r.j;i++){const x=(i-r.i)*ds;sx+=x;sy+=tn[i];sxx+=x*x;sxy+=x*tn[i];m++}const D=m*sxx-sx*sx,k=Math.max(-G,Math.min(G,D?(m*sxy-sx*sy)/D:0)),c=sy/m-k*sx/m;p=c;q=c+k*w;const cale=(z0,z1)=>Math.max(z0-G*w,Math.min(z0+G*w,z1));if(za!=null){p=za-.1;q=cale(p,q)}else if(zb!=null){q=zb-.1;p=cale(q,p)}}
+  r.p=(q-p)/w;for(let i=r.i;i<=r.j;i++)tp[i]=p+(q-p)*(i-r.i)*ds/w});
+ // espaces libres : le terrain rejoint le niveau naturel par des talus ; sans la place, un soutènement
+ runs.forEach((r,n)=>{if(r.k!=='l')return;const anc=(q,c)=>!q?null:q.k==='b'?{z:(bAt((c?q.i:q.j)*ds)?.as.z0??0)-.15,r:1.2}:q.k==='v'?{z:tp[c?q.i:q.j],r:.5}:{z:tn[c?r.j:r.i],r:0,lim:1},g=anc(runs[n-1],0),h=anc(runs[n+1],1);
+  for(let i=r.i;i<=r.j;i++){let lo=-1/0,hi=1/0;const C=[[g,(i-r.i)*ds],[h,(r.j-i)*ds]].filter(c=>c[0]);for(const[c,x]of C){const y=Math.max(0,x-c.r)*TALUS;lo=Math.max(lo,c.z-y);hi=Math.min(hi,c.z+y)}
+   if(lo<=hi)tp[i]=Math.max(lo,Math.min(hi,tn[i]));else{const F=C.filter(c=>!c[0].lim),x=F.length===1?F[0]:C.sort((a,b)=>a[1]-b[1])[0],y=Math.max(0,x[1]-x[0].r)*TALUS;tp[i]=Math.max(x[0].z-y,Math.min(x[0].z+y,tn[i]))}}});
+ for(let i=1;i<=N;i++)if(cl[i]!=='b'&&cl[i-1]!=='b'&&Math.abs(tp[i]-tp[i-1])>.25)murs.push({s:i*ds,a:Math.min(tp[i],tp[i-1]),b:Math.max(tp[i],tp[i-1])});
+ // un bord de voie ou d'espace libre plus haut ou plus bas que le sol de l'immeuble voisin
+ const J=l=>{const x=l.filter(isFinite);return x.length?[Math.min(...x),Math.max(...x)]:[0,0]},[z1,z2]=J([...tn,...tp,...bat.flatMap(b=>[b.as.z0-PLATE-b.as.ss*SOUS])]),top=Math.max(z2+(plat?3:Math.max(3,val(R().h,0),val(R().hf,0))),...bat.flatMap(b=>b.toit.map(p=>p[1])));
+ return{A,Z,d,L,N,ds,at,tn,tp,cl,runs,lim,bat,murs,plat,bas:z1,top,TNs}}
+// ---- dessin : liste d'éléments simples ; u = hauteur d'un texte courant en mètres
+function dessinCoupe(o,u,{plu=true}={}){const c=coupe(o),O=[],{ds,N,tn,tp,bat,L}=c,f=(p,fi,x={})=>O.push({k:'f',p,f:fi,...x}),l=(p,co='#111111',w=.15,x={})=>O.push({k:'l',p,c:co,w,...x}),t=(x,y,s,x2={})=>O.push({k:'t',x,y,s:String(s),z:1,a:'middle',c:'#111111',...x2}),n2=z=>nf(z,2);
+ const allege=P=>{const o=[P[0]];for(let i=1;i<P.length-1;i++){const a=o[o.length-1],b=P[i],e=P[i+1];if(Math.abs((b[0]-a[0])*(e[1]-a[1])-(b[1]-a[1])*(e[0]-a[0]))>.004*Math.hypot(e[0]-a[0],e[1]-a[1]))o.push(b)}o.push(P[P.length-1]);return o},ligne=Q=>allege(Q.map((z,i)=>[i*ds,z])),fond=c.bas-Math.max(1.2,u*1.6);
+ const Lg=(s,i)=>Math.max(0,Math.min(N,Math.round(s/ds)));
+ // arrière-plan : arbres proches de la coupe
+ {const pris=[];for(const a of [...paysage(o.els).arbres].sort((p,q)=>q.r-p.r)){const x=a.x-c.A[0],y=a.y-c.A[1],s=x*c.d[0]+y*c.d[1],e=Math.abs(-x*c.d[1]+y*c.d[0]);if(e>7||s<1||s>L-1||pris.some(q=>Math.abs(q-s)<3.4)||bat.some(b=>s>b.a-a.r*.6&&s<b.b+a.r*.6)||c.cl[Lg(s)]!=='l')continue;pris.push(s);const z=tp[Lg(s)],h=5.2+alea(a.k)*2;l([[s,z],[s,z+h*.6]],'#6b5a45',.3);f(rond(s,z+h*.68,a.r*.95),PAY.arbre,{o:.62,c:PAY.trait,w:.08});for(const g of entailles({x:s,y:z+h*.68,r:a.r*.95,k:a.k}))l(g,PAY.trait,.06)}}
+ // sol : terre, déblais et remblais
+ f([[0,fond],...ligne(tp.map((z,i)=>Math.min(z,tn[i]))),[N*ds,fond]],COU.terre);
+ for(const[co,si]of[[COU.deb,1],[COU.rem,-1]]){let q=null;const fin=()=>{if(q&&q.length>2){const P=q.map(i=>[i*ds,tn[i]]),Q=q.map(i=>[i*ds,tp[i]-(c.cl[i]==='b'?PLATE:0)]);f([...allege(P),...allege(Q).reverse()],co)}q=null};for(let i=0;i<=N;i++){const y=tp[i]-(c.cl[i]==='b'?PLATE:0);if((tn[i]-y)*si>.02)(q=q||[]).push(i);else fin()}fin()}
+  // le gabarit du PLU passera derrière les bâtiments
+ const rang=O.length;
+ // bâtiments
+ for(const b of bat){const{e,a,b:z,as,he}=b,z0=as.z0,mur=.35,in1=a+mur,in2=z-mur,n=e.n+as.ss,bas=z0-as.ss*SOUS;
+  if(as.ss)f([[a,bas-PLATE],[z,bas-PLATE],[z,z0],[a,z0]],'#ffffff');f([[a,z0],[z,z0],...[...b.toit].reverse()],'#ffffff',{c:'#111111',w:.25});
+  const P=(x0,y0,x1,y1)=>f([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],COU.poche);
+  P(a,bas-PLATE,z,bas);for(let i=1;i<=as.ss;i++)P(a,z0-(i-1)*SOUS-.25,z,z0-(i-1)*SOUS);const etg=he/e.n;for(let i=1;i<=e.n;i++)P(a,z0+i*etg-.25,z,z0+i*etg);
+  P(a,bas,in1,z0+he);P(in2,bas,z,z0+he);
+  for(const x of[a,in2])P(x-.1,bas-PLATE-.5,x+mur+.1,bas-PLATE);
+  const T2=b.toit,ep=.28;f([...T2,...[...T2].reverse().map(p=>[p[0],Math.max(z0+he-.02,p[1]-ep)])],COU.poche);
+  const mi=(a+z)/2,zt=Math.min(1,(z-a)/u/9),h=Math.min(1,etg/u/2.6);
+  for(let i=0;i<e.n;i++)t(mi,z0+i*etg+(etg-.25)/2,i?'R+'+i:'RDC  '+n2(z0),{z:h*zt});for(let i=1;i<=as.ss;i++)t(mi,z0-i*SOUS+(SOUS-.25)/2,'Sous-sol',{z:h*zt});
+  const ft=Math.max(...T2.map(p=>p[1]));if(e.c&&ft-z0-he>1.6)t(mi,z0+he+(ft-z0-he)*.36,'Combles',{z:h*zt*.9});
+  b.ft=ft;const num=o.els.filter(x=>x.t==='ind').indexOf(e)+1;t(mi,ft+u*.95,e.t==='col'?'Bât. '+lettre(o.els.filter(x=>x.t==='col').indexOf(e)):(z-a>u*5.5?'Maison ':'')+num,{b:1,h:1})}
+ // maisons mitoyennes coupées dans leur longueur : un seul repère d'altitude par côté libre
+ bat.forEach((b,i)=>{const s=bat[i+1],p=bat[i-1],br=(x0,x1)=>c.lim.some(l=>l.s>x0&&l.s<x1),D=(!s||s.a-b.b>u*7)&&!br(b.b,b.b+u*6),G=(!p||b.a-p.b>u*(p&&!D?7:13))&&!br(b.a-u*6,b.a);if(!D&&!G)return;const g=D?1:-1,x=(D?b.b:b.a)+g*u*.35;for(const[z,no]of[[b.as.z0+b.he,'égout'],[b.ft,'faîtage']]){if(no==='faîtage'&&z-b.as.z0-b.he<u*1.3)continue;l([[no==='égout'?(D?b.b:b.a):(b.a+b.b)/2,z],[x+g*u*5.4,z]],'#111111',.08,{d:[.6,.6]});t(x,z+u*.55,no+' '+n2(z),{a:D?'start':'end',z:.8,h:1})}});
+ // terrain projeté et terrain naturel
+ {let q=[];const fin=()=>{if(q.length>1)l(allege(q),'#111111',.45);q=[]};for(let i=0;i<=N;i++)c.cl[i]==='b'?fin():q.push([i*ds,tp[i]]);fin()}
+ l(ligne(tn),COU.tn,.25,{d:[1.8,.8]});
+ for(const m of c.murs)f([[m.s-.12,m.a-.6],[m.s+.12,m.a-.6],[m.s+.12,m.b+.1],[m.s-.12,m.b+.1]],COU.poche);
+ for(const r of c.runs)if(r.k==='v'&&(r.j-r.i)*ds>u*7){const m=Math.round((r.i+r.j)/2);t(m*ds,tp[m]+u*.8,(r.j-r.i)*ds>u*14?'Voie et stationnement '+nf(Math.abs(r.p)*100,1)+' %':nf(Math.abs(r.p)*100,1)+' %',{z:.8})}
+ // personnages, pour l'échelle
+ {let k=0;for(const r of c.runs)if(k<3&&(r.k==='l'||r.k==='v')&&(r.j-r.i)*ds>4){k++;const i=Math.round(r.i+(r.j-r.i)*.12),s=i*ds,z=tp[i];f(rond(s,z+1.58,.13),'#333333');f([[s-.17,z+1.4],[s+.17,z+1.4],[s+.13,z+.75],[s+.1,z],[s-.1,z],[s-.13,z+.75]],'#333333')}}
+ // gabarit du PLU au-dessus du terrain naturel, entre les limites
+ const hx=val(R().h),hf=val(R().hf),G=[];const i0=c.cl.findIndex(k=>k!=='x'),i1=c.cl.length-1-[...c.cl].reverse().findIndex(k=>k!=='x');if(i0>=0){const a=i0*ds,b=i1*ds;for(const x of c.lim){const i=Lg(x.s),y=Math.max(tn[i],tp[i]);l([[x.s,Math.min(tn[i],tp[i])-u*1.2],[x.s,c.top+u*2.4]],PAY.lim,.3,{d:x.v?null:[3,.8,.6,.8]})}
+  const g=c.lim.find(x=>Math.abs(x.s-a)<.3),h=c.lim.find(x=>x!==g&&Math.abs(x.s-b)<.3);if(g)t(g.s-u*.4,c.top+u*1.7,g.v?'Limite sur voie':'Limite séparative',{a:'end',z:.85,c:PAY.lim});if(h)t(h.s+u*.4,c.top+u*1.7,h.v?'Limite sur voie':'Limite séparative',{a:'start',z:.85,c:PAY.lim});
+  if(plu&&!c.plat)for(const[h,no]of[[hx,'Hauteur maximale'],[hf,'Égout ou façade']])if(h!=null){const P=[];for(let i=Lg(a);i<=Lg(b);i++)P.push([i*ds,tn[i]+h]);if(P.length>1){l(allege(P),PAY.env,.15,{d:[1.6,.9]});G.push(O.pop());t(a-u*.4,P[0][1]-u*.3,no+' '+nf(h,h%1?1:0)+' m',{a:'end',z:.8,c:PAY.env})}}}
+ O.splice(rang,0,...G);
+ // altitudes et distances sous la coupe
+ const K=[...c.lim.map(x=>({s:x.s,q:3})),...bat.flatMap(b=>[{s:b.a,q:2,z:b.as.z0},{s:b.b,q:2,z:b.as.z0}]),...c.runs.filter(r=>r.k==='v').flatMap(r=>[{s:r.i*ds,q:1},{s:r.j*ds,q:1}])].sort((a,b)=>b.q-a.q),pr=[];for(const k of K)if(!pr.some(p=>Math.abs(p.s-k.s)<u*3.6))pr.push(k);pr.sort((a,b)=>a.s-b.s);
+ const y0=fond-u*.6,lg=u*1.7,noms=['Terrain naturel','Terrain projeté','Distances'];noms.forEach((s,i)=>{t(-u*.6,y0-lg*(i+.6),s,{a:'end',z:.85,b:1});l([[-u*9,y0-lg*i],[L,y0-lg*i]],'#111111',.08)});l([[-u*9,y0-lg*3],[L,y0-lg*3]],'#111111',.08);
+ pr.forEach((k,i)=>{const j=Lg(k.s);l([[k.s,y0],[k.s,y0-lg*3]],'#999999',.06);const e=x=>c.plat?'-':n2(x);t(k.s,y0-lg*.6,e(tn[j]),{z:.8,h:1});t(k.s,y0-lg*1.6,e(k.z??tp[j]),{z:.8,h:1});if(i)t((k.s+pr[i-1].s)/2,y0-lg*2.6,nf(k.s-pr[i-1].s,1),{z:.8})});
+ const y=c.top+u*2.4;t(0,y+u*.4,'A',{b:1,z:1.6});t(L,y+u*.4,"A'",{b:1,z:1.6});
+ return{c,O,cadre:[-u*9.6,y0-lg*3-u*.4,L+u*1.5,y+u*2]}}
+// ---- écran
+function svgCoupe(o,W,H){const e=coupe(o),k=Math.max((e.L+10)/W,(e.top-e.bas+14)/H),u=k*12.5,D=dessinCoupe(o,u),[x0,y0,x1,y1]=D.cadre,mm=u/2.6,pt=p=>p.map(q=>q[0].toFixed(2)+','+(-q[1]).toFixed(2)).join(' ');
+ return`<svg viewBox="${x0} ${-y1} ${x1-x0} ${y1-y0}" role="img" aria-label="Coupe de principe">${D.O.map(q=>q.k==='f'?`<polygon points="${pt(q.p)}" fill="${q.f}"${q.o?` fill-opacity="${q.o}"`:''}${q.c?` stroke="${q.c}" stroke-width="${q.w*mm}"`:''}/>`:q.k==='l'?`<polyline points="${pt(q.p)}" fill="none" stroke="${q.c}" stroke-width="${q.w*mm*1.3}"${q.d?` stroke-dasharray="${q.d.map(v=>v*mm).join(' ')}"`:''}/>`:`<text x="${q.x}" y="${-q.y}" font-size="${q.z*u}" text-anchor="${q.a}" dominant-baseline="central" fill="${q.c}"${q.b?' font-weight="700"':''} stroke="#fff" stroke-width="${u*.18}" paint-order="stroke">${esc(q.s)}</text>`).join('')}</svg>`}
+// repère de la coupe sur le plan masse
+function traitCoupe(o){const[a,b]=ligneCoupe(o),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[-d[1],d[0]];return{a,b,d,n}}
+function svgTrait(o,k){const{a,b,d,n}=traitCoupe(o),y=q=>-q[1],e=(p,s,i)=>{const f=[p[0]+n[0]*2.2,p[1]+n[1]*2.2],x=[p[0]-d[0]*2.2*i,p[1]-d[1]*2.2*i];return`<polygon points="${pj([f,[p[0]+d[0]*.8,p[1]+d[1]*.8],[p[0]-d[0]*.8,p[1]-d[1]*.8]])}" fill="#111"/><text x="${x[0]}" y="${y(x)}" text-anchor="middle" dominant-baseline="central" font-size="2.4" font-weight="700" stroke="#fff" stroke-width=".5" paint-order="stroke">${k?'':s}</text>`};
+ return`<line x1="${a[0]}" y1="${y(a)}" x2="${b[0]}" y2="${y(b)}" stroke="#111" stroke-width=".2" stroke-dasharray="4 .8 .8 .8" pointer-events="none"/>${e(a,'A',1)}${e(b,"A'",-1)}${k?`<line data-cp="m" x1="${a[0]}" y1="${y(a)}" x2="${b[0]}" y2="${y(b)}" stroke="#000" stroke-opacity="0" stroke-width="${10*k}" style="cursor:move"/>`+[['a',a],['b',b]].map(([m,p])=>`<circle data-cp="${m}" cx="${p[0]}" cy="${y(p)}" r="${10*k}" fill="#fff" stroke="#111" stroke-width="${2*k}" style="cursor:grab"><title>Déplacer la coupe</title></circle><text x="${p[0]}" y="${y(p)}" text-anchor="middle" dominant-baseline="central" font-size="${10*k}" font-weight="700" pointer-events="none">${m==='a'?'A':"A'"}</text>`).join(''):''}`}
+// ---- PDF
+function pdfCoupe(d,o,f){const e=coupe(o),u=s=>2.5*s/1000,sc=[100,200,250,300,400,500,750,1000].find(s=>{const D=dessinCoupe(o,u(s)).cadre;return(D[2]-D[0])*1000/s<=f.w&&(D[3]-D[1])*1000/s<=f.h})||1500,D=dessinCoupe(o,u(sc)),[x0,y0,x1,y1]=D.cadre,m=1000/sc,ox=f.x+(f.w-(x1-x0)*m)/2,oy=f.y+(f.h-(y1-y0)*m)/2,X=x=>ox+(x-x0)*m,Y=y=>oy+(y1-y)*m,tr=(p,c)=>{p.forEach((q,i)=>i?d.lineTo(X(q[0]),Y(q[1])):d.moveTo(X(q[0]),Y(q[1])));if(c)d.close()};
+ for(const q of D.O){if(q.k==='f'){d.setFillColor(...rgb(q.f));if(q.c){d.setDrawColor(...rgb(q.c));d.setLineWidth(q.w)}const g=()=>{tr(q.p,1);q.c?d.fillStroke():d.fill()};q.o?alpha(d,q.o,g):g()}else if(q.k==='l'){d.setDrawColor(...rgb(q.c));d.setLineWidth(q.w);d.setLineDashPattern(q.d||[],0);tr(q.p);d.stroke();d.setLineDashPattern([],0)}
+  else{const z=q.z*u(sc)*m/.3528,x=X(q.x),y=Y(q.y)+z*.125;if(q.h){d.setFont(d.police,'normal');d.setFontSize(z);const w=d.getTextWidth(T1(q.s))+.8;d.setFillColor(255,255,255);d.rect(q.a==='start'?x-.4:q.a==='end'?x-w+.4:x-w/2,y-z*.3,w,z*.36,'F')}tx(d,q.s,x,y,{z,b:q.b,a:{start:'left',middle:'center',end:'right'}[q.a],c:rgb(q.c)})}}
+ return{sc,c:D.c}}
+const lgSol=o=>{const B=o.els.filter(e=>e.t==='col'||e.t==='ind');return B.map(e=>({e,n:nomE(o.els,e),s:assise(e)})).filter(x=>x.s)};
+// remarques sur l'adaptation au sol
+function avisSol(o){const l=lgSol(o),r=[];const fort=l.filter(x=>x.s.max-x.s.min>1.5);if(fort.length)r.push('Dénivelé de plus de 1,50 m sous '+fort.map(x=>x.n.toLowerCase().replace(/ ([a-z])$/,(m,a)=>' '+a.toUpperCase())).join(', ')+' : prévoir un demi-niveau, un soubassement ou un sous-sol partiel.');
+ const hf=val(R().hf),h=val(R().h),dep=l.filter(x=>hf!=null&&hBat(x.e,HP)+x.s.aval>hf+.05||h!=null&&faite(x.e)+x.s.aval>h+.05);if(dep.length)r.push(`Côté bas du terrain, ${dep.length>1?dep.length+' bâtiments dépassent':'un bâtiment dépasse'} la hauteur du PLU si elle se mesure au point le plus bas : vérifier le mode de mesure dans le règlement.`);return r}
+function pageCoupe(d,m){const o=P.m[m],f={x:6,y:8,w:408,h:150},{sc,c}=pdfCoupe(d,o,f);
+ // plan de repérage
+ const g={x:8,y:166,w:112,h:104},t=traitCoupe(o),tient=k=>{const F=frame(center(),k,g);return[t.a,t.b].every(p=>{const[x,y]=F.to(T.G(p));return x>g.x+5&&x<g.x+g.w-5&&y>g.y+5&&y<g.y+g.h-5})},s2=[echelle(g),500,750,1000,1500,2000,2500].filter((k,i,l)=>k>=l[0]).find(tient)||5000,F=planPdf(d,g,s2,o.els,{lab:0}),q=p=>F.to(T.G(p));fenetre(d,g,()=>{d.setDrawColor(...NOIR);d.setLineWidth(.3);d.setLineDashPattern([4,.8,.8,.8],0);d.line(...q(t.a),...q(t.b));d.setLineDashPattern([],0);for(const[p,s,i]of[[t.a,'A',1],[t.b,"A'",-1]]){const x=q(p),k=q([p[0]+t.n[0],p[1]+t.n[1]]),z=Math.hypot(k[0]-x[0],k[1]-x[1])||1,n=[(k[0]-x[0])/z,(k[1]-x[1])/z];d.setFillColor(...NOIR);d.triangle(x[0]+n[0]*2.4,x[1]+n[1]*2.4,x[0]-n[1],x[1]+n[0],x[0]+n[1],x[1]-n[0],'F');tx(d,s,x[0]+n[1]*2.6*i,x[1]-n[0]*2.6*i+1.2,{z:9,b:1,a:'center',c:NOIR})}});nord(d,F,g.x+9,g.y+14,5);tx(d,'Repérage de la coupe - 1/'+nf(s2),g.x,g.y+g.h+2,{z:7,c:NOIR});
+ // tableau par bâtiment, sur deux colonnes si besoin
+ const B=lgSol(o),R1=B.map(({e,n,s})=>[n,nf(s.min,2)+' à '+nf(s.max,2),{s:nf(s.z0,2),b:1},nf(s.z0+hBat(e,HP),2),nf(s.z0+faite(e),2),nf(s.deb),nf(s.rem)]),deux=R1.length>12,n=deux?Math.ceil(R1.length/2):R1.length,W=deux?141:184,tete=['Bâtiment','Terrain','RDC','Égout','Faîtage','Déblai m³','Remblai m³'].map(s=>({s,b:1}));let y=166;
+ for(let i=0;i<(deux?2:1);i++)y=Math.max(y,tab(d,128+i*(W+2),166,W,'ADAPTATION AU SOL (altitudes NGF)',[tete,...R1.slice(i*n,(i+1)*n)],6.6,.2));
+ const D=B.reduce((a,x)=>a+x.s.deb,0),E=B.reduce((a,x)=>a+x.s.rem,0),x=deux?128:320,w=deux?284:92;let v=deux?y+5:170;
+ const lg=[[COU.deb,'Déblai'],[COU.rem,'Remblai']];lg.forEach(([k,s],i)=>{d.setFillColor(...rgb(k));d.rect(x+i*24,v-2.6,5,3,'F');tx(d,s,x+i*24+6.5,v,{z:7.5})});[[COU.tn,.25,[1.8,.8],'Terrain naturel'],[ '#111111',.45,[],'Terrain projeté'],[PAY.env,.15,[1.6,.9],'Hauteurs du PLU']].forEach(([k,e,p,s],i)=>{const a=deux?x+50+i*38:x,b=deux?v:v+5+i*4.5;d.setDrawColor(...rgb(k));d.setLineWidth(e);d.setLineDashPattern(p,0);d.line(a,b-1,a+8,b-1);d.setLineDashPattern([],0);tx(d,s,a+10,b,{z:7.5})});v+=deux?5:21;
+ v=tx(d,`Sous les bâtiments : ${nf(D)} m³ de déblais et ${nf(E)} m³ de remblais, hors voirie, talus et fondations.`,x,v,{z:7.5,w,b:1})+1.5;for(const s of avisSol(o))v=tx(d,s,x,v,{z:7,w,c:RED})+1.2;
+ tx(d,(S.topo?'Relief : '+S.topo.g.src+'. ':'')+`Rez-de-chaussée calé sur l'altitude moyenne du terrain naturel sous chaque bâtiment. Talus de pente 1 pour 2. Coupe de principe, à confirmer par un relevé de géomètre et une étude de sol.`,x,v,{z:6.5,w,c:GR});return'1/'+nf(sc)}
+// ---- DXF : coupe posée au sud du terrain, à l'échelle 1, ordonnée = altitude moins l'altitude de base
+function dxfCoupe(E,o,tr){const D=dessinCoupe(o,.65),b=bbox(T.P),p0=tr(T.G([b[0],b[1]])),z0=D.cadre[3]+15,g=p=>[p0[0]+p[0],p0[1]+p[1]-z0];for(const q of D.O){if(q.k==='t')E.push({t:'tx',l:'COUPE_TEXTES',p:g([q.x-(q.a==='middle'?q.s.length*.27*q.z*.65:q.a==='end'?q.s.length*.55*q.z*.65:0),q.y-q.z*.25]),s:q.s,h:q.z*.65*.75});else E.push({t:'pl',l:q.k==='l'?(q.c===COU.tn?'COUPE_TERRAIN_NATUREL':q.w===.45?'COUPE_TERRAIN_PROJETE':q.c===PAY.env?'COUPE_PLU':q.c===PAY.lim?'COUPE_LIMITES':'COUPE_TRAITS'):q.f===COU.deb?'COUPE_DEBLAI':q.f===COU.rem?'COUPE_REMBLAI':q.f===COU.terre?'COUPE_SOL':q.f===PAY.arbre?'COUPE_ARBRES':'COUPE_BATIMENTS',c:q.k==='f'?1:0,p:q.p.map(g)})}
+ const t=traitCoupe(o);E.push({t:'pl',l:'COUPE_REPERE',c:0,p:[t.a,t.b].map(p=>tr(T.G(p)))},{t:'tx',l:'COUPE_REPERE',p:tr(T.G(t.a)),s:'A',h:2},{t:'tx',l:'COUPE_REPERE',p:tr(T.G(t.b)),s:"A'",h:2})}
+const CAL_COUPE=[['COUPE_TERRAIN_NATUREL',34],['COUPE_TERRAIN_PROJETE',7],['COUPE_PLU',5],['COUPE_LIMITES',1],['COUPE_TRAITS',8],['COUPE_DEBLAI',2],['COUPE_REMBLAI',30],['COUPE_SOL',9],['COUPE_ARBRES',94],['COUPE_BATIMENTS',7],['COUPE_TEXTES',7],['COUPE_REPERE',7]];

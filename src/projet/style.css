@@ -21,3 +21,5 @@ details{border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}summary
 #bil td{overflow-wrap:break-word;word-break:normal;padding-right:6px}#bil table{font-size:12.5px}
 
 #plan text,#cmp svg text{font-family:Plan,'Century Gothic',sans-serif}
+#coupe{position:absolute;left:0;right:0;bottom:0;height:46%;background:#fff;border-top:2px solid var(--ink);display:flex;flex-direction:column}#coupe[hidden]{display:none}#coupe>div{display:flex;gap:10px;align-items:center;padding:8px 12px 0;flex-wrap:wrap}#coupe>div .mut{flex:1;margin:0;min-width:200px}#coupe>svg{flex:1;min-height:0;width:100%}#coupe text{font-family:Plan,'Century Gothic',sans-serif}
+#wrap.cou #plan{height:54%}#wrap.cou #insp{bottom:calc(46% + 12px)}#wrap.cou #busy{bottom:calc(46% + 12px)}
