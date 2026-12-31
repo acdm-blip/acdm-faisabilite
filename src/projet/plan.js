@@ -1,12 +1,15 @@
 // Plan masse interactif (SVG) : affichage, sélection, déplacement, rotation, tracé des voies
-const COL={col:'#c4623f',ind:'#d8a13c',pk:'#a4acb3',vo:'#c6cbcf'};
+const COL={col:'#c4623f',ind:'#d8a13c',pk:'#a4acb3',vo:'#c6cbcf',rt:'#c6cbcf'};
 const NOM={col:'Immeubles collectifs',ind:'Maisons groupées',mix:'Mixte'};
 const pj=l=>l.map(p=>p[0].toFixed(2)+','+(-p[1]).toFixed(2)).join(' ');
 const pathD=P=>P.map(r=>r.map((q,i)=>(i?'L':'M')+q[0].toFixed(2)+' '+(-q[1]).toFixed(2)).join('')+'Z').join('');
 let vb=null,sel=null,draw=null,ortho=null,orthoOn=false;
 const lettre=i=>i<26?String.fromCharCode(65+i):'B'+i;
 // nom d'un élément : Immeuble A, Maison 3, etc.
-const nomE=(els,e)=>{const i=els.filter(x=>x.t===e.t).indexOf(e);return e.t==='col'?'Immeuble '+lettre(i):e.t==='ind'?'Maison '+(i+1):e.t==='pk'?'Stationnement '+(i+1):'Voie '+(i+1)};
+const nomE=(els,e)=>{const i=els.filter(x=>x.t===e.t).indexOf(e);return e.t==='col'?'Immeuble '+lettre(i):e.t==='ind'?'Maison '+(i+1):e.t==='pk'?'Stationnement '+(i+1):e.t==='rt'?'Aire de retournement '+(i+1):'Voie '+(i+1)};
+const dimE=e=>enL(e)?`L ${nf(e.w,1)} x ${nf(e.b,1)}, ép. ${nf(e.d,1)} m`:`${nf(e.w,1)} x ${nf(e.d,1)} m`;
+// repères de la maison type : entrée côté accès, baie du séjour côté jardin
+const reperes=e=>e.sh?[[glo(e,.35*e.w-1.2,e.d/2),glo(e,.35*e.w-.3,e.d/2)],[glo(e,-1.1,-e.d/2),glo(e,1.1,-e.d/2)]]:[];
 const baies=e=>{const n=Math.floor(e.w/PL_W+1e-6),o=[];for(let i=0;i<=n;i++){const u=-e.w/2+i*PL_W;o.push([glo(e,u,-e.d/2),glo(e,u,-e.d/2+PL_L)]);if(e.r===2)o.push([glo(e,u,e.d/2),glo(e,u,e.d/2-PL_L)])}return o};
 function svgFond(){const near=S.ctx.parcels.filter(p=>!S.parcels.some(q=>q.id===p.id)),L=T.L;return`<g>${orthoOn&&ortho?`<image href="${ortho.src}" x="${ortho.x}" y="${ortho.y}" width="${ortho.w}" height="${ortho.h}" preserveAspectRatio="none"/>`:''}
  ${near.map(p=>p.P.map(q=>`<path d="${pathD(q.map(r=>r.map(L)))}" fill="${orthoOn?'none':'#f7f8f8'}" stroke="${orthoOn?'#fff':'#c3c8cc'}" stroke-width=".25"/>`).join('')).join('')}
@@ -19,9 +22,9 @@ function svgSite(cid){const env=envLoops();return`<defs><clipPath id="${cid}">${
  ${env.map(l=>`<polygon points="${pj(l)}" fill="none" stroke="#23734a" stroke-width=".25" stroke-dasharray="1.2 .8"/>`).join('')}`}
 const svgBords=()=>T.E.map(e=>`<line x1="${e.a[0]}" y1="${-e.a[1]}" x2="${e.b[0]}" y2="${-e.b[1]}" stroke="${e.v?'#1e5096':'#1d2126'}" stroke-width="${e.v?.9:.5}" stroke-linecap="round"/>`).join('');
 function svgEls(els,er={},cid='ct',mini=false){const o=[],g=(e,s)=>`<g data-id="${e.id}"${mini?'':' style="cursor:move"'}>${s}</g>`,ko=e=>er[e.id]?'#b3261e':'#1d2126',kw=e=>er[e.id]?.55:.2;
- const W=els.filter(e=>e.t==='vo');o.push(`<g clip-path="url(#${cid})">${W.map(e=>g(e,`<polyline points="${pj(e.pts)}" fill="none" stroke="${COL.vo}" stroke-width="${e.w}" stroke-linejoin="round"/>`)).join('')}</g>`);
+ const W=els.filter(e=>e.t==='vo');o.push(`<g clip-path="url(#${cid})">${W.map(e=>g(e,`<polyline points="${pj(e.pts)}" fill="none" stroke="${COL.vo}" stroke-width="${e.w}" stroke-linejoin="round"/>`)).join('')}${els.filter(e=>e.t==='rt').map(e=>g(e,`<polygon points="${pj(foot(e))}" fill="${COL.rt}" stroke="${er[e.id]?'#b3261e':'#9aa2a9'}" stroke-width="${er[e.id]?.55:.15}"/><circle cx="${e.x}" cy="${-e.y}" r="${RET/2-1}" fill="none" stroke="#8d959c" stroke-width=".18" stroke-dasharray=".9 .7"/>`)).join('')}</g>`);
  for(const e of els)if(e.t==='pk')o.push(g(e,`<polygon points="${pj(foot(e))}" fill="${COL.pk}" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${baies(e).map(l=>`<polyline points="${pj(l)}" stroke="#fff" stroke-width=".18"/>`).join('')}${mini?'':txt(e,plPk(e)+' pl.',e.r===2?0:-2.5,2.2)}`));
- for(const e of els)if(e.t==='ind')o.push(g(e,`<polygon points="${pj(lot(e))}" fill="#cfe0bf" stroke="#6f8a5c" stroke-width=".12"/>${e.f>0?`<polygon points="${pj(box(e,-e.w/2,e.d/2,e.w/2,e.d/2+e.f))}" fill="#dcdfe1"/>`:''}<polygon points="${pj(foot(e))}" fill="${COL.ind}" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${mini?'':txt(e,String(els.filter(x=>x.t==='ind').indexOf(e)+1),0,2.2)}`));
+ for(const e of els)if(e.t==='ind')o.push(g(e,`<polygon points="${pj(lot(e))}" fill="#cfe0bf" stroke="#6f8a5c" stroke-width=".12"/>${e.f>0?`<polygon points="${pj(box(e,-e.w/2,e.d/2,e.w/2,e.d/2+e.f))}" fill="#dcdfe1"/>`:''}<polygon points="${pj(foot(e))}" fill="${COL.ind}" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${reperes(e).map(l=>`<polyline points="${pj(l)}" stroke="#fff" stroke-width=".45"/>`).join('')}${mini?'':txt(e,String(els.filter(x=>x.t==='ind').indexOf(e)+1),0,2.2)}`));
  for(const e of els)if(e.t==='col')o.push(g(e,`<polygon points="${pj(foot(e))}" fill="${COL.col}" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${mini?'':txt(e,lettre(els.filter(x=>x.t==='col').indexOf(e))+' · '+nivC(e),1,2.6,'#fff')+txt(e,logE(e,HP)+' log.',-2,2.2,'#fff')}`));return o.join('')}
 const nivC=e=>(e.n>1?'R+'+(e.n-1):'RDC')+(e.c?'+C':'');
 const nivT=e=>(e.n>1?'R+'+(e.n-1):'Rez-de-chaussée')+(e.c?' + combles ou attique':'');
@@ -51,8 +54,8 @@ const ptOf=e=>{const s=$('plan').getBoundingClientRect();return[vb.x+(e.clientX-
   const p=ptOf(e),E=d.E;if(!d.moved){if(d.p&&Math.hypot(p[0]-d.p[0],p[1]-d.p[1])<vb.w*.003)return;d.moved=1;hist(d.snap)}
   if(d.k==='mv'){const x=p[0]-d.p[0],y=p[1]-d.p[1];if(E.t==='vo')E.pts=d.o.pts.map(q=>[q[0]+x,q[1]+y]);else{E.x=d.o.x+x;E.y=d.o.y+y}}
   else if(d.k==='pt')E.pts[d.i]=p;else if(d.k==='rot'){let a=Math.atan2(p[1]-E.y,p[0]-E.x)-Math.PI/2;for(const t of T.E){const b=Math.atan2(t.b[1]-t.a[1],t.b[0]-t.a[0]);for(let i=0;i<4;i++){const c=b+i*Math.PI/2,df=Math.atan2(Math.sin(a-c),Math.cos(a-c));if(Math.abs(df)<.035)a=c}}E.a=a}
-  else if(d.k==='sz'){const q=loc(d.o,p),o=d.o,st=o.t==='pk'?PL_W:.1,r=v=>Math.round(v/st)*st;if(d.n==='d'){if(o.t==='pk')return;const n=Math.max(3,r(o.d/2-q[1]));const c=glo(o,0,(o.d-n)/2);E.d=n;E.x=c[0];E.y=c[1]}else{const g=d.n==='w'?1:-1,n=Math.max(3,r(o.w/2+g*q[0])),c=glo(o,g*(n-o.w)/2,0);E.w=n;E.x=c[0];E.y=c[1]}}
-  live()});
+  else if(d.k==='sz'&&d.o.t!=='rt'){const q=loc(d.o,p),o=d.o,st=o.t==='pk'?PL_W:.1,r=v=>Math.round(v/st)*st;if(d.n==='d'){if(o.t==='pk'||o.t==='rt')return;const n=Math.max(3,r(o.d/2-q[1]));const c=glo(o,0,(o.d-n)/2);E.d=n;E.x=c[0];E.y=c[1]}else{const g=d.n==='w'?1:-1,n=Math.max(3,r(o.w/2+g*q[0])),c=glo(o,g*(n-o.w)/2,0);E.w=n;E.x=c[0];E.y=c[1]}}
+  if(d.k==='sz'&&E.t==='ind')delete E.sh;live()});
  const up=e=>{ptr.delete(e.pointerId);if(d?.k==='pinch'){if(!ptr.size)d=null;return}if(d&&d.k==='pan'&&!d.moved&&sel!=null)select(null);if(d&&d.k!=='pan'&&d.moved)commit();d=null};s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up);
  s.addEventListener('dblclick',()=>finDraw())}
 function finDraw(){if(!draw)return;const l=draw.pts.filter((p,i,a)=>!i||Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>.5);draw=null;$('plan').classList.remove('draw');toast('');if(l.length>1){hist();const e={id:newId(),t:'vo',pts:l,w:val(HP.vw,5)};cur().els.push(e);sel=e.id;commit()}else paintSel()}
