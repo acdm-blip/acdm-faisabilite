@@ -1,7 +1,7 @@
 // Rendu du plan de masse : toitures à deux pans, engazonnement, arbres de haute tige
 // Tout est décrit en mètres dans le repère du terrain, pour que l'écran, le PDF et le DXF dessinent la même chose.
 // Codes graphiques des plans de masse de l'agence : toitures blanches hachurées, ombres portées, limites rouges, fond gris-vert
-const PAY={herbe:'#eef5ed',hach:'#cbdfc8',arbre:'#c3e09c',trait:'#23281f',lot:'#9db59a',fond:'#ebf1ea',parc:'#b4c6b3',lim:'#e0201b',env:'#2438d6',sol:'#e4e0db',ombre:'#1c1c1c',pave:'#dbe8cb',joint:'#93ab7c',pied:'#f6ead2'};
+const PAY={herbe:'#eef5ed',hach:'#cbdfc8',arbre:'#c3e09c',trait:'#23281f',lot:'#9db59a',fond:'#ebf1ea',parc:'#b4c6b3',lim:'#e0201b',env:'#2438d6',sol:'#e4e0db',ombre:'#1c1c1c',haie:'#8fbf72',haieT:'#4c7a35',pave:'#dbe8cb',joint:'#93ab7c',pied:'#f6ead2'};
 const TOIT=['#ffffff','#e3e3e3']; // pan éclairé, pan à l'ombre
 const alea=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)};
 // ---- toitures : le faîtage suit la longueur ; les maisons accolées ont un faîtage continu, pignons mitoyens
@@ -32,15 +32,15 @@ const fleche=(p,d,t)=>[[p[0]+d[0]*t,p[1]+d[1]*t],[p[0]-d[1]*t*.6,p[1]+d[0]*t*.6]
 function fleches(els){const o=[],res=els.filter(e=>e.t==='vo'||e.t==='pk'||e.t==='rt'),vu=[];
  for(const e of els)if(e.t==='vo')for(const[p,q]of[[e.pts[0],e.pts[1]],[e.pts[e.pts.length-1],e.pts[e.pts.length-2]]]){if(dEdge(T,p,true)>1.6||vu.some(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<6))continue;vu.push(p);const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,d=[(q[0]-p[0])/l,(q[1]-p[1])/l];o.push({P:fleche([p[0]-d[0]*1.2,p[1]-d[1]*1.2],d,2.4),acces:[p[0]-d[0]*3,p[1]-d[1]*3]})}
  for(const e of els){if(e.t==='ind'){const x=glo(e,.35*e.w-.75,e.d/2+1),c=axes(e.a);o.push({P:fleche(x,[c[1],-c[0]],.9)})}
-  if(e.t==='col'&&res.length){const u=enL(e)?-(e.s||1)*e.d/2:0,m=porte(e,els),c=axes(e.a);o.push({P:fleche(glo(e,m.u,m.s*(e.d/2+1.5)),[c[1]*m.s,-c[0]*m.s],1.5)})}}
+  if(e.t==='col'&&res.length){const m=porte(e,els,HP),c=axes(e.a);o.push({P:fleche(glo(e,m.u,m.s*(e.d/2+1.5)),[c[1]*m.s,-c[0]*m.s],1.5)})}}
  return o}
 // ---- plantation : calculée d'après le plan, donc remise à jour à chaque modification
 // des alignements le long des voies et du stationnement, puis quelques bosquets au coeur des espaces verts
 const memP=new Map;
-function paysage(els){const cle=JSON.stringify([els,T.c,T.A,HP.pay,HP.da,HP.keep,HP.ch,HP.rg]);if(memP.has(cle))return memP.get(cle);
+function paysage(els){const cle=JSON.stringify([els,T.c,T.A,HP.pay,HP.da,HP.keep,HP.ch,HP.rg,HP.hai,HP.ty,HP.kc]);if(memP.has(cle))return memP.get(cle);
  const b=bbox(T.P),A=amen(els),E=[...els,...keepOld(T,HP)],bat=E.filter(e=>e.t==='col'||e.t==='ind'||e.t==='old'),dur=E.filter(e=>e.t==='pk'||e.t==='vo'||e.t==='rt'),lots=E.filter(e=>e.t==='ind'),out={arbres:[]};
  const mind=(l,p,f)=>{let d=1/0;for(const e of l){d=Math.min(d,f(e,p));if(d<=0)break}return d},bord=p=>inP(p,T.P)?Math.min(dEdge(T,p,true),dEdge(T,p,false)):-1,dBat=p=>mind(bat,p,(e,q)=>dEl(e,q)),dDur=p=>Math.min(mind(dur,p,(e,q)=>dEl(e,q)),mind(A.gir,p,(c,q)=>inPoly(q,c.P)?0:dLine(closed(c.P),q)),mind(A.chem,p,(c,q)=>dLine(c.pts,q)-c.w/2)),dLot=p=>mind(lots,p,(e,q)=>dEl(e,q,true));
- if(HP.pay!==false){const ec=Math.max(3,val(HP.da,8)),pl=dessin(els).places.filter(p=>p.e.t==='ind').map(p=>p.P).concat(A.pmr.map(p=>p.P)),dPl=p=>mind(pl,p,(P,q)=>inPoly(q,P)?0:dLine(closed(P),q)),ent=fleches(els).filter(f=>!f.acces).map(f=>f.P[0]),pose=(p,r,e)=>{const m=r+.15;if(out.arbres.some(a=>Math.hypot(a.x-p[0],a.y-p[1])<e)||bord(p)<Math.max(2,m)||dDur(p)<m||dBat(p)<m+.4||dPl(p)<m||ent.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<m+1.2)||dLot(p)<.8)return false;out.arbres.push({x:p[0],y:p[1],r,k:out.arbres.length%7});return true};
+ if(HP.pay!==false){const ec=Math.max(3,val(HP.da,8)),pl=dessin(els).places.filter(p=>p.e.t==='ind').map(p=>p.P).concat(A.pmr.map(p=>p.P)),dPl=p=>mind(pl,p,(P,q)=>inPoly(q,P)?0:dLine(closed(P),q)),ent=fleches(els).filter(f=>!f.acces).map(f=>f.P[0]),pose=(p,r,e)=>{const m=r+.15;if(out.arbres.some(a=>Math.hypot(a.x-p[0],a.y-p[1])<e)||bord(p)<Math.max(2,m+(HP.hai!==false?.9:0))||dDur(p)<m||dBat(p)<m+.4||dPl(p)<m||ent.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<m+1.2)||dLot(p)<(HP.hai!==false?r+.4:.8))return false;out.arbres.push({x:p[0],y:p[1],r,k:out.arbres.length%7});return true};
   // alignements : à 2,15 m du bord des voies, des nappes et des aires de retournement
   const L=[];for(const e of els){if(e.t==='vo')for(let i=1;i<e.pts.length;i++){const a=e.pts[i-1],z=e.pts[i],l=Math.hypot(z[0]-a[0],z[1]-a[1]);if(l<5)continue;const d=[(z[0]-a[0])/l,(z[1]-a[1])/l],m=e.w/2+2.1;for(const s of[1,-1])L.push([[a[0]-d[1]*m*s,a[1]+d[0]*m*s],[z[0]-d[1]*m*s,z[1]+d[0]*m*s]])}
    if(e.t==='pk'||e.t==='rt'){const u=e.w/2+2.1,v=e.d/2+2.1,q=[[-u,v],[u,v],[u,-v],[-u,-v]].map(x=>glo(e,...x));q.forEach((p,i)=>L.push([p,q[(i+1)%4]]))}}
@@ -51,6 +51,7 @@ function paysage(els){const cle=JSON.stringify([els,T.c,T.A,HP.pay,HP.da,HP.keep
  if(memP.size>5)memP.delete(memP.keys().next().value);memP.set(cle,out);return out}
 // ---- écran
 const chem=l=>l.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+(-p[1]).toFixed(2)).join('');
+const svgHaies=(h,mini)=>h.M.length?`<path d="${h.M.map(pathD).join('')}" fill="${PAY.haie}" fill-rule="evenodd" stroke="${PAY.haieT}" stroke-width=".09" stroke-linejoin="round"/>${mini?'':`<path d="${h.t.map(chem).join('')}" fill="none" stroke="${PAY.haieT}" stroke-width=".05"/>`}`:'';
 const svgHerbe=cid=>`<defs><pattern id="hz${cid}" width=".8" height=".8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 .4H.8" stroke="${PAY.hach}" stroke-width=".13"/></pattern></defs>${T.P.map(p=>`<path d="${pathD(p)}" fill="url(#hz${cid})" fill-rule="evenodd" pointer-events="none"/>`).join('')}`;
 const svgOmbres=els=>`<g opacity=".36" pointer-events="none">${els.filter(e=>e.t==='col'||e.t==='ind').flatMap(ombres).map(p=>`<path d="${chem(p)}Z" fill="${PAY.ombre}"/>`).join('')}</g>`;
 const svgPlantes=els=>{const y=paysage(els);return`<g pointer-events="none" stroke="${PAY.trait}" stroke-width=".07" stroke-linejoin="round">${y.arbres.map(a=>`<circle cx="${a.x.toFixed(2)}" cy="${(-a.y).toFixed(2)}" r="${a.r.toFixed(2)}" fill="${PAY.arbre}" /><path d="${entailles(a).map(chem).join('')}" fill="none"/><circle cx="${a.x.toFixed(2)}" cy="${(-a.y).toFixed(2)}" r=".13" fill="none"/>`).join('')}</g>`};
