@@ -3448,9 +3448,9 @@ const nomP = () => {
 const calc = () => {
   B = T && P.vue !== "cmp" ? bilan(T, R(), HP, cur().els) : null;
 };
-const ouvre = (n, up) => new Promise((ok, no) => {
-  const r = indexedDB.open(n, 1);
-  r.onupgradeneeded = () => up(r.result);
+const ouvre = (n, v, up) => new Promise((ok, no) => {
+  const r = v ? indexedDB.open(n, v) : indexedDB.open(n);
+  r.onupgradeneeded = () => up(r);
   r.onsuccess = () => {
     r.result.onversionchange = () => r.result.close();
     ok(r.result);
@@ -3458,12 +3458,16 @@ const ouvre = (n, up) => new Promise((ok, no) => {
   r.onerror = () => no(r.error);
   r.onblocked = () => no(new Error("base occupée"));
 });
-const urba = () => ouvre("acdm", (d) => {
-  d.createObjectStore("meta", { keyPath: "id" });
-  d.createObjectStore("data");
-});
-const mine = () => ouvre("acdm-projets", (d) => {
-  d.createObjectStore("p", { keyPath: "id" });
+let urbaVide = false;
+const urba = () => {
+  urbaVide = false;
+  return ouvre("acdm", 0, (r) => {
+    urbaVide = true;
+    r.transaction.abort();
+  });
+};
+const mine = () => ouvre("acdm-projets", 1, (r) => {
+  r.result.createObjectStore("p", { keyPath: "id" });
 });
 const req = (db, st, mode2, fn) => db.then((d) => new Promise((ok, no) => {
   const t = d.transaction(st, mode2), q = fn(t.objectStore(st));
@@ -3476,7 +3480,10 @@ const req = (db, st, mode2, fn) => db.then((d) => new Promise((ok, no) => {
     d.close();
   };
 }));
-const etudes = () => req(urba(), "meta", "readonly", (s) => s.getAll()).then((l) => l.sort((a, b) => b.date - a.date)), etudeD = (id) => req(urba(), "data", "readonly", (s) => s.get(id));
+const etudes = () => req(urba(), "meta", "readonly", (s) => s.getAll()).then((l) => l.sort((a, b) => b.date - a.date), (e) => {
+  if (urbaVide) return [];
+  throw e;
+}), etudeD = (id) => req(urba(), "data", "readonly", (s) => s.get(id));
 let savT;
 const sauve = () => {
   clearTimeout(savT);

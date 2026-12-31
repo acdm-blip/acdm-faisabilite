@@ -6,11 +6,12 @@ const newId=()=>cur().els.reduce((m,e)=>Math.max(m,e.id),0)+1;
 const nomP=()=>P.name||P.site.project?.name||P.site.addr?.label||P.site.parcels[0]?.commune||'Projet';
 const calc=()=>{B=T&&P.vue!=='cmp'?bilan(T,R(),HP,cur().els):null};
 // ---- bases locales : « acdm » appartient à l'outil d'urbanisme (lecture seule), « acdm-projets » à ce logiciel
-const ouvre=(n,up)=>new Promise((ok,no)=>{const r=indexedDB.open(n,1);r.onupgradeneeded=()=>up(r.result);r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('base occupée'))});
-const urba=()=>ouvre('acdm',d=>{d.createObjectStore('meta',{keyPath:'id'});d.createObjectStore('data')});
-const mine=()=>ouvre('acdm-projets',d=>{d.createObjectStore('p',{keyPath:'id'})});
+const ouvre=(n,v,up)=>new Promise((ok,no)=>{const r=v?indexedDB.open(n,v):indexedDB.open(n);r.onupgradeneeded=()=>up(r);r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('base occupée'))});
+// ouverte sans numéro de version, pour suivre les évolutions de l'outil ; si elle n'existe pas, elle n'est pas créée
+let urbaVide=false;const urba=()=>{urbaVide=false;return ouvre('acdm',0,r=>{urbaVide=true;r.transaction.abort()})};
+const mine=()=>ouvre('acdm-projets',1,r=>{r.result.createObjectStore('p',{keyPath:'id'})});
 const req=(db,st,mode,fn)=>db.then(d=>new Promise((ok,no)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>{ok(q.result);d.close()};t.onerror=t.onabort=()=>{no(t.error);d.close()}}));
-const etudes=()=>req(urba(),'meta','readonly',s=>s.getAll()).then(l=>l.sort((a,b)=>b.date-a.date)),etudeD=id=>req(urba(),'data','readonly',s=>s.get(id));
+const etudes=()=>req(urba(),'meta','readonly',s=>s.getAll()).then(l=>l.sort((a,b)=>b.date-a.date),e=>{if(urbaVide)return[];throw e}),etudeD=id=>req(urba(),'data','readonly',s=>s.get(id));
 let savT;const sauve=()=>{clearTimeout(savT);savT=setTimeout(ecrit,500)};
 async function ecrit(){clearTimeout(savT);if(!P)return;P.date=Date.now();const p=JSON.parse(JSON.stringify(P));try{await req(mine(),'p','readwrite',s=>s.put(p));$('sav').className='';$('sav').textContent='Sauvegardé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}catch(e){console.error(e);$('sav').className='ko';$('sav').textContent='Non sauvegardé : enregistrez un fichier'}}
 document.addEventListener('visibilitychange',()=>document.hidden&&savT&&ecrit());
