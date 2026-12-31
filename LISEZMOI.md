@@ -14,5 +14,6 @@ Photos : Google Street View Static API (clé requise) et Panoramax.
 `npm run build` met à jour `docs/`, le site complet. GitHub Pages : Settings > Pages > Deploy from a branch > `main` / `docs`.
 Aucune étude, photo ni clé n'est stockée dans ce dépôt : tout reste dans le navigateur de l'utilisateur.
 Sauvegarde automatique : `src/etudes.js` (IndexedDB, base « acdm », liste « Mes études »).
+Synchronisation facultative : `src/dossier.js` copie chaque étude dans un dossier du poste choisi par l'utilisateur (OneDrive), Chrome ou Edge sur ordinateur.
 
 Règles d'urbanisme : 10 rubriques (voies, limites séparatives, densité et emprise, hauteur du bâtiment à l'égout ou en façade, hauteur maximale ou au faîtage, surfaces éco-aménagées, pleine terre, espaces verts, stationnement, hauteur des clôtures) cherchées dans le règlement de la zone, puis les dispositions générales, puis le plan de zonage (prescriptions du Géoportail). Elles alimentent l'onglet Faisabilité et la fiche de synthèse, avec leur page. Une rubrique non trouvée est signalée, jamais inventée. Lecture automatique à vérifier. Code : `src/regl.js`.

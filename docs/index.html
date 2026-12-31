@@ -721,6 +721,7 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
  <div id="blk" class="err" role="alert"><b>Le logiciel n'a pas pu démarrer.</b> Ce fichier est probablement ouvert dans un aperçu (Claude, messagerie, téléphone). Enregistrez-le sur votre ordinateur, puis faites un clic droit dessus et « Ouvrir avec » Chrome, Edge ou Firefox.<span id="why"></span></div>
  <div id="fP" hidden><div class="row"><div class="ac" style="flex:2.4"><label>Commune ou identifiant complet<input id="qC" autocomplete="off" placeholder="Bordeaux"></label><ul id="lC"></ul></div>
  <label>Section<input id="qS" placeholder="AB"></label><label>Numéro<input id="qN" placeholder="123"></label><button type="button" id="bP" class="pri fix">Chercher</button></div></div>
+ <p id="dirB" hidden><button data-dr="1">Reconnecter le dossier OneDrive</button></p>
  <p id="msg" class="mut" role="status">Saisissez une adresse ou une parcelle. Cliquez ensuite sur le plan pour ajouter ou retirer des parcelles voisines.</p>
 </div>
 <nav id="tabs"><button data-t="ter" class="on">Terrain</button><button data-t="plu">PLU</button><button data-t="top">Relief</button><button data-t="pho">Photos</button><button data-t="fai">Faisabilité</button><button data-t="dos">Dossier</button></nav>
@@ -734,7 +735,7 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 <p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
 <div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
 <dialog id="etu"><div class="eh"><h2>Mes études</h2><button id="etN">Nouvelle étude</button><button id="etX" class="pri">Fermer</button></div>
-<p class="mut">Chaque étude est sauvegardée automatiquement dans ce navigateur, sur cet appareil uniquement. Pour l'archiver ou la reprendre ailleurs, téléchargez son fichier.</p>
+<p class="mut">Chaque étude est sauvegardée automatiquement dans ce navigateur. « Fichier » en télécharge une copie à archiver.</p><div id="dirI"></div>
 <input id="etQ" placeholder="Rechercher une étude" aria-label="Rechercher une étude" hidden><ul id="etL" class="etl"></ul></dialog>
 <div id="vw" hidden role="dialog" aria-label="Planche"><div class="vb"><button id="vR">← Retour</button><b id="vT"></b><span class="sp"></span><button id="vM" aria-label="Réduire">−</button><button id="vP" aria-label="Agrandir">+</button><button id="vD">Télécharger</button></div><div id="vC"></div></div>
 <input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
@@ -3940,13 +3941,350 @@ $("fO").onchange = async (e) => {
   }
 };
 </script>
+<script>const FSA = !!window.showDirectoryPicker, NOMF = /__([a-z0-9]{10,60})\.json$/, NOMC = /__([a-z0-9]{10,60})[-\s(].*\.json$/;
+let dir = null, dirOK = false, dirRun = null, dirAgain = false, dirT, dirErr = "", dirAt = 0, dirWait = false;
+const cfg = { get: (k) => tx0("readonly", (m, d, o, c) => {
+  c.get(k).onsuccess = (e) => o.v = e.target.result;
+}), set: (k, v) => tx0("readwrite", (m, d, o, c) => {
+  v == null ? c.delete(k) : c.put(v, k);
+}) };
+const dirTxt = () => !dir ? "" : !dirOK ? " · OneDrive à reconnecter" : dirErr ? " · OneDrive : erreur" : dirWait ? " · copie dans OneDrive…" : " · copié dans OneDrive";
+const cleanMeta = (m) => {
+  var _a;
+  const s = (k) => {
+    var _a2;
+    return String((_a2 = m == null ? void 0 : m[k]) != null ? _a2 : "").slice(0, 300);
+  }, n = (k) => +(m == null ? void 0 : m[k]) || 0;
+  return { name: s("name") || "Étude", num: s("num"), addr: s("addr"), com: s("com"), refs: s("refs"), surf: n("surf"), pho: n("pho"), key: String((_a = m == null ? void 0 : m.key) != null ? _a : ""), bare: !!(m == null ? void 0 : m.bare), date: n("date") || Date.now() };
+};
+const ecrire = async (d, name, txt) => {
+  var _a;
+  const h = await d.getFileHandle(name, { create: true }), w = await h.createWritable();
+  try {
+    await w.write(txt);
+    await w.close();
+  } catch (e) {
+    await ((_a = w.abort) == null ? void 0 : _a.call(w).catch(() => {
+    }));
+    throw e;
+  }
+  return h;
+};
+const jeter = async (h) => {
+  const t = await (await h.getFile()).text();
+  await ecrire(await dir.getDirectoryHandle("Corbeille", { create: true }), h.name, t);
+  await dir.removeEntry(h.name);
+};
+const ajoutNom = (txt, suf) => {
+  var _a, _b;
+  const j = JSON.parse(txt);
+  j.project = j.project || {};
+  j.project.name = (j.project.name || ((_a = j.addr) == null ? void 0 : _a.label) || ((_b = j.parcels[0]) == null ? void 0 : _b.commune) || "Étude") + suf;
+  return j;
+};
+async function recevoir(id, j, meta, rev, base, exp) {
+  if (j.v !== 1 || !Array.isArray(j.parcels) || !CRS[j.crs]) return false;
+  delete j.sync;
+  const txt = JSON.stringify(j);
+  const ok = await tx0("readwrite", (m, d, o) => {
+    m.get(id).onsuccess = (e) => {
+      var _a, _b;
+      if (((_b = (_a = e.target.result) == null ? void 0 : _a.rev) != null ? _b : null) !== exp) return;
+      m.put({ ...meta, id, rev, base });
+      d.put(txt, id);
+      o.v = true;
+    };
+  });
+  if (ok && cur.id === id && proj() === cur.last) {
+    apply(JSON.parse(txt));
+    cur = { id, rev, last: txt };
+    changed();
+    toast("Étude mise à jour depuis OneDrive.");
+  }
+  return ok;
+}
+async function dedoubler(id, suf) {
+  const nid = uid(), r = await etu.get(id);
+  if (!r.data) return;
+  const j = suf ? ajoutNom(r.data, suf) : null, txt = j ? JSON.stringify(j) : r.data, rev = uid();
+  const ok = await tx0("readwrite", (m, d, o) => {
+    m.get(id).onsuccess = (e) => {
+      var _a;
+      if (((_a = e.target.result) == null ? void 0 : _a.rev) !== r.meta.rev) return;
+      m.delete(id);
+      d.delete(id);
+      m.put({ ...r.meta, id: nid, rev, base: null, name: j ? j.project.name : r.meta.name });
+      d.put(txt, nid);
+      o.v = true;
+    };
+  });
+  if (ok && cur.id === id) {
+    const pur = proj() === cur.last;
+    if (j) S.project.name = j.project.name;
+    cur = { id: nid, rev, last: pur ? proj() : "" };
+    render();
+  }
+  return ok;
+}
+async function envoyer(id, h, cache) {
+  const r = await etu.get(id);
+  if (!r.data) return;
+  const name = h ? h.name : fname((r.meta.num ? r.meta.num + "_" : "") + r.meta.name) + "__" + id + ".json", meta = cleanMeta(r.meta), rev = r.meta.rev;
+  const f = await (await ecrire(dir, name, r.data.slice(0, -1) + ',"sync":' + JSON.stringify({ id, rev, meta }) + "}")).getFile();
+  cache[name] = { lm: f.lastModified, sz: f.size, id, rev, meta };
+  await tx0("readwrite", (m) => {
+    m.get(id).onsuccess = (e) => {
+      const x = e.target.result;
+      if (x) m.put({ ...x, base: rev });
+    };
+  });
+}
+async function passe() {
+  if (await dir.queryPermission({ mode: "readwrite" }) !== "granted") {
+    dirOK = false;
+    return;
+  }
+  const cache = await cfg.get("cache") || {}, dels = await cfg.get("dels") || {}, dels0 = JSON.stringify(dels), files = /* @__PURE__ */ new Map(), conf = [], bin = /* @__PURE__ */ new Set(), illis = /* @__PURE__ */ new Set();
+  let pb = "";
+  for await (const h of dir.values()) {
+    let m;
+    if (h.kind === "directory") {
+      if (h.name === "Corbeille") {
+        for await (const x of h.values()) if (m = x.name.match(NOMF)) bin.add(m[1]);
+      }
+    } else if (m = h.name.match(NOMF)) files.set(m[1], h);
+    else if (NOMC.test(h.name)) conf.push(h);
+  }
+  const lire = async (h, full) => {
+    var _a;
+    const f = await h.getFile(), c = cache[h.name];
+    if (!full && c && c.lm === f.lastModified && c.sz === f.size) return c;
+    const j = JSON.parse(await f.text());
+    if (!((_a = j.sync) == null ? void 0 : _a.rev)) return null;
+    return { ...cache[h.name] = { lm: f.lastModified, sz: f.size, id: String(j.sync.id), rev: String(j.sync.rev), meta: cleanMeta(j.sync.meta) }, j };
+  };
+  for (const h of conf) try {
+    let r = await lire(h);
+    if (!r) continue;
+    const p = files.get(r.id), q = p && await lire(p).catch(() => null);
+    if (p && !q || q && q.rev === r.rev) continue;
+    const nid = (r.id + "c" + r.rev).slice(0, 60);
+    if (!files.has(nid) && !bin.has(nid) && !(await etu.get(nid)).meta) {
+      if (!r.j) r = await lire(h, true);
+      const j = ajoutNom(JSON.stringify(r.j), " (autre version)");
+      if (!await recevoir(nid, j, { ...r.meta, name: j.project.name, bare: false }, r.rev, null, null)) continue;
+    }
+    await jeter(h);
+    delete cache[h.name];
+  } catch (e) {
+    pb = e.message;
+  }
+  const loc = new Map((await etu.list()).map((m) => [m.id, m]));
+  for (const [id, h] of files) try {
+    let r = await lire(h);
+    if (!r) {
+      illis.add(id);
+      continue;
+    }
+    const L = loc.get(id);
+    if (dels[id]) {
+      const same = dels[id] === r.rev;
+      if (same) await jeter(h);
+      delete dels[id];
+      if (same) {
+        delete cache[h.name];
+        bin.add(id);
+        continue;
+      }
+    }
+    const full = async () => r.j || (r = await lire(h, true)).j;
+    if (!L) await recevoir(id, await full(), r.meta, r.rev, r.rev, null);
+    else if (L.rev === r.rev) {
+      if (L.base !== r.rev) await tx0("readwrite", (m) => {
+        m.get(id).onsuccess = (e) => {
+          const x = e.target.result;
+          if (x) m.put({ ...x, base: r.rev });
+        };
+      });
+    } else if (L.base === r.rev) await envoyer(id, h, cache);
+    else if (L.base === L.rev) await recevoir(id, await full(), r.meta, r.rev, r.rev, L.rev);
+    else {
+      const j = await full();
+      if (await dedoubler(id, " (version de ce poste)")) {
+        await recevoir(id, j, r.meta, r.rev, r.rev, null);
+        toast("Étude modifiée sur deux ordinateurs : les deux versions sont gardées dans « Mes études ».", 12e3);
+      }
+    }
+  } catch (e) {
+    if (e.name === "NotAllowedError") throw e;
+    console.error(h.name, e);
+    illis.add(id);
+    pb = "« " + h.name + " » illisible pour l'instant";
+  }
+  for (const L of await etu.list()) if (!files.has(L.id) && !illis.has(L.id)) {
+    if (bin.has(L.id)) {
+      if (L.base === L.rev && cur.id !== L.id) await tx0("readwrite", (m, d) => {
+        m.get(L.id).onsuccess = (e) => {
+          var _a;
+          if (((_a = e.target.result) == null ? void 0 : _a.rev) === L.rev) {
+            m.delete(L.id);
+            d.delete(L.id);
+          }
+        };
+      });
+      else if (!(L.base === L.rev)) await dedoubler(L.id);
+    } else if (L.base !== L.rev && (!L.bare || L.base)) await envoyer(L.id, null, cache);
+  }
+  for (const L of await etu.list()) if (!L.base && !L.bare && !files.has(L.id) && !bin.has(L.id)) await envoyer(L.id, null, cache);
+  for (const n in cache) if (!files.has(cache[n].id) && !loc.has(cache[n].id)) delete cache[n];
+  await cfg.set("cache", cache);
+  if (JSON.stringify(dels) !== dels0) await cfg.set("dels", dels);
+  dirErr = pb;
+  dirAt = Date.now();
+}
+function dirSync() {
+  clearTimeout(dirT);
+  dirT = null;
+  if (!dir || !dirOK) return Promise.resolve();
+  if (dirRun) {
+    dirAgain = true;
+    return dirRun;
+  }
+  const go = async (l) => {
+    if (l === null) {
+      dirAgain = true;
+      return;
+    }
+    try {
+      await passe();
+    } catch (e) {
+      console.error(e);
+      if (e.name === "NotAllowedError") dirOK = false;
+      dirErr = e.name === "NotFoundError" ? "dossier introuvable, vérifiez OneDrive" : e.message || "erreur";
+    }
+  };
+  return dirRun = (navigator.locks ? navigator.locks.request("acdm-dossier", { ifAvailable: true }, go) : go()).catch((e) => {
+    dirErr = e.message;
+  }).then(async () => {
+    dirRun = null;
+    if (!dirT && !dirAgain) dirWait = false;
+    if (dirAgain) {
+      dirAgain = false;
+      clearTimeout(dirT);
+      dirT = setTimeout(dirSync, 1500);
+    }
+    await dirMaj();
+  });
+}
+const dirSoon = (ms = 2500) => {
+  if (!dir || !dirOK) return;
+  dirWait = true;
+  etat();
+  clearTimeout(dirT);
+  dirT = setTimeout(dirSync, ms);
+};
+async function dirMaj() {
+  dirUI();
+  etat();
+  if ($("etu").open) try {
+    etL = await etu.list();
+    etuUI();
+  } catch (e) {
+  }
+  recents();
+}
+function dirUI() {
+  const b = $("dirB"), d = $("dirI");
+  b.hidden = !(dir && !dirOK);
+  d.innerHTML = !FSA ? '<p class="mut"><b>OneDrive :</b> la synchronisation automatique fonctionne avec Chrome ou Edge sur ordinateur. Ici, utilisez « Fichier » ou « Ouvrir » avec un fichier rangé dans OneDrive.</p>' : !dir ? '<p><button data-dc="1">Choisir mon dossier OneDrive</button></p><p class="mut">Pour retrouver vos études sur tous vos ordinateurs, choisissez sur chacun le même dossier, situé dans OneDrive.</p>' : `<p class="${dirErr ? "err" : "mut"}"><b>OneDrive :</b> dossier « ${esc(dir.name)} » ${!dirOK ? "à reconnecter" : dirErr ? ": " + esc(dirErr) : dirAt ? "vérifié à " + new Date(dirAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "connecté"}. ${dirOK ? '<button class="sm" data-ds="1">Actualiser</button>' : '<button class="sm" data-dr="1">Reconnecter</button>'}<button class="sm" data-dc="1">Changer</button><button class="sm" data-dx="1">Déconnecter</button></p>`;
+}
+async function dirPick() {
+  let h;
+  try {
+    h = await showDirectoryPicker({ id: "acdm", mode: "readwrite" });
+  } catch (e) {
+    if (e.name !== "AbortError") toast("Dossier non accessible : " + e.message, 9e3);
+    return;
+  }
+  if (dirRun) await dirRun;
+  const same = dir && await dir.isSameEntry(h).catch(() => false);
+  if (!same) await tx0("readwrite", (m, d, o, c) => {
+    c.delete("cache");
+    c.delete("dels");
+    m.getAll().onsuccess = (e) => e.target.result.forEach((x) => m.put({ ...x, base: null }));
+  });
+  await cfg.set("dir", h);
+  dir = h;
+  dirOK = await h.queryPermission({ mode: "readwrite" }) === "granted" || await h.requestPermission({ mode: "readwrite" }) === "granted";
+  dirErr = "";
+  await flush();
+  await dirSync();
+  dirUI();
+}
+async function dirInit() {
+  try {
+    if (FSA) dir = await cfg.get("dir") || null;
+    if (dir) dirOK = await dir.queryPermission({ mode: "readwrite" }) === "granted";
+  } catch (e) {
+    dir = null;
+  }
+  dirUI();
+  etat();
+  if (dirOK) dirSync();
+}
+document.addEventListener("click", async (e) => {
+  const d = e.target.dataset || {};
+  try {
+    if (d.dc) await dirPick();
+    if (d.ds) await dirSync();
+    if (d.dr) {
+      dirOK = await dir.requestPermission({ mode: "readwrite" }) === "granted";
+      dirErr = "";
+      dirUI();
+      etat();
+      if (dirOK) await dirSync();
+      else toast("Accès au dossier OneDrive non autorisé.");
+    }
+    if (d.dx && confirm("Arrêter la copie dans OneDrive sur cet ordinateur ? Vos études restent ici et dans le dossier.")) {
+      clearTimeout(dirT);
+      await cfg.set("dir", null);
+      dir = null;
+      dirOK = dirWait = false;
+      dirErr = "";
+      dirUI();
+      etat();
+    }
+  } catch (x) {
+    console.error(x);
+    toast("OneDrive : " + x.message, 9e3);
+  }
+});
+setInterval(() => {
+  if (!document.hidden) dirSync();
+}, 3e4);
+addEventListener("focus", () => dirSync());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && dirWait) dirSync();
+});
+addEventListener("beforeunload", (e) => {
+  if (dir && dirOK && dirWait && !dirErr) {
+    dirSync();
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+</script>
 <script>const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let dbP = null;
 const db = () => dbP = dbP || new Promise((ok, no) => {
-  const r = indexedDB.open("acdm", 1);
+  const r = indexedDB.open("acdm", 2);
   r.onupgradeneeded = () => {
-    r.result.createObjectStore("meta", { keyPath: "id" });
-    r.result.createObjectStore("data");
+    const n = r.result.objectStoreNames;
+    if (!n.contains("meta")) {
+      r.result.createObjectStore("meta", { keyPath: "id" });
+      r.result.createObjectStore("data");
+    }
+    if (!n.contains("cfg")) r.result.createObjectStore("cfg");
   };
   r.onsuccess = () => {
     r.result.onversionchange = () => {
@@ -3967,10 +4305,10 @@ const db = () => dbP = dbP || new Promise((ok, no) => {
 const tx0 = async (m, fn) => {
   const d = await db();
   return new Promise((ok, no) => {
-    const t = d.transaction(["meta", "data"], m), o = {};
+    const t = d.transaction(["meta", "data", "cfg"], m), o = {};
     t.oncomplete = () => ok(o.v);
     t.onerror = t.onabort = () => no(t.error || new Error("écriture refusée"));
-    fn(t.objectStore("meta"), t.objectStore("data"), o);
+    fn(t.objectStore("meta"), t.objectStore("data"), o, t.objectStore("cfg"));
   });
 };
 const etu = {
@@ -3989,24 +4327,30 @@ const etu = {
 };
 let cur = { id: null, rev: null, last: "" }, savT, savP = Promise.resolve(true), savKO = false;
 const bare = () => !(S.photos.length || ["name", "num", "client", "notes"].some((k) => S.project[k]) || Object.entries(S.rules).some(([k, v]) => k !== "sc" && !(S.auto[k] && !S.auto[k].ok) && (Array.isArray(v) ? v.length : v)));
+let etatT = ["", false];
 const etat = (t, ko) => {
-  const e = $("sav");
-  e.textContent = t;
-  e.className = ko ? "ko" : "";
+  if (t !== void 0) etatT = [t, !!ko];
+  const e = $("sav"), d = S.parcels.length && !bare() || dir && !dirOK ? dirTxt() : "";
+  e.textContent = (etatT[0] + d).replace(/^ · /, "");
+  e.className = etatT[1] || d && (dirErr || !dirOK) ? "ko" : "";
 };
 function put(c, data, meta) {
   return tx0("readwrite", (m, d, o) => {
     m.getAll().onsuccess = (e) => {
+      var _a, _b;
       const l = e.target.result, old = c.id && l.find((x) => x.id === c.id);
       if (!c.id) {
         const same = meta.bare && l.find((x) => x.bare && x.key === meta.key);
         c.id = same ? same.id : uid();
-      } else if (old && old.rev !== c.rev) {
+      }
+      let base = (_b = (_a = old || l.find((x) => x.id === c.id)) == null ? void 0 : _a.base) != null ? _b : null;
+      if (old && old.rev !== c.rev) {
         c.id = uid();
-        toast("Cette étude a été modifiée dans un autre onglet : vos changements sont gardés dans une copie.", 9e3);
+        base = null;
+        toast("Cette étude a été modifiée ailleurs entre-temps : vos changements sont gardés dans une copie.", 9e3);
       }
       c.rev = uid();
-      m.put({ ...meta, id: c.id, rev: c.rev });
+      m.put({ ...meta, id: c.id, rev: c.rev, base });
       d.put(data, c.id);
     };
   });
@@ -4030,6 +4374,7 @@ function flush() {
       navigator.storage.persist().catch(() => {
       });
     }
+    if (!meta.bare) dirSoon();
     return true;
   }, (e) => {
     console.error(e);
@@ -4101,9 +4446,18 @@ async function openEtu(id) {
 async function openFile(txt) {
   const j = JSON.parse(txt);
   if (j.v !== 1 || !Array.isArray(j.parcels) || !CRS[j.crs]) throw 0;
+  const sy = j.sync;
+  if (sy) {
+    delete j.sync;
+    txt = JSON.stringify(j);
+  }
   if (!await flush() && !confirm("L'étude affichée n'a pas pu être sauvegardée. L'abandonner ?")) return;
   let same = null;
   try {
+    if (sy) {
+      const r = await etu.get(String(sy.id));
+      if (r.meta && r.meta.rev === sy.rev) same = r;
+    }
     const key = j.parcels.map((p) => p.id).sort().join();
     for (const m of (await etu.list()).filter((m2) => m2.key === key)) {
       const r = await etu.get(m.id);
@@ -4115,7 +4469,7 @@ async function openFile(txt) {
   } catch (e) {
   }
   apply(j);
-  cur = same ? { id: same.meta.id, rev: same.meta.rev, last: txt } : { id: null, rev: null, last: "" };
+  cur = same ? { id: same.meta.id, rev: same.meta.rev, last: same.data } : { id: null, rev: null, last: "" };
   etat(same ? "Étude reprise" : "");
   $("etu").close();
   changed(true);
@@ -4170,10 +4524,17 @@ document.addEventListener("click", async (e) => {
     }
     if (d.ed) {
       const m = etL.find((x) => x.id === d.ed);
-      if (!confirm("Supprimer définitivement l'étude « " + m.name + " » de cet appareil ?")) return;
+      const sy = dir && m.base;
+      if (!confirm("Supprimer l'étude « " + m.name + " »" + (sy ? " de tous vos ordinateurs ? Une copie restera dans le sous-dossier « Corbeille » de OneDrive." : " définitivement de cet appareil ?"))) return;
       clearTimeout(savT);
       await savP;
+      if (sy) {
+        const x = await cfg.get("dels") || {}, f = (await etu.get(d.ed)).meta;
+        x[d.ed] = (f == null ? void 0 : f.base) || m.base;
+        await cfg.set("dels", x);
+      }
       await etu.del(d.ed);
+      if (sy) dirSoon(300);
       if (cur.id === d.ed) {
         newSite();
         S.parcels = [];
@@ -4204,6 +4565,7 @@ $("etN").onclick = async () => {
 };
 render();
 recents();
+dirInit();
 window.acdmOk = true;
 if (/n'a pas pu démarrer/.test($("blk").textContent)) $("blk").hidden = true;
 </script>

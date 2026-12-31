@@ -12,6 +12,7 @@
  <div id="blk" class="err" role="alert"><b>Le logiciel n'a pas pu démarrer.</b> Ce fichier est probablement ouvert dans un aperçu (Claude, messagerie, téléphone). Enregistrez-le sur votre ordinateur, puis faites un clic droit dessus et « Ouvrir avec » Chrome, Edge ou Firefox.<span id="why"></span></div>
  <div id="fP" hidden><div class="row"><div class="ac" style="flex:2.4"><label>Commune ou identifiant complet<input id="qC" autocomplete="off" placeholder="Bordeaux"></label><ul id="lC"></ul></div>
  <label>Section<input id="qS" placeholder="AB"></label><label>Numéro<input id="qN" placeholder="123"></label><button type="button" id="bP" class="pri fix">Chercher</button></div></div>
+ <p id="dirB" hidden><button data-dr="1">Reconnecter le dossier OneDrive</button></p>
  <p id="msg" class="mut" role="status">Saisissez une adresse ou une parcelle. Cliquez ensuite sur le plan pour ajouter ou retirer des parcelles voisines.</p>
 </div>
 <nav id="tabs"><button data-t="ter" class="on">Terrain</button><button data-t="plu">PLU</button><button data-t="top">Relief</button><button data-t="pho">Photos</button><button data-t="fai">Faisabilité</button><button data-t="dos">Dossier</button></nav>
@@ -25,7 +26,7 @@
 <p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
 <div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
 <dialog id="etu"><div class="eh"><h2>Mes études</h2><button id="etN">Nouvelle étude</button><button id="etX" class="pri">Fermer</button></div>
-<p class="mut">Chaque étude est sauvegardée automatiquement dans ce navigateur, sur cet appareil uniquement. Pour l'archiver ou la reprendre ailleurs, téléchargez son fichier.</p>
+<p class="mut">Chaque étude est sauvegardée automatiquement dans ce navigateur. « Fichier » en télécharge une copie à archiver.</p><div id="dirI"></div>
 <input id="etQ" placeholder="Rechercher une étude" aria-label="Rechercher une étude" hidden><ul id="etL" class="etl"></ul></dialog>
 <div id="vw" hidden role="dialog" aria-label="Planche"><div class="vb"><button id="vR">← Retour</button><b id="vT"></b><span class="sp"></span><button id="vM" aria-label="Réduire">−</button><button id="vP" aria-label="Agrandir">+</button><button id="vD">Télécharger</button></div><div id="vC"></div></div>
 <input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
