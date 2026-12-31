@@ -46,5 +46,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-eo
   if(cur.id===d.ed){newSite();S.parcels=[];S.addr=null;changed()}etL=await etu.list();etuUI();recents()}}catch(x){toast('Action impossible : '+(x?.message||'erreur'))}});
 $('bEtu').onclick=etuShow;$('etX').onclick=()=>$('etu').close();$('etQ').oninput=etuUI;
 $('etN').onclick=async()=>{if(!await flush()&&!confirm('L\'étude affichée n\'a pas pu être sauvegardée. L\'abandonner ?'))return;newSite();S.parcels=[];S.addr=null;$('qA').value='';changed();$('etu').close();msg('Saisissez l\'adresse ou la parcelle du nouveau terrain.');$('qA').focus()};
+// passage au logiciel d'études de projet (version en ligne uniquement : même navigateur, mêmes études)
+if(location.protocol!=='file:'){$('bPrj').hidden=false;$('bPrj').onclick=async()=>{if(!S.parcels.length)return location.href='projet/';if(rBusy)return toast('La lecture du règlement est en cours. Attendez la fin pour reprendre toutes les règles.');if(await flush()&&cur.id)location.href='projet/#etude='+cur.id;else toast('L\'étude n\'a pas pu être sauvegardée. Cliquez sur « Enregistrer », puis ouvrez le fichier dans les études de projet.',9000)}}
 render();recents();
 window.acdmOk=true;if(/n'a pas pu démarrer/.test($('blk').textContent))$('blk').hidden=true;

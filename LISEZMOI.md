@@ -16,3 +16,12 @@ Aucune étude, photo ni clé n'est stockée dans ce dépôt : tout reste dans le
 Sauvegarde automatique : `src/etudes.js` (IndexedDB, base « acdm », liste « Mes études »).
 
 Règles d'urbanisme : 10 rubriques (voies, limites séparatives, densité et emprise, hauteur du bâtiment à l'égout ou en façade, hauteur maximale ou au faîtage, surfaces éco-aménagées, pleine terre, espaces verts, stationnement, hauteur des clôtures) cherchées dans le règlement de la zone, puis les dispositions générales, puis le plan de zonage (prescriptions du Géoportail). Elles alimentent l'onglet Faisabilité et la fiche de synthèse, avec leur page. Une rubrique non trouvée est signalée, jamais inventée. Lecture automatique à vérifier. Code : `src/regl.js`.
+
+## Études de projet (`src/projet/`, en ligne dans `docs/projet/`)
+Second logiciel : il reprend une étude d'urbanisme (terrain, règles, limites sur voie) et l'étudie selon trois modèles, immeubles collectifs, maisons groupées et mixte. `npm run build` produit aussi `ACDM-Projets.html`, version à double-cliquer (l'étude s'y ouvre par fichier).
+
+- `moteur.js` : géométrie, implantation automatique, bilan et conformité, sans affichage. Hypothèses de départ : constante `DEF`.
+- `plan.js` : plan masse interactif. `docs.js` : dossier PDF A3 et DXF. `app.js` : reprise des études, écrans, sauvegarde.
+- L'outil d'urbanisme n'est jamais modifié : sa base « acdm » est seulement lue. Les projets sont dans la base « acdm-projets ».
+- Une règle absente n'est jamais inventée : elle est affichée « à contrôler ». Sans règle de stationnement, l'hypothèse est de 1,5 place par logement collectif et 2 par maison, modifiable et signalée.
+- L'implantation automatique est une proposition de capacité, non un optimum. Reculs mesurés sur l'emprise des bâtiments, pleine terre égale aux surfaces ni bâties ni circulées.

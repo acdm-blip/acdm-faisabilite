@@ -713,7 +713,7 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 .eh{display:flex;gap:8px;align-items:center}.eh h2{margin:0;flex:1}#etu{width:min(680px,94vw);max-height:86vh}.etl{list-style:none;margin:8px 0;padding:0}.etl li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 0}.et{flex:1;min-width:0;text-align:left;border:0;padding:7px 6px;overflow-wrap:anywhere}.et:hover{background:var(--bg)}.et .mut{display:block;font-size:12.5px}.etl .sm{margin:0;flex:none}
 </style></head><body>
 <header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span><span id="sav" role="status"></span>
-<button id="bEtu">Mes études</button><button id="bOpen" title="Ouvrir un fichier d'étude">Ouvrir</button><button id="bSave" title="Enregistrer l'étude dans un fichier">Enregistrer</button><button id="bCfg">Réglages</button></header>
+<button id="bPrj" title="Étudier un projet sur ce terrain : immeubles, maisons groupées ou mixte" hidden>Étudier un projet</button><button id="bEtu">Mes études</button><button id="bOpen" title="Ouvrir un fichier d'étude">Ouvrir</button><button id="bSave" title="Enregistrer l'étude dans un fichier">Enregistrer</button><button id="bCfg">Réglages</button></header>
 <aside>
 <div class="search">
  <div class="seg"><button id="mA" class="on">Adresse</button><button id="mP">N° de parcelle</button></div>
@@ -4202,6 +4202,15 @@ $("etN").onclick = async () => {
   msg("Saisissez l'adresse ou la parcelle du nouveau terrain.");
   $("qA").focus();
 };
+if (location.protocol !== "file:") {
+  $("bPrj").hidden = false;
+  $("bPrj").onclick = async () => {
+    if (!S.parcels.length) return location.href = "projet/";
+    if (rBusy) return toast("La lecture du règlement est en cours. Attendez la fin pour reprendre toutes les règles.");
+    if (await flush() && cur.id) location.href = "projet/#etude=" + cur.id;
+    else toast("L'étude n'a pas pu être sauvegardée. Cliquez sur « Enregistrer », puis ouvrez le fichier dans les études de projet.", 9e3);
+  };
+}
 render();
 recents();
 window.acdmOk = true;
