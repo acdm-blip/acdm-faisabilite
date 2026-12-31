@@ -4,12 +4,12 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:3,or:'eo',mv:20,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
+ ver:4,or:'eo',mv:20,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
  fo:'auto',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[30,0],[45,30],[65,40],[80,25],[100,5]],
- ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'auto',sti:'',
+ ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
  mi:[[84.63,5.65,100,10.15],[75,6,0,''],[110,7,0,'']],
- pc:40,pos:'auto'};
+ pc:40,pos:'auto',pay:true,da:9};
 const STDEF={col:1.5,ind:2}; // hypothèses retenues quand la règle de stationnement n'est pas connue
 const isN=v=>v!==''&&v!=null&&isFinite(+v),val=(v,d=null)=>isN(v)?+v:d;
 
@@ -205,28 +205,32 @@ function mails(T,g,els,h){const{nx,ny,st}=g,ok=somme(g,mask(g,k=>g.reg[k]&&g.dl[
 // bâtiments autour d'une voie bordée de stationnement ; la longueur de la voie s'ajuste au nombre de places à fournir
 // o.col : immeubles, o.ind : maisons, les deux pour le modèle mixte (o.regC : secteur des immeubles, o.capC : leur emprise)
 function genMail(T,R,h,o){const{base,rv,ang,capT,obj,vm}=o,vis=n=>val(h.vis,0)>0?Math.ceil(n/+h.vis):0,b=bati('col',R,h),kk=(b.n+(b.c?val(h.kc,60)/100:0))*val(h.kp,85)*val(h.ks,92)/1e4,rlC=recLim(R,b.n*val(h.he,3)),{MT,SQ}=o.ind?typesM(T,R,h):{MT:[],SQ:[]};if(o.ind&&!MT.length)return null;
- const rlI=o.ind?recLim(R,MT[0].n*val(h.he,3)):0,gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),AV=3,capC=o.capC??capT;let best=null;
+ const rlI=o.ind?recLim(R,MT[0].n*val(h.he,3)):0,gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),AV=3,dvt=o.ind&&h.pm==='devant',capC=o.capC??capT;let best=null;
  const EP=o.col?[...new Set([val(h.ep,16),Math.min(13,val(h.ep,16))])]:[0];
  // un essai : la voie v, les immeubles, puis les rangées de maisons, avec au plus limC et limI logements
- const essai=(g,g0,v,ep,loin,limC,limI)=>{const els=[...base,...v];let emp=0,nC=0,nI=0;
-  if(o.col)for(let i=0;i<val(h.nb,4);i++){let reste=Math.min(capC,capT)-emp;const q=limC-nC;if(q<=0)break;if(isFinite(q))reste=Math.min(reste,Math.ceil(q*moy(h)/kk*1.001));const Lx=Math.min(val(h.lx,35),reste/ep);if(Lx<val(h.ln,16))break;
+ const essai=(g,g0,v,ep,loin,limC,limI)=>{const els=[...base,...v];let emp=0,nC=0,nI=0,eI=0;
+  if(o.ind&&h.pm==='devant'){const l=directs(T,g0,rangeur(T,g0,els,{h,SQ,rv,rl:rlI,vw:val(h.vw,5),ja:val(h.ja,8),gr,gm,ec:val(h.ec,4)}),Math.max(PL_L,val(h.fr,5.5)),rv,0,()=>{});if(obj!=null)limI=Math.min(limI,obj-1);
+   for(const k of[...new Set(l.map(e=>e.k+'.'+e.grp))]){const G=l.filter(e=>e.k+'.'+e.grp===k&&!els.some(x=>x.t==='ind'&&over(x,e))),a=G.reduce((s,e)=>s+e.w*e.d,0);if(G.length<gm||nI+G.length>limI||emp+a>capT)continue;els.push(...G);nI+=G.length;emp+=a;eI+=a}if(!nI)return null}
+  if(o.col)for(let i=0;i<val(h.nb,4);i++){let reste=Math.min(capC-emp+eI,capT-emp);const q=Math.min(limC,obj!=null?obj-nI:1/0)-nC;if(q<=0)break;if(isFinite(q))reste=Math.min(reste,Math.ceil(q*moy(h)/kk*1.001));const Lx=Math.min(val(h.lx,35),reste/ep);if(Lx<val(h.ln,16))break;
    const m=mask(g,k=>g.reg[k]&&g.dv[k]>=rv&&g.dl[k]>=rlC,els,e=>e.t==='vo'?1:e.t==='rt'?2:e.t==='pk'?3:val(h.db,16)),r=bande(g,m,ep,val(h.ln,16),Lx,(l,k)=>l+g.dv[k]*loin);if(!r)break;const p=g.G([r.u,r.v]),e={t:'col',x:p[0],y:p[1],a:g.th,w:Math.floor(r.L*10+1e-6)/10,d:ep,n:b.n,c:b.c};els.push(e);emp+=empE(e);nC+=logE(e,h)}
-  const empC=emp;
+  const empC=emp-eI;
   if(o.col&&obj!=null)limI=Math.min(limI,obj-nC);
-  if(o.ind){const{sums,rang}=rangeur(T,g0,els,{h,SQ,rv,rl:rlI,vw:val(h.vw,5),ja:val(h.ja,8),gr,gm,ec:val(h.ec,4)});for(let t=0;t<9&&nI<limI;t++){const C=sums();let l=null,sc=-1/0;for(let v=g0.y;v<g0.y+g0.ny*g0.st;v+=g0.st*3)for(const s of[1,-1]){const a=rang(C,v,s,AV,false,nI);if(!a.length)continue;const bas=s>0?v:-v,q=a.length*100+(loin<0?-1:1)*(v-g0.y)/10;if(q>sc){sc=q;l=a}}
+  if(o.ind&&h.pm!=='devant'){const{sums,rang}=rangeur(T,g0,els,{h,SQ,rv,rl:rlI,vw:val(h.vw,5),ja:val(h.ja,8),gr,gm,ec:val(h.ec,4)});for(let t=0;t<9&&nI<limI;t++){const C=sums();let l=null,sc=-1/0;for(let v=g0.y;v<g0.y+g0.ny*g0.st;v+=g0.st*3)for(const s of[1,-1]){const a=rang(C,v,s,AV,false,nI);if(!a.length)continue;const bas=s>0?v:-v,q=a.length*100+(loin<0?-1:1)*(v-g0.y)/10;if(q>sc){sc=q;l=a}}
    if(!l)break;for(const k of[...new Set(l.map(e=>e.grp))]){const G=l.filter(e=>e.grp===k),a=G.reduce((s,e)=>s+e.w*e.d,0);if(nI+G.length>limI||emp+a>capT)continue;els.push(...G);nI+=G.length;emp+=a}if(l.every(e=>!els.includes(e)))break}}
-  if(o.col&&!nC||o.ind&&!nI)return null;const S=t=>els.reduce((s,e)=>s+(e.t===t?sdpE(e,h):0),0),sf=Math.max(0,(nC?besoin(nC,S('col'),'col',R,h):0)+(nI?besoin(nI,S('ind'),'ind',R,h):0)+vis(nC+nI)-Math.floor(empC*val(h.ss,0)/val(h.ms,30)));return{els,nC,nI,n:nC+nI,sf,sdp:S('col')+S('ind'),vert:T.Ag-dur(els)>=vm}};
+  if(o.col&&!nC||o.ind&&!nI||o.col&&o.ind&&nI<(nC+nI)*.25)return null;const S=t=>els.reduce((s,e)=>s+(e.t===t?sdpE(e,h):0),0),sf=Math.max(0,(nC?besoin(nC,S('col'),'col',R,h):0)+(nI?besoin(nI,S('ind'),'ind',R,h):0)+vis(nC+nI)-els.reduce((s,e)=>s+(e.t==='ind'?plFr(e):0),0)-Math.floor(empC*val(h.ss,0)/val(h.ms,30)));return{els,nC,nI,n:nC+nI,sf,sdp:S('col')+S('ind'),vert:T.Ag-dur(els)>=vm}};
  const note=x=>1e4+x.n*10+x.sdp/1e4-lin(x.els)*pdsV(h),garde=x=>{const s=note(x);if(!best||s>best.s)best={s,els:x.els,n:x.n,nC:x.nC,nI:x.nI,ok:true}};
  for(const th of ang){const g0=grid(T,th,o.reg),g=o.regC?grid(T,th,o.regC):g0;let L=[];
   for(const M of mails(T,g0,base,h))for(const ep of EP)for(const loin of o.ind?[-.12]:[-.12,.12])L.push({M,ep,loin});
   // les maisons demandent plus de calcul : un premier essai choisit les voies à approfondir
-  if(o.ind&&L.length>6){for(const c of L){const np=Math.min(c.M.mx,2*Math.round(T.Ag/250)),v=c.M.fait(np)||c.M.fait(c.M.mx),x=v&&essai(g,g0,v,c.ep,c.loin,obj??1/0,obj??1/0),pl=v?plPk(v[0]):0;c.s=x?Math.min(x.n,x.n*Math.max(pl,c.M.mx)/Math.max(1,x.sf))*10-lin(x.els)*pdsV(h):-1/0}L=L.filter(c=>c.s>-1/0).sort((a,b)=>b.s-a.s).slice(0,o.col?3:5).flatMap(c=>[c,{...c,loin:.12}])}
-  for(const{M,ep,loin}of L){let np=o.ind?Math.min(M.mx,2*Math.round(T.Ag/250)):M.mx,limC=obj==null?1/0:o.ind?Math.max(1,Math.round(obj*.6)):obj,limI=obj??1/0,ajout=false;const vu=new Set;
+  if(o.ind&&L.length>6){for(const c of L){const np=Math.min(c.M.mx,2*Math.round(T.Ag/(dvt?350:250))),v=c.M.fait(np)||c.M.fait(c.M.mx),x=v&&essai(g,g0,v,c.ep,c.loin,obj??1/0,obj??1/0),pl=v?plPk(v[0]):0;c.s=x?Math.min(x.n,x.n*Math.max(pl,c.M.mx)/Math.max(1,x.sf))*10-lin(x.els)*pdsV(h):-1/0}L=L.filter(c=>c.s>-1/0).sort((a,b)=>b.s-a.s).slice(0,dvt?6:o.col?3:5).flatMap(c=>[c,{...c,loin:.12}])}
+  for(const{M,ep,loin}of L){let np=o.ind?Math.min(M.mx,2*Math.round(T.Ag/(dvt?350:250))):M.mx,limC=obj==null?1/0:o.ind?Math.max(1,Math.round(obj*.6)):obj,limI=obj??1/0,ajout=false;const vu=new Set;
    for(let t=0;t<7;t++){const cle=[np,limC,limI].join();if(vu.has(cle))break;vu.add(cle);const v=M.fait(np)||M.fait(np-1);if(!v)break;const x=essai(g,g0,v,ep,loin,limC,limI);if(!x)break;const pl=plPk(v[0]);if(!x.sf)break;
-    if(pl>=x.sf&&x.vert)garde(x);
+    if(pl>=x.sf&&x.vert){garde(x);
+     // trop de places : cherche la voie la plus courte qui garde autant de logements
+     if(dvt&&pl-x.sf>=4)for(let z=x.sf+x.sf%2;z<pl;z+=2){const w=M.fait(z),y=w&&essai(g,g0,w,ep,loin,limC,limI);if(y&&y.sf&&plPk(w[0])>=y.sf&&y.vert){garde(y);if(y.n>=x.n)break}}}
     if(pl<x.sf&&np<M.mx-1){np=Math.min(M.mx,x.sf+x.sf%2);continue}
     if(pl<x.sf&&!ajout&&x.sf-pl<=60){ajout=true;const E=[...x.els],q=parkings(g0,T,E,x.sf-pl,h);if(pl+q>=x.sf&&T.Ag-dur(E)>=vm&&!desserte(T,E).ko)garde({...x,els:E})}
-    if(pl<x.sf||!x.vert){const k=pl<x.sf?pl/x.sf:.9;if(o.ind&&(!o.col||x.nI>2&&x.nI>=x.nC)){limI=Math.min(x.nI-1,Math.floor(x.nI*k));if(limI<gm)break}else{limC=Math.min(x.nC-1,Math.floor(x.nC*k));if(limC<1)break}continue}
+    if(pl<x.sf||!x.vert){const k=pl<x.sf?pl/x.sf:.9;if(o.ind&&h.pm!=='devant'&&(!o.col||x.nI>2&&x.nI>=x.nC)){limI=Math.min(x.nI-1,Math.floor(x.nI*k));if(limI<gm)break}else{limC=Math.min(x.nC-1,Math.floor(x.nC*k));if(limC<1)break}continue}
     if(pl-x.sf<2)break;np=Math.max(4,x.sf+x.sf%2)}}}
  return best}
 // l'orientation est-ouest passe d'abord ; les autres ne servent que si elle ne donne aucune solution
@@ -267,6 +271,8 @@ function rangeur(T,g,els,{h,SQ,rv,rl,vw,ja,gr,gm,ec}){const{nx,ny,st}=g;
     const mal=new Set(L.filter(e=>{const F=foot(e);return dFoot(T,F,false)<rl-.05||dFoot(T,F,true)<rv-.05||!inside(T,F)}).map(e=>e.grp));
     return L.filter(e=>!mal.has(e.grp)).sort((a,b)=>a.u-b.u)};
    return{sums,rang}}
+// maisons ouvertes directement sur la voie publique, sans voie à créer
+function directs(T,g,{sums,rang},fr,rv,k0,pose){const o=[],st=g.st;for(const e of T.E){if(!e.v||Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])<6)continue;const a=g.R(e.a),b=g.R(e.b);if(Math.abs(b[1]-a[1])>.12*Math.abs(b[0]-a[0]))continue;const m=g.R([(e.a[0]+e.b[0])/2-e.out[0],(e.a[1]+e.b[1])/2-e.out[1]]),s=m[1]>(a[1]+b[1])/2?1:-1,v=s>0?Math.max(a[1],b[1]):Math.min(a[1],b[1]),l=rang(sums(),v,s,Math.max(fr,rv+st+Math.abs(a[1]-b[1])),false,k0+o.length).filter(q=>q.u>Math.min(a[0],b[0])-1&&q.u<Math.max(a[0],b[0])+1);pose(l);o.push(...l)}return o}
 function typesM(T,R,h){const MT=h.mi.map(t=>({...maison(t,R,h),p:+t[2]||0})).map((m,i)=>({...m,ty:i})).filter(m=>m.p>0&&m.w>0),tot=MT.reduce((s,m)=>s+m.p,0),c=MT.map(()=>0),l=[];
  // ordre des types : alterne en respectant les parts demandées
  if(MT.length)for(let i=0;i<400;i++){let b=0,bv=-1/0;MT.forEach((m,j)=>{const v=m.p/tot*(i+1)-c[j];if(v>bv){bv=v;b=j}});c[b]++;l.push(MT[b])}return{MT,SQ:l}}
@@ -279,7 +285,7 @@ function genInd1(T,R,h,o){const base=o.base||[],{MT,SQ}=typesM(T,R,h);if(!MT.len
  for(const th of o.angles||angles(T)){const g=grid(T,th,o.reg),{nx,ny,st}=g;
   for(const direct of[1,0]){const els=[...base];let cnt=0;
    const{sums,rang}=rangeur(T,g,els,{h,SQ,rv,rl,vw,ja,gr,gm,ec});
-   if(direct){for(const e of T.E){if(!e.v||Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])<6)continue;const a=g.R(e.a),b=g.R(e.b);if(Math.abs(b[1]-a[1])>.12*Math.abs(b[0]-a[0]))continue;const m=g.R([(e.a[0]+e.b[0])/2-e.out[0],(e.a[1]+e.b[1])/2-e.out[1]]),s=m[1]>(a[1]+b[1])/2?1:-1,v=s>0?Math.max(a[1],b[1]):Math.min(a[1],b[1]),l=rang(sums(),v,s,Math.max(fr,rv+st+Math.abs(a[1]-b[1])),false,cnt).filter(q=>q.u>Math.min(a[0],b[0])-1&&q.u<Math.max(a[0],b[0])+1);els.push(...l);cnt+=l.length}
+   if(direct){const l=directs(T,g,{sums,rang},fr,rv,cnt,x=>els.push(...x));cnt+=l.length;
     if(!cnt)continue}
    const trous=[];for(const e of T.E)if(e.v){const a=g.R(e.a)[0],b=g.R(e.b)[0],n=Math.floor(Math.abs(b-a)/6);for(let i=0;i<=n;i++){const u=Math.min(a,b)+Math.abs(b-a)*(i+.5)/(n+1);if(!trous.some(x=>Math.abs(x-u)<4))trous.push(u)}}trous.splice(9);
    for(let t=0;t<6;t++){const C=sums(),cand=[];for(let v=g.y+vw/2;v<g.y+ny*st;v+=st*2){const a=rang(C,v+vw/2,1,fr,true,cnt),b=rang(C,v-vw/2,-1,fr,true,cnt+a.length),n=a.length+b.length;if(n)cand.push({v,l:[...a,...b],n})}
@@ -313,11 +319,11 @@ function genMix1(T,R,h,eo){const q=Math.min(.9,Math.max(.1,val(h.pc,40)/100)),V=
  const D={voie:n,fond:[-n[0],-n[1]],gauche:[-n[1],n[0]],droite:[n[1],-n[0]]},pts=sample(T.P,1500);let best=null;const capX=empMax(T,R)-keepOld(T,h).reduce((s,e)=>s+area([e.P]),0);
  for(const k of h.pos==='auto'?Object.keys(D):[h.pos]){const d=D[k],pr=p=>p[0]*d[0]+p[1]*d[1],l=pts.map(pr).sort((a,b)=>a-b),t=l[Math.min(l.length-1,Math.floor(l.length*q))],obj=val(h.obj),ang=eo?angEO(T).slice(0,2):angles(T).slice(0,4);
   const oc=obj==null?null:Math.max(1,Math.round(obj*.6)),c=genCol(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)<=t,part:q,obj:oc,angles:ang,eo}),i=genInd(T,R,h,{base:c.els,reg:p=>pr(p)>t,part:1-q,obj:obj==null?null:Math.max(1,obj-c.n),angles:ang});
-  if(h.pm!=='devant'&&h.fo!=='L'){const x=genMail(T,R,h,{base:keepOld(T,h),rv:val(R.rv,0),ang,capT:capX,capC:capX*q*1.2,obj:val(h.obj),vm:vertMin(T,R),regC:p=>pr(p)<=t+4,col:1,ind:1});if(x){const s=11e4+x.nC+x.nI*1.3-lin(x.els)*pdsV(h)/10;if(!best||s>best.s)best={s,els:x.els,n:x.n,ok:true,pos:k,cut:{d,t}}}}
+  if(h.fo!=='L'&&(h.pm!=='devant'||h.pos!=='auto'||k==='voie')){const x=genMail(T,R,h,{base:keepOld(T,h),rv:val(R.rv,0),ang,capT:capX,capC:capX*q*1.2,obj:val(h.obj),vm:vertMin(T,R),regC:h.pm==='devant'&&h.pos==='auto'?null:p=>pr(p)<=t+4,col:1,ind:1});if(x){const s=11e4+x.nC+x.nI*1.3-lin(x.els)*pdsV(h)/10;if(!best||s>best.s)best={s,els:x.els,n:x.n,ok:true,pos:k,cut:{d,t}}}}
   const s=(c.n&&i.n?1e5:0)+(c.ok&&i.ok?1e4:0)+c.n+i.n*1.3-lin(i.els)*pdsV(h)/10;if(!best||s>best.s)best={s,els:i.els,n:c.n+i.n,ok:c.ok&&i.ok,pos:k,cut:{d,t}}}
  return best}
 function generer(mod,T,R,h){const r=mod==='col'?genCol(T,R,h,{base:keepOld(T,h)}):mod==='ind'?genInd(T,R,h,{base:keepOld(T,h)}):genMix(T,R,h);let i=0;
- return{...r,els:r.els.filter(e=>e.t!=='old').map(({u,i:_,k,grp,...e})=>({...e,id:++i}))}}
+ return{...r,els:[...r.els.filter(e=>e.t!=='old'&&e.t!=='ind'),...r.els.filter(e=>e.t==='ind').sort((a,b)=>a.k-b.k||a.u-b.u)].map(({u,i:_,k,grp,...e})=>({...e,id:++i}))}}
 
 // ---- bilan et conformité d'un plan, qu'il soit automatique ou modifié à la main
 function bilan(T,R,h,els){const C=els.filter(e=>e.t==='col'),I=els.filter(e=>e.t==='ind'),K=els.filter(e=>e.t==='pk'),V=els.filter(e=>e.t==='vo'),Z=els.filter(e=>e.t==='rt'),sum=(l,f)=>l.reduce((s,e)=>s+f(e),0),old=h.keep?area(T.old):0,emp=sum([...C,...I],empE)+old;
