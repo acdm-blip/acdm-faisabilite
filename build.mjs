@@ -13,7 +13,7 @@ w('robots.txt','User-agent: *\nDisallow: /\n');w('.nojekyll','');
 
 // logiciel d'études de projet (docs/projet/), qui reprend les études de l'outil d'urbanisme
 const tr=f=>safe(esbuild.transformSync(r(f),{target:['es2018'],minifyWhitespace:f.startsWith('node_modules'),charset:'utf8'}).code);
-const pj=['node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/proj4/dist/proj4.js','src/projet/base.js','src/geo.js','src/data.js','src/pdf.js'],mo='<script>'+tr('src/projet/moteur.js')+'</script>';
+const pj=['node_modules/jspdf/dist/jspdf.umd.min.js','node_modules/proj4/dist/proj4.js','src/projet/base.js','src/projet/polices.js','src/geo.js','src/data.js','src/pdf.js'],mo='<script>'+tr('src/projet/moteur.js')+'</script>';
 // le fil de calcul reçoit la géométrie et le moteur, lus dans la page
 const gm='<script type="text/plain" id="moteurW">'+tr('src/geo.js')+tr('src/projet/moteur.js')+'</script>';
 let q=r('src/projet/index.html').replace('/*CSS*/',()=>r('src/style.css')+r('src/projet/style.css')).replace('<!--JS-->',()=>pj.map(f=>'<script>'+tr(f)+'</script>').join('\n')+mo+gm+['plan','paysage','docs','app'].map(f=>'<script>'+tr('src/projet/'+f+'.js')+'</script>').join('\n'));

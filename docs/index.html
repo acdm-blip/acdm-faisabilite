@@ -2367,7 +2367,7 @@ const addrTxt = () => {
   return ((_a = S.addr) == null ? void 0 : _a.label) || ((_b = S.parcels[0]) == null ? void 0 : _b.commune) || "";
 };
 function tx(d, s, x, y, { z = 9, b = 0, c = INK, a = "left", w, ang } = {}) {
-  d.setFont("helvetica", b ? "bold" : "normal");
+  d.setFont(d.police || "helvetica", b ? "bold" : "normal");
   d.setFontSize(z);
   d.setTextColor(...c);
   const l = w ? d.splitTextToSize(T1(s), w) : T1(s).includes("\n") ? T1(s).split("\n") : T1(s);
@@ -2561,9 +2561,9 @@ function table(d, x, y, cols, rows, { z = 8.5, max = 255, lines = 4 } = {}) {
   y += 4;
   let i = 0;
   for (const r of rows) {
-    d.setFont("helvetica", "normal");
+    d.setFont(d.police || "helvetica", "normal");
     d.setFontSize(z);
-    const cells = r.map((v, j) => (d.setFont("helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal"), d).splitTextToSize(T1(v && v.s !== void 0 ? v.s : v), cols[j].w - 3).slice(0, lines)), h = Math.max(...cells.map((c) => c.length)) * z * 0.41 + 1.6;
+    const cells = r.map((v, j) => (d.setFont(d.police || "helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal"), d).splitTextToSize(T1(v && v.s !== void 0 ? v.s : v), cols[j].w - 3).slice(0, lines)), h = Math.max(...cells.map((c) => c.length)) * z * 0.41 + 1.6;
     if (y + h > max) {
       tx(d, `+ ${rows.length - i} ligne(s), voir le logiciel`, x, y, { z: 7.5, c: RED });
       return y + 6;
@@ -2571,7 +2571,7 @@ function table(d, x, y, cols, rows, { z = 8.5, max = 255, lines = 4 } = {}) {
     cx = x;
     cells.forEach((c, j) => {
       const v = r[j];
-      d.setFont("helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal");
+      d.setFont(d.police || "helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal");
       d.setFontSize(z);
       d.setTextColor(...(v == null ? void 0 : v.url) ? [30, 80, 150] : (v == null ? void 0 : v.w) ? RED : INK);
       d.text(c, cols[j].r ? cx + cols[j].w - 2 : cx, y, { align: cols[j].r ? "right" : "left" });

@@ -4,12 +4,12 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:5,or:'eo',mv:20,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
+ ver:6,or:'eo',mv:20,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
  fo:'auto',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[30,0],[45,30],[65,40],[80,25],[100,5]],
  ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
  mi:[[84.63,5.65,100,10.15],[75,6,0,''],[110,7,0,'']],
- pc:40,pos:'auto',pay:true,da:9,im:20};
+ pc:40,pos:'auto',pay:true,da:2.8,im:20};
 const STDEF={col:1.5,ind:2}; // hypothèses retenues quand la règle de stationnement n'est pas connue
 const isN=v=>v!==''&&v!=null&&isFinite(+v),val=(v,d=null)=>isN(v)?+v:d;
 
@@ -132,6 +132,10 @@ function route(g,T,els,src,w,prive){const{nx,ny,st}=g,pub=!prive&&!els.some(e=>s
  const vis=(a,b)=>{const n=Math.max(Math.abs(a%nx-b%nx),Math.abs(((a/nx)|0)-((b/nx)|0)));for(let t=1;t<n;t++){const i=Math.round(a%nx+(b%nx-a%nx)*t/n),j=Math.round(((a/nx)|0)+(((b/nx)|0)-((a/nx)|0))*t/n);if(!free[j*nx+i])return false}return true};
  const o=[c[0]];for(let i=0;i<c.length-1;){let j=c.length-1;while(j>i+1&&!vis(c[i],c[j]))j--;o.push(c[j]);i=j}
  const pts=o.map(k=>g.pt[k]);if(pub&&g.dv[end]<=st*1.5){let q=null,bd=1/0;for(const e of T.E)if(e.v){const p=pts[pts.length-1],x=e.b[0]-e.a[0],y=e.b[1]-e.a[1],l=x*x+y*y,t=l?Math.max(0,Math.min(1,((p[0]-e.a[0])*x+(p[1]-e.a[1])*y)/l)):0,f=[e.a[0]+t*x,e.a[1]+t*y],d=Math.hypot(p[0]-f[0],p[1]-f[1]);if(d<bd){bd=d;q=f}}if(bd>.05)pts.push(q)}
+ // arrivée par un angle de l'aire de retournement : la voie est prolongée à l'intérieur sur toute sa largeur
+ {const p=pts[pts.length-1],m=RET/2-h;for(const e of els)if(e.t==='rt'&&dRect(e,p)<=st){const[u,v]=loc(e,p);const r=pts[pts.length-2]||p,l=Math.hypot(p[0]-r[0],p[1]-r[1])||1,pris=[-1,-.8,-.6,-.4,-.2,0,.2,.4,.6,.8,1].filter(c=>dRect(e,[p[0]-(p[1]-r[1])/l*h*c,p[1]+(p[0]-r[0])/l*h*c])<=.8).length;
+  // rien à faire si la voie débouche déjà sur la moitié de sa largeur
+  if(pris<6&&Math.abs(u)>m+.1&&Math.abs(v)>m+.1){pts.push(glo(e,Math.sign(u)*m,Math.sign(v)*m));break}}}
  return{pts,len:pts.reduce((s,p,i)=>i?s+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0)}}
 
 // table de sommes : dit en une opération si un rectangle de la grille est entièrement libre
