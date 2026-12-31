@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:6,or:'eo',mv:20,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
+ ver:7,or:'eo',mv:15,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
  fo:'auto',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[30,0],[45,30],[65,40],[80,25],[100,5]],
  ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
@@ -111,6 +111,8 @@ const estOuest=e=>ecartEO(enL(e)&&e.b>e.w+.05?e.a+Math.PI/2:e.a)<=TOL+.01;
 const angEO=T=>{const l=angles(T).filter(a=>ecartEO(a)<=TOL).sort((a,b)=>ecartEO(a)-ecartEO(b));return l.length?l:[Math.PI/2]};
 // linéaire de voirie créée : axes des voies, allées bordées de places et aires de retournement
 const lin=els=>els.reduce((s,e)=>s+(e.t==='vo'?LEN(e):e.t==='pk'?e.w:e.t==='rt'?RET:0),0);
+// longueur de voie qui ne dessert aucune maison : détours et simples passages. Elle compte double dans le choix d'un plan de maisons
+const passage=(els,I=els.filter(e=>e.t==='ind'))=>els.reduce((s,e)=>{if(e.t!=='vo')return s;for(let i=1;i<e.pts.length;i++){const a=e.pts[i-1],b=e.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/2));for(let k=0;k<n;k++){const t=(k+.5)/n,p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(!I.some(m=>Math.hypot(m.x-p[0],m.y-p[1])<20&&(q=>Math.abs(q[0])<m.w/2+1.5&&q[1]>m.d/2&&q[1]<m.d/2+m.f+e.w/2+1.5)(loc(m,p))))s+=L/n}}return s},0),coutV=els=>lin(els)+passage(els);
 // poids d'un mètre de voirie, un logement valant 10
 const pdsV=h=>10/Math.max(1,val(h.mv,20));
 
@@ -182,7 +184,14 @@ function desserte(T,els){const N=els.filter(e=>e.t==='vo'||e.t==='pk'||e.t==='rt
  const q=N.map((_,i)=>i),fi=i=>{while(q[i]!==i)i=q[i];return i};for(const j of J){const l=[...j.m].filter(x=>x!==V);for(const x of l)q[fi(x)]=fi(l[0])}
  let imp=0,ret=0,bou=0,isole=false;
  // un bout de voie libre à plus de LIBRE m du premier carrefour demande sa propre aire de retournement
- N.forEach((e,i)=>{if(e.t!=='vo')return;const au=N.filter((_,j)=>j!==i),bouts=au.filter(f=>f.t!=='rt').flatMap(f=>{const l=seg(f);return[l[0],l[l.length-1]]}).filter(p=>tou(e,p));for(const l of[e.pts,[...e.pts].reverse()]){if(dEdge(T,l[0],true)<1.6||au.some(f=>tou(f,l[0])))continue;let d=0,fin=false;for(let k=1;k<l.length&&!fin;k++){const L=Math.hypot(l[k][0]-l[k-1][0],l[k][1]-l[k-1][1]);for(let x=0;x<=L;x+=1){const p=[l[k-1][0]+(l[k][0]-l[k-1][0])*x/(L||1),l[k-1][1]+(l[k][1]-l[k-1][1])*x/(L||1)];if(au.some(f=>tou(f,p))||bouts.some(b=>Math.hypot(b[0]-p[0],b[1]-p[1])<e.w)){fin=true;d+=x;break}}if(!fin)d+=L}if(d>LIBRE+2)imp++}});for(const c of new Set(N.map((_,i)=>fi(i)))){const m=N.filter((_,i)=>fi(i)===c),K=J.filter(j=>[...j.m].some(x=>x!==V&&fi(x)===c)),v=K.some(j=>j.m.has(V)),ar=K.reduce((s,j)=>s+j.m.size,0);if(!v)isole=true;else if(m.some(e=>e.t==='rt'))ret++;else if(ar>=m.length+K.length+1)bou++;else imp++}
+ // deux voies bout à bout ne font pas un carrefour : la longueur continue sur la suivante
+ const marche=(i,l,d,vus)=>{vus=new Set([...vus,i]);const e=N[i],au=N.map((f,j)=>({f,j})).filter(x=>!vus.has(x.j)),bouts=au.filter(x=>x.f.t!=='rt').flatMap(({f,j})=>{const s=seg(f);return[{p:s[0],j},{p:s[s.length-1],j}]}).filter(b=>tou(e,b.p)),T0=LEN(e);let fait=0;
+  for(let k=1;k<l.length;k++){const L=Math.hypot(l[k][0]-l[k-1][0],l[k][1]-l[k-1][1]);for(let x=0;x<=L;x+=1){const p=[l[k-1][0]+(l[k][0]-l[k-1][0])*x/(L||1),l[k-1][1]+(l[k][1]-l[k-1][1])*x/(L||1)],q=new Set([...au.filter(y=>tou(y.f,p)).map(y=>y.j),...bouts.filter(b=>Math.hypot(b.p[0]-p[0],b.p[1]-p[1])<e.w).map(b=>b.j)]);if(!q.size)continue;
+    const j=[...q][0],f=N[j],fin=l[l.length-1];if(T0-fait-x<2*e.w+1&&f.t==='vo'){const pr=au.filter(y=>tou(y.f,fin)||bouts.some(b=>b.j===y.j&&Math.hypot(b.p[0]-fin[0],b.p[1]-fin[1])<e.w));const bt=x=>{const s=x.f.pts;return x.f.t==='vo'?[s[0],s[s.length-1]].map(z=>Math.hypot(z[0]-fin[0],z[1]-fin[1])):null},lg=pr.filter(x=>x.f.t!=='vo'||LEN(x.f)>8),nx=lg.length?lg:pr;
+     // toutes les voies se touchent par leurs bouts et une seule continue : pas de carrefour
+     if(nx.length===1&&dEdge(T,fin,true)>1.6&&pr.every(x=>bt(x)&&Math.min(...bt(x))<e.w+(LEN(x.f)>8?4:9))){const[a,b]=bt(nx[0]),s=nx[0].f.pts;return marche(nx[0].j,a<b?s:[...s].reverse(),d+T0,new Set([...vus,...pr.filter(x=>x!==nx[0]).map(x=>x.j)]))}}
+    return d+fait+x}fait+=L}return d+T0};
+ N.forEach((e,i)=>{if(e.t!=='vo')return;const au=N.filter((_,j)=>j!==i);for(const l of[e.pts,[...e.pts].reverse()]){if(dEdge(T,l[0],true)<1.6||au.some(f=>tou(f,l[0])))continue;if(marche(i,l,0,[])>LIBRE+2)imp++}});for(const c of new Set(N.map((_,i)=>fi(i)))){const m=N.filter((_,i)=>fi(i)===c),K=J.filter(j=>[...j.m].some(x=>x!==V&&fi(x)===c)),v=K.some(j=>j.m.has(V)),ar=K.reduce((s,j)=>s+j.m.size,0);if(!v)isole=true;else if(m.some(e=>e.t==='rt'))ret++;else if(ar>=m.length+K.length+1)bou++;else imp++}
  return{ko:isole||imp>0,isole,imp,ret,bou,txt:isole?'Non reliée':imp?'Impasse':ret?'Retournement':'Bouclée'}}
 const LEN=e=>e.pts.reduce((s,p,i)=>i?s+Math.hypot(p[0]-e.pts[i-1][0],p[1]-e.pts[i-1][1]):0,0);
 // surface minérale et bâtie approchée, pour écarter vite les solutions sans assez de pleine terre
@@ -291,20 +300,24 @@ function genInd1(T,R,h,o){const base=o.base||[],{MT,SQ}=typesM(T,R,h);if(!MT.len
  let best=null;
  if(h.pm!=='devant')best=genMail(T,R,h,{base,rv,rl,ang:o.angles||angles(T),capT:capE,obj,vm:vertMin(T,R)*(o.reg?part:1)-(o.reg?T.Ag*(1-part):0),reg:o.reg,ind:1});
  for(const th of o.angles||angles(T)){const g=grid(T,th,o.reg),{nx,ny,st}=g;
+  const evalue=L=>{
+   // réduction du nombre de maisons jusqu'au respect de l'emprise, de l'objectif, du stationnement et de la pleine terre
+   const far=L.filter(e=>e.t==='ind').sort((a,b)=>dEdge(T,[a.x,a.y],true)-dEdge(T,[b.x,b.y],true)),other=L.filter(e=>e.t!=='ind');let n=far.length;const pris=n=>{const l=far.slice(0,n);return gm>1?l.filter(e=>l.filter(x=>x.k===e.k&&x.grp===e.grp).length>=gm):l};if(obj!=null)n=Math.min(n,obj);while(n&&pris(n).reduce((s,e)=>s+e.w*e.d,0)>capE)n--;
+   for(let t=0;t<9&&n>0;t++){const I=pris(n);if(!I.length)break;const N=I.length,E=[...elague(other,I,base),...I],need=besoin(N,I.reduce((s,e)=>s+sdpE(e,h),0),'ind',R,h)+(val(h.vis,0)>0?Math.ceil(N/+h.vis):0),dev=I.reduce((s,e)=>s+plFr(e),0),sf=Math.max(0,need-dev),got=sf?parkings(g,T,E,sf,h):0,vert=T.Ag-dur(E),okV=vert>=vertMin(T,R),okP=got>=sf,okD=!desserte(T,E).ko,ok=okV&&okP&&okD,s=(ok?1e4:0)+(ok?N*10:N-Math.max(0,sf-got)*5-(okV?0:300)-(okD?0:60))-coutV(E)*pdsV(h);
+    if(!best||s>best.s)best={s,els:E,n:N,ok};if(ok||okV&&okP)break;n=Math.min(n-1,Math.floor(n*.88))}};
   // plusieurs premières voies sont essayées : la meilleure au départ n'est pas toujours celle qui permet la suivante
   let prem=null;for(let dep=0;dep<(o.part?2:9)&&(!dep||dep<prem.length);dep++){const els=[...base];let cnt=0;if(dep){els.push(...prem[dep].z.l,...prem[dep].z.v);cnt=prem[dep].z.l.length}
    const{sums,rang}=rangeur(T,g,els,{h,SQ,rv,rl,vw,ja,gr,gm,ec});
-   const trous=[];for(const e of T.E)if(e.v){const a=g.R(e.a)[0],b=g.R(e.b)[0],n=Math.floor(Math.abs(b-a)/6);for(let i=0;i<=n;i++){const u=Math.min(a,b)+Math.abs(b-a)*(i+.5)/(n+1);if(!trous.some(x=>Math.abs(x-u)<4))trous.push(u)}}trous.splice(9);
+   const trous=[];for(const e of T.E)if(e.v){const a=g.R(e.a)[0],b=g.R(e.b)[0],n=Math.floor(Math.abs(b-a)/6);for(let i=0;i<=n;i++){const u=Math.min(a,b)+Math.abs(b-a)*(i+.5)/(n+1);if(!trous.some(x=>Math.abs(x-u)<4))trous.push(u)}}while(trous.length>14)trous.splice(Math.floor(trous.length/2),1);
+   const perces=dep&&prem[dep].u!=null?[prem[dep].u]:[];
    const tous=[];for(let t=dep?1:0;t<6;t++){const C=sums(),cand=[];for(let v=g.y+vw/2;v<g.y+ny*st;v+=st*2){const a=rang(C,v+vw/2,1,fr,true,cnt),b=rang(C,v-vw/2,-1,fr,true,cnt+a.length),n=a.length+b.length;if(n)cand.push({v,l:[...a,...b],n,s:n*10-dEdge(T,g.G([(Math.min(...[...a,...b].map(q=>q.u))+Math.max(...[...a,...b].map(q=>q.u)))/2,v]),true)*pdsV(h)})}
-    cand.sort((a,b)=>b.s-a.s);let done=null;for(const c of cand.slice(0,12)){if(c.n<2)continue;if(t&&done&&c.n*10<done.s)continue;const V=[c];if(V&&cand.indexOf(c)<6)for(const u of trous){const t=[u-vw/2-.6,u+vw/2+.6],a=rang(C,c.v+vw/2,1,fr,true,cnt,t),b=rang(C,c.v-vw/2,-1,fr,true,cnt+a.length,t);if(a.length+b.length>1)V.push({v:c.v,l:[...a,...b],n:a.length+b.length,u})}
-     for(const x of V)for(const z of ruelle(g,T,els,x,vw,gm)){const s=z.l.length*10-z.sol*pdsV(h)-(z.ko?30:0);if(z.l.length>1&&s>(t?15:0)){if(!t)tous.push({s,z,cle:Math.round(c.v/9)+'|'+(x.u==null?'':Math.round(x.u/9))});if(!done||s>done.s)done={s,z}}}}
+    cand.sort((a,b)=>b.s-a.s);let done=null;for(const c of cand.slice(0,12)){if(c.n<2)continue;if(t&&done&&c.n*10<done.s)continue;const V=[c];if(cand.indexOf(c)<(o.part?3:6))for(const u of t?[...new Set([...perces,...trous])]:trous){const z=[u-vw/2-.6,u+vw/2+.6];
+      // passage entre deux blocs de maisons : à travers les deux rangées, ou une seule quand la voie s'arrête au carrefour
+      for(const[ta,tb]of[[z,z],[z,null],[null,z]]){const a=rang(C,c.v+vw/2,1,fr,true,cnt,ta),b=rang(C,c.v-vw/2,-1,fr,true,cnt+a.length,tb);if(ta&&tb?a.length+b.length>1:(ta?a:b).length&&(ta?b:a).length)V.push({v:c.v,l:[...a,...b],n:a.length+b.length,u})}}
+     for(const x of V)for(const z of ruelle(g,T,els,x,vw,gm)){const s=z.l.length*10-z.sol*pdsV(h)-(z.ko?30:0);if(z.l.length>1&&s>(t?-10:-60)){if(!t)tous.push({s,z,u:x.u,cle:Math.round(c.v/9)+'|'+(x.u==null?'':Math.round(x.u/9))});if(!done||s>done.s)done={s,z,u:x.u}}}}
     if(!t){const vu=new Set;prem=tous.sort((a,b)=>b.s-a.s).filter(x=>!vu.has(x.cle)&&vu.add(x.cle)).slice(0,9)}
-    if(!done)break;els.push(...done.z.l,...done.z.v);cnt+=done.z.l.length}
-   if(!cnt)continue;
-   // réduction du nombre de maisons jusqu'au respect de l'emprise, de l'objectif, du stationnement et de la pleine terre
-   const far=els.filter(e=>e.t==='ind').sort((a,b)=>dEdge(T,[a.x,a.y],true)-dEdge(T,[b.x,b.y],true)),other=els.filter(e=>e.t!=='ind');let n=far.length;const pris=n=>{const l=far.slice(0,n);return gm>1?l.filter(e=>l.filter(x=>x.k===e.k&&x.grp===e.grp).length>=gm):l};if(obj!=null)n=Math.min(n,obj);while(n&&pris(n).reduce((s,e)=>s+e.w*e.d,0)>capE)n--;
-   for(let t=0;t<9&&n>0;t++){const I=pris(n);if(!I.length)break;const N=I.length,E=[...elague(other,I,base),...I],need=besoin(N,I.reduce((s,e)=>s+sdpE(e,h),0),'ind',R,h)+(val(h.vis,0)>0?Math.ceil(N/+h.vis):0),dev=I.reduce((s,e)=>s+plFr(e),0),sf=Math.max(0,need-dev),got=sf?parkings(g,T,E,sf,h):0,vert=T.Ag-dur(E),okV=vert>=vertMin(T,R),okP=got>=sf,okD=!desserte(T,E).ko,ok=okV&&okP&&okD,s=(ok?1e4:0)+(ok?N*10:N-Math.max(0,sf-got)*5-(okV?0:300)-(okD?0:60))-lin(E)*pdsV(h);
-    if(!best||s>best.s)best={s,els:E,n:N,ok};if(ok||okV&&okP)break;n=Math.min(n-1,Math.floor(n*.88))}}}
+    if(!done)break;els.push(...done.z.l,...done.z.v);cnt+=done.z.l.length;if(done.u!=null&&!perces.includes(done.u))perces.push(done.u);evalue(els)}
+   if(dep&&cnt===prem[dep].z.l.length)evalue(els)}}
  return best||{s:-1/0,els:[...base],n:0,ok:false}}
 // ruelle desservant une ou deux rangées : reliée à la voie d'un côté, bouclée ou terminée par une aire de retournement de l'autre
 let LIBRE=20; // longueur admise en impasse sans aire de retournement, en mètres (hypothèse im)
@@ -313,16 +326,22 @@ function ruelle(g,T,els,c,vw,gm){const O=[],vire=x=>{const a=axes(g.th),p=x.rt.p
  const [u0,u1]=mm(c.l),A=lie(c.l,u0,u1);if(!A)return O;const lane=(a,b)=>({t:'vo',pts:[g.G([a,c.v]),g.G([b,c.v])],w:vw}),con=x=>x.rt.len>.5?[{t:'vo',pts:x.rt.pts,w:vw}]:[],ax=axes(g.th);
  // 1. bouclage par l'autre extrémité
  {const s=-A.bout,pe=g.G([s>0?u1:u0,c.v]),d=[ax[0]*s,ax[1]*s],q=boucle(g,T,els,pe,d,vw,[...c.l,{t:'pk',...((p)=>({x:p[0],y:p[1]}))(g.G([(u0+u1)/2,c.v])),a:g.th,w:u1-u0-.5,d:vw}]);if(q){const v=[lane(u0,u1),...con(A),q];const n=q.pts.length>1?[q.pts[1][0]-q.pts[0][0],q.pts[1][1]-q.pts[0][1]]:d;O.push({l:c.l,v,sol:sol(v)+vire(A)+(n[0]*d[0]+n[1]*d[1]<-.3*Math.hypot(...n)?40:0)})}}
+ const court=(L,ul,s)=>net(L.filter(q=>s*((q.u+s*q.w/2)-ul)<=LIBRE+.5));
  // 2. aire de retournement au bout, en retirant les maisons qu'elle recouvre ; une seconde à l'autre bout s'il est à plus de LIBRE m de l'accès
  {const h=Math.ceil(RET/g.st-1e-6),ok=somme(g,mask(g,k=>g.dv[k]>=3&&g.dl[k]>=.2&&g.reg[k],els,e=>e.t==='vo'?null:e.t==='col'?1:.01));
   const pose=(L,s)=>{const m=mm(L),ub=s>0?m[1]:m[0];let best=null;for(let t=RET/2;t>-RET;t-=1.5)for(const dv of[0,RET/2-vw/2,-(RET/2-vw/2)]){const i=Math.round((ub+s*t-RET/2-g.x)/g.st),j=Math.round((c.v+dv-RET/2-g.y)/g.st);if(!ok(i,j,i+h,j+h))continue;const uc=g.x+(i+h/2)*g.st,vc=g.y+(j+h/2)*g.st,p=g.G([uc,vc]),e={t:'rt',x:p[0],y:p[1],a:g.th,w:RET,d:RET};
    const l=net(L.filter(q=>s*(q.u-uc)<RET/2&&!over(e,{...q,...(z=>({x:z[0],y:z[1]}))(glo(q,0,(q.f-q.g)/2)),d:q.d+q.f+q.g})));if(l.length>1&&(!best||l.length>best.l.length))best={l,e,uc}}return best};
   const s=-A.bout,P1=pose(c.l,s);
-  if(P1){const fin=(l,Z,ko)=>{const m=mm(l),us=Z.map(z=>z.uc),a=Math.min(m[0],...us),b=Math.max(m[1],...us),R=Z.map(z=>z.e),B=lie(l,a,b);if(!B)return null;const v=[lane(a,b),...con(B),...R],ul=g.R(B.rt.pts[0])[0],bout=s>0?ul-a:b-ul;return{o:{l,v,sol:sol(v)+vire(B),...(ko&&bout>LIBRE?{ko:1}:{})},bout}};
-   const x=fin(P1.l,[P1],1);if(x){O.push(x.o);if(x.bout>LIBRE){const P2=pose(P1.l,-s);if(P2&&Math.abs(P2.uc-P1.uc)>RET){const y=fin(P2.l,[P1,P2]);if(y)O.push(y.o)}}}}}
+  if(P1){const fin=(l,Z,ko)=>{const m=mm(l),us=Z.map(z=>z.uc),a=Math.min(m[0],...us),b=Math.max(m[1],...us),R=Z.map(z=>z.e),B=lie(l,a,b);if(!B)return null;const v=[lane(a,b),...con(B),...R],ul=g.R(B.rt.pts[0])[0],bout=s>0?ul-a:b-ul;return{o:{l,v,sol:sol(v)+vire(B),...(ko&&bout>LIBRE?{ko:1}:{})},bout,B}};
+   const x=fin(P1.l,[P1],1);if(x){O.push(x.o);if(x.bout>LIBRE){
+   // le bras opposé est ramené à la longueur admise sans retournement
+   {const w=court(P1.l,g.R(x.B.rt.pts[0])[0],-s);if(w.length>1&&w.length<P1.l.length){const y=fin(w,[P1],1);if(y)O.push(y.o)}}
+   const P2=pose(P1.l,-s);if(P2&&Math.abs(P2.uc-P1.uc)>RET){const y=fin(P2.l,[P1,P2]);if(y)O.push(y.o)}}}}}
+ // 3. deux bras courts de part et d'autre du carrefour, le retournement étant assuré ailleurs sur le réseau
+ if(c.u!=null||els.some(e=>e.t==='rt')){const ul=g.R(A.rt.pts[0])[0],w=court(court(c.l,ul,1),ul,-1);if(w.length>1){const m=mm(w),a=Math.min(m[0],ul),b=Math.max(m[1],ul),B=lie(w,a,b);if(B){const v=[lane(a,b),...con(B)];O.push({l:w,v,sol:sol(v)+vire(B),...(els.some(e=>e.t==='rt')?{}:{ko:1})})}}}
  if(!O.length){const v=[lane(u0,u1),...con(A)];O.push({l:c.l,v,sol:sol(v),ko:1})}
  // une voie ne traverse ni maison ni jardin
- return O.filter(o=>![...els.filter(e=>e.t==='ind'),...o.l].some(e=>{const L=lot(e);return o.v.some(v=>v.t==='vo'&&v.pts.some((p,i)=>i&&dPolyLine(L,v.pts[i-1],p)<v.w/2-.3))}))}
+ return O.filter(o=>![...els.filter(e=>e.t==='ind'),...o.l].some(e=>{const L=lot(e);return o.v.some(v=>v.t==='vo'&&v.pts.some((p,i)=>i&&dPolyLine(L,v.pts[i-1],p)<v.w/2-.3))})).map(o=>({...o,sol:o.sol+passage(o.v,[...els.filter(e=>e.t==='ind'),...o.l])}))}
 // retire les voies intérieures qui ne desservent plus aucune maison
 function elague(o,I,base){const V=o.filter(e=>e.t==='vo'&&!base.includes(e)),near=e=>I.some(m=>{const p=glo(m,0,m.d/2+m.f);return dLine(e.pts,p)<e.w/2+.6}),keep=new Set(V.filter(near));let ch=true;while(ch){ch=false;for(const e of V)if(!keep.has(e)&&[...keep].some(k=>dLine(k.pts,e.pts[0])<k.w/2+.6&&LEN(e)>0)){keep.add(e);ch=true}}return o.filter(e=>e.t==='rt'&&!base.includes(e)?[...keep].some(k=>k.pts.some(p=>dRect(e,p)<1.2)):e.t!=='vo'||base.includes(e)||keep.has(e))}
 
@@ -332,9 +351,9 @@ function genMix1(T,R,h,eo){const q=Math.min(.9,Math.max(.1,val(h.pc,40)/100)),V=
  const D={voie:n,fond:[-n[0],-n[1]],gauche:[-n[1],n[0]],droite:[n[1],-n[0]]},pts=sample(T.P,1500);let best=null;const capX=empMax(T,R)-keepOld(T,h).reduce((s,e)=>s+area([e.P]),0);
  for(const k of h.pos==='auto'?Object.keys(D):[h.pos]){const d=D[k],pr=p=>p[0]*d[0]+p[1]*d[1],l=pts.map(pr).sort((a,b)=>a-b),t=l[Math.min(l.length-1,Math.floor(l.length*q))],obj=val(h.obj),ang=eo?angEO(T).slice(0,2):angles(T).slice(0,4);
   const oc=obj==null?null:Math.max(1,Math.round(obj*.6)),c=genCol(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)<=t,part:q,obj:oc,angles:ang,eo}),i=genInd(T,R,h,{base:c.els,reg:p=>pr(p)>t,part:1-q,obj:obj==null?null:Math.max(1,obj-c.n),angles:ang});
-  if(h.pm!=='devant'&&h.fo!=='L'){const x=genMail(T,R,h,{base:keepOld(T,h),rv:val(R.rv,0),ang,capT:capX,capC:capX*q*1.2,obj:val(h.obj),vm:vertMin(T,R),regC:p=>pr(p)<=t+4,col:1,ind:1});if(x){const s=11e4+x.nC+x.nI*1.3-lin(x.els)*pdsV(h)/10;if(!best||s>best.s)best={s,els:x.els,n:x.n,ok:true,pos:k,cut:{d,t}}}}
+  if(h.pm!=='devant'&&h.fo!=='L'){const x=genMail(T,R,h,{base:keepOld(T,h),rv:val(R.rv,0),ang,capT:capX,capC:capX*q*1.2,obj:val(h.obj),vm:vertMin(T,R),regC:p=>pr(p)<=t+4,col:1,ind:1});if(x){const s=11e4+x.nC+x.nI*1.3-coutV(x.els)*pdsV(h)/10;if(!best||s>best.s)best={s,els:x.els,n:x.n,ok:true,pos:k,cut:{d,t}}}}
   const oi=obj==null?null:Math.max(1,Math.round(obj*.4)),i2=genInd(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)>t,part:1-q,obj:oi,angles:ang}),c2=i2.n?genCol(T,R,h,{base:i2.els,reg:p=>pr(p)<=t,part:q,obj:obj==null?null:Math.max(1,obj-i2.n),angles:ang,eo}):null;
-  for(const[a,b,els]of[[c,i,i.els],...(c2?[[c2,i2,c2.els]]:[])]){const s=(a.n&&b.n?1e5:0)+(a.ok&&b.ok?1e4:0)+a.n+b.n*1.3-lin(els)*pdsV(h)/10;if(!best||s>best.s)best={s,els,n:a.n+b.n,ok:a.ok&&b.ok,pos:k,cut:{d,t}}}}
+  for(const[a,b,els]of[[c,i,i.els],...(c2?[[c2,i2,c2.els]]:[])]){const s=(a.n&&b.n?1e5:0)+(a.ok&&b.ok?1e4:0)+a.n+b.n*1.3-coutV(els)*pdsV(h)/10;if(!best||s>best.s)best={s,els,n:a.n+b.n,ok:a.ok&&b.ok,pos:k,cut:{d,t}}}}
  return best}
 function generer(mod,T,R,h){LIBRE=val(h.im,20);const r=mod==='col'?genCol(T,R,h,{base:keepOld(T,h)}):mod==='ind'?genInd(T,R,h,{base:keepOld(T,h)}):genMix(T,R,h);let i=0;
  return{...r,els:[...r.els.filter(e=>e.t!=='old'&&e.t!=='ind'),...r.els.filter(e=>e.t==='ind').sort((a,b)=>a.k-b.k||a.u-b.u)].map(({u,i:_,k,grp,...e})=>({...e,id:++i}))}}
