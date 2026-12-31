@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:10,or:'eo',mv:15,he:3,kc:60,hc:3,db:16,dm:8,vw:5,vis:'',obj:'',keep:false,
+ ver:11,or:'eo',mv:15,he:3,kc:60,hc:3,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'auto',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[30,0],[45,30],[65,40],[80,25],[100,5]],
  ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
@@ -179,7 +179,7 @@ function noeuds(T,els,R=GIR){const N=els.filter(e=>e.t==='vo'||e.t==='pk'),Z=els
   const n={x,br,co:[]};br.forEach((a,i)=>{const b=br[(i+1)%br.length];let t=b.a-a.a;if(t<=0)t+=2*Math.PI;if(br.length===2&&t>Math.PI)return;if(t<.8||t>2.3)return;const sn=Math.sin(t),cs=Math.cos(t),da=Math.min(R,R+E-a.w),db=Math.min(R,R+E-b.w),P=(u,v)=>[x[0]+a.d[0]*u+b.d[0]*v,x[1]+a.d[1]*u+b.d[1]*v],C=P(b.w/2/sn,a.w/2/sn),Ov=(a.w/2+da)/sn,Ou=(b.w/2+db)/sn,O=P(Ou,Ov);
    const ta=Ou+Ov*cs-Math.sqrt(R*R-da*da),tb=Ov+Ou*cs-Math.sqrt(R*R-db*db),na=[-a.d[1],a.d[0]],nb=[b.d[1],-b.d[0]],ca=b.w/2/sn+a.w/2/sn*cs;if(ta<=ca+.2)return;
    const A=[x[0]+a.d[0]*ta+na[0]*a.w/2,x[1]+a.d[1]*ta+na[1]*a.w/2],B=[x[0]+b.d[0]*tb+nb[0]*b.w/2,x[1]+b.d[1]*tb+nb[1]*b.w/2],a0=Math.atan2(A[1]-O[1],A[0]-O[0]);let dt=Math.atan2(B[1]-O[1],B[0]-O[0])-a0;dt=Math.atan2(Math.sin(dt),Math.cos(dt));
-   n.co.push({i,P:[C,A,...Array.from({length:7},(_,k)=>[O[0]+R*Math.cos(a0+dt*(k+1)/8),O[1]+R*Math.sin(a0+dt*(k+1)/8)]),B]})});out.push(n)}
+   n.co.push({i,arc:{C,O,R,a0,dt},P:[C,A,...Array.from({length:7},(_,k)=>[O[0]+R*Math.cos(a0+dt*(k+1)/8),O[1]+R*Math.sin(a0+dt*(k+1)/8)]),B]})});out.push(n)}
  return out}
 // recouvrement franc d'une zone de giration par un polygone
 const touche=(P,F)=>{const c=[0,1].map(i=>P.reduce((s,p)=>s+p[i],0)/P.length),S=P.map(p=>[p[0]+(c[0]-p[0])*.06,p[1]+(c[1]-p[1])*.06]);return dPoly(S,F)<.03};
@@ -219,7 +219,8 @@ function amenager(T,els,h){aligneP(els);zoneP=T.P;GIR=val(h.rg,11);BT=val(h.bt,6
    if(e.r===1)for(let u=-e.w/2+1;u<e.w/2;u+=1)essai(glo(e,u,-e.d/2-1),glo(e,u,-e.d/2),0);for(const s of[1,-1])for(const w of[-1.8,1.8])essai(glo(e,s*(e.w/2+1.1),v0+w),glo(e,s*(e.w/2-.2),v0+w),0);return b};
   const pose=b=>{if(!b)return;const{F}=b.o,c=[];for(let k=b.k;k>=0;k=F[k])c.push(k);const vis=(a,z)=>{const n=Math.max(Math.abs(a%nx-z%nx),Math.abs(((a/nx)|0)-((z/nx)|0)));for(let t=1;t<n;t++){const i=Math.round(a%nx+(z%nx-a%nx)*t/n),j=Math.round(((a/nx)|0)+(((z/nx)|0)-((a/nx)|0))*t/n);if(co[j*nx+i]!==co[a])return false}return true},q=[c[0]];for(let i=0;i<c.length-1;){let j=c.length-1;while(j>i+1&&!vis(c[i],c[j]))j--;q.push(c[j]);i=j}
    if(b.sk){const uc=-b.e.w/2+(b.sk[1]+.5)*PL_W,u=Math.max(uc-.5,Math.min(uc+.5,loc(b.e,b.o.p)[0]));b.ext=glo(b.e,u,b.sk[0]*(b.e.d/2+.8));b.int=glo(b.e,u,b.sk[0]*(b.e.d/2-PL_L))}const pts=[b.int,b.ext,...q.slice(1,-1).map(k=>g.pt[k]),b.o.p,glo(b.o.e,b.o.u,b.o.s*b.o.e.d/2)];chem.push({pts,w:lc,b});if(b.sk)oter(b.e,...b.sk);b.o.lie=1};
-  for(const e of K)pose(H.map(o=>lie(e,o)).filter(Boolean).sort((a,b)=>a.c-b.c)[0]);for(const o of H)if(!o.lie)pose(K.map(e=>lie(e,o)).filter(Boolean).sort((a,b)=>a.c-b.c)[0]);
+  // une petite nappe n'a pas son propre chemin : la nappe voisine est déjà reliée
+  const gr=K.filter(e=>plPk(e)>=8);for(const e of gr.length?gr:K.slice(0,1))pose(H.map(o=>lie(e,o)).filter(Boolean).sort((a,b)=>a.c-b.c)[0]);for(const o of H)if(!o.lie)pose(K.map(e=>lie(e,o)).filter(Boolean).sort((a,b)=>a.c-b.c)[0]);
   dist=p=>{const k=cell(p);return k<0?1/0:Math.min(...H.map(o=>o.D[k]))};
   for(const o of H)if(!o.lie)(chem.sans=chem.sans||[]).push(o.e.id)}
  // places PMR des immeubles : d'abord contre un cheminement, qui leur cède 0,80 m, sinon au plus près des halls en regroupant des places
@@ -493,9 +494,13 @@ function generer(mod,T,R,h0){let r=null;const regle=h=>{LIBRE=val(h.im,20);BT=va
   const y={...x,els:[...x.els.filter(e=>e.t!=='old'&&e.t!=='ind'),...x.els.filter(e=>e.t==='ind').sort((a,b)=>a.k-b.k||a.u-b.u)].map(({u,i:_,k,grp,...e})=>({...e,id:++i}))};if(!y.els.length)return r||y;let b=bilan(T,R,h0,y.els),man=Math.max(0,b.req-b.pl);
   // quelques places à ajouter le long des voies, sans refaire toute la recherche
   if(man&&y.ok){const ref=y.els.find(e=>e.t==='pk')||y.els.find(e=>e.a!=null);for(const plus of[man,man+2]){const E=y.els.map(e=>({...e}));parkings(grid(T,ref.a%Math.PI),T,E,plus,h);E.forEach((e,i)=>e.id=i+1);const c=bilan(T,R,h0,E);if(c.pl>=c.req&&!c.ko){y.els=E;b=c;man=0;break}}}
+  if(!man&&y.ok)y.els=fusion(T,R,h0,y.els);
   y.man=man;if(!r||y.ok&&(!r.ok||man<r.man))r=y;if(!man||!y.ok||mod==='ind')break;perte+=man}
  return r}
 
+// deux nappes dans le même alignement, séparées par un jeu de moins de 1,20 m, n'en font qu'une
+function fusion(T,R,h,els){let E=els,b0=null;for(let ch=true;ch;){ch=false;const K=E.filter(e=>e.t==='pk');for(const e of K)for(const f of K){if(ch||e===f||e.r!==f.r||Math.abs(Math.cos(e.a-f.a))<.9999||e.r===1&&Math.cos(e.a-f.a)<0)continue;const q=loc(e,[f.x,f.y]),j=Math.abs(q[0])-(e.w+f.w)/2;if(Math.abs(q[1])>.4||j<-.05||j>1.2)continue;
+  b0=b0||bilan(T,R,h,E);const s=Math.sign(q[0]),w=e.w+f.w;for(const u of[s*f.w/2,s*(f.w/2+j)]){const c=glo(e,u,0),n={...e,x:c[0],y:c[1],w},L=E.filter(x=>x!==f&&!(x.t==='vo'&&LEN(x)<1.5&&x.pts.every(p=>dRect(n,p)<.6))).map(x=>x===e?n:x),b=bilan(T,R,h,L);if(b.pl>=b.req&&(b0.ko||!b.ko)&&!b.am.rup.length){E=L;b0=b;ch=true;break}}}}return E}
 // ---- bilan et conformité d'un plan, qu'il soit automatique ou modifié à la main
 function bilan(T,R,h,els){LIBRE=val(h.im,20);AI=val(h.ai,5);const am=amenager(T,els,h);const C=els.filter(e=>e.t==='col'),I=els.filter(e=>e.t==='ind'),K=els.filter(e=>e.t==='pk'),V=els.filter(e=>e.t==='vo'),Z=els.filter(e=>e.t==='rt'),sum=(l,f)=>l.reduce((s,e)=>s+f(e),0),old=h.keep?area(T.old):0,emp=sum([...C,...I],empE)+old;
  const nC=sum(C,e=>logE(e,h)),nI=I.length,sdpC=sum(C,e=>sdpE(e,h)),sdpI=sum(I,e=>sdpE(e,h)),shC=sum(C,e=>shabE(e,h)),shI=sum(I,e=>shabE(e,h)),n=nC+nI;
