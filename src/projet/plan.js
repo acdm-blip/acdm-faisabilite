@@ -8,8 +8,11 @@ const lettre=i=>i<26?String.fromCharCode(65+i):'B'+i;
 // nom d'un élément : Immeuble A, Maison 3, etc.
 const nomE=(els,e)=>{const i=els.filter(x=>x.t===e.t).indexOf(e);return e.t==='col'?'Immeuble '+lettre(i):e.t==='ind'?'Maison '+(i+1):e.t==='pk'?'Stationnement '+(i+1):e.t==='rt'?'Aire de retournement '+(i+1):'Voie '+(i+1)};
 const dimE=e=>enL(e)?`L ${nf(e.w,1)} x ${nf(e.b,1)}, ép. ${nf(e.d,1)} m`:`${nf(e.w,1)} x ${nf(e.d,1)} m`;
-// deux places de 2,50 x 5 m devant la maison
-const placesM=e=>plFr(e)<2?[]:[-1,0,1].map(i=>[glo(e,i*PL_W,e.d/2+e.f-PL_L),glo(e,i*PL_W,e.d/2+e.f)]);
+// devant la maison : une place de 2,50 m et une place PMR de 3,30 m
+const placesM=e=>placesH(e).flatMap(({P:q})=>[[q[0],q[3]],[q[1],q[2]]]);
+// places PMR : sol lisse, bordure bleue et pictogramme (tête, buste et jambe, roue)
+const PMRB='#1f5fa8',tour=(c,r,a0,a1,n=12)=>Array.from({length:n+1},(_,i)=>{const t=a0+(a1-a0)*i/n;return[c[0]+r*Math.cos(t),c[1]+r*Math.sin(t)]});
+const picto=p=>{const e={x:p.c[0],y:p.c[1],a:p.a},g=l=>l.map(q=>glo(e,q[0],-q[1]));return{cad:g([[-1.05,-1.05],[1.05,-1.05],[1.05,1.05],[-1.05,1.05]]),tete:g(tour([-.18,.72],.15,0,2*Math.PI)),lig:[g([[-.18,.5],[-.14,-.08],[.36,-.08],[.55,-.62],[.75,-.55]]),g([[-.16,.24],[.28,.24]]),g(tour([-.02,-.34],.46,2.1,5.75))]}};
 const baies=e=>{const n=Math.floor(e.w/PL_W+1e-6),o=[];for(let i=0;i<=n;i++){const u=-e.w/2+i*PL_W;for(const s of rangs(e))o.push([glo(e,u,s*e.d/2),glo(e,u,s*(e.d/2-PL_L))])}return o};
 // places dessinées en pavés enherbés : celles qu'un cheminement ou un rayon de giration n'a pas supprimées
 const amen=els=>amenager(T,els,HP);
@@ -17,7 +20,9 @@ const amen=els=>amenager(T,els,HP);
 const vides=(els,e,A=amen(els))=>e.t!=='pk'?[]:rangs(e).flatMap(s=>Array.from({length:Math.floor(e.w/PL_W+1e-6)},(_,k)=>A.otee(e,s,k)?placeB(e,s,k):null).filter(Boolean));
 // séparations des places conservées
 const traitsP=(els,e,A=amen(els))=>e.t==='ind'?placesM(e):dalles(els,e,A).flatMap(q=>e.t==='pk'?[[q[0],q[3]],[q[1],q[2]]]:[]);
-const dalles=(els,e,A=amen(els))=>e.t==='ind'?placesF(e):e.t!=='pk'?[]:rangs(e).flatMap(s=>Array.from({length:Math.floor(e.w/PL_W+1e-6)},(_,k)=>A.otee(e,s,k)?null:placeB(e,s,k)).filter(Boolean));
+const dalles=(els,e,A=amen(els))=>e.t==='ind'?placesH(e).filter(p=>!p.pmr).map(p=>p.P):e.t!=='pk'?[]:rangs(e).flatMap(s=>Array.from({length:Math.floor(e.w/PL_W+1e-6)},(_,k)=>A.otee(e,s,k)||A.adapte(e,s,k)?null:placeB(e,s,k)).filter(Boolean));
+// raccords : l'allée d'une nappe est prolongée sans trait jusqu'à la voie, l'aire de retournement ou l'allée voisine
+const raccords=els=>{const N=els.filter(e=>e.t==='vo'||e.t==='pk'||e.t==='rt'),o=[];for(const e of N)if(e.t==='pk'){const v=e.r===1?-PL_L/2:0;for(const s of[1,-1]){const p=glo(e,s*e.w/2,v),d=Math.min(...N.filter(f=>f!==e).map(f=>f.t==='vo'?Math.max(0,dLine(f.pts,p)-f.w/2):dRect(f,p)));if(d<1.3)o.push(box(e,Math.min(s*(e.w/2-.3),s*(e.w/2+d+.4)),v-ALLEE/2+.05,Math.max(s*(e.w/2-.3),s*(e.w/2+d+.4)),v+ALLEE/2-.05))}}return o};
 // trame des pavés : deux familles de joints
 const trame=(P,a,pas=.5)=>[...hachures(P,a,pas),...hachures(P,a+Math.PI/2,pas)];
 function svgFond(){const near=S.ctx.parcels.filter(p=>!S.parcels.some(q=>q.id===p.id)),L=T.L;return`<g>${orthoOn&&ortho?`<image href="${ortho.src}" x="${ortho.x}" y="${ortho.y}" width="${ortho.w}" height="${ortho.h}" preserveAspectRatio="none"/>`:''}
@@ -36,7 +41,8 @@ function svgEls(els,er={},cid='ct',mini=false){const o=[],g=(e,s)=>`<g data-id="
  for(const e of els)if(e.t==='pk')o.push(g(e,`<polygon points="${pj(foot(e))}" fill="${PAY.sol}" stroke="${ko(e)}" stroke-width="${kw(e,.1)}"/>${vides(els,e,A).map(q=>`<polygon points="${pj(q)}" fill="${PAY.herbe}"/><polygon points="${pj(q)}" fill="url(#hz${cid})"/>`).join('')}${dal(e)}${traitsP(els,e,A).map(l=>`<polyline points="${pj(l)}" stroke="#444" stroke-width=".08"/>`).join('')}${mini?'':txt(e,A.nb(e)+' places',e.r===2?0:-2.5,1.9)}`));
  for(const e of els)if(e.t==='ind')o.push(g(e,`<polygon points="${pj(lot(e))}" fill="none" pointer-events="all" stroke="${PAY.lot}" stroke-width=".1"/>${e.f>0?`<polygon points="${pj(box(e,-e.w/2,e.d/2,e.w/2,e.d/2+e.f))}" fill="${PAY.sol}"/>${dal(e)}${placesM(e).map(l=>`<polyline points="${pj(l)}" stroke="#444" stroke-width=".08"/>`).join('')}`:''}`));
  // congés de giration redessinés par-dessus les contours, puis cheminements piétons
- o.push(`<g pointer-events="none">${A.gir.filter(c=>c.ok).map(c=>`<polygon points="${pj(c.P)}" fill="${PAY.sol}"/>`).join('')}${A.chem.map(c=>`<polyline points="${pj(c.pts)}" fill="none" stroke="#6f675c" stroke-width="${c.w+.16}" stroke-linejoin="round"/>`).join('')}${A.chem.map(c=>`<polyline points="${pj(c.pts)}" fill="none" stroke="${PAY.pied}" stroke-width="${c.w}" stroke-linejoin="round"/>`).join('')}</g>`);
+ o.push(`<g pointer-events="none">${A.gir.filter(c=>c.ok).map(c=>`<polygon points="${pj(c.P)}" fill="${PAY.sol}"/>`).join('')}${raccords(els).map(q=>`<polygon points="${pj(q)}" fill="${PAY.sol}"/>`).join('')}${A.chem.map(c=>`<polyline points="${pj(c.pts)}" fill="none" stroke="#6f675c" stroke-width="${c.w+.16}" stroke-linejoin="round"/>`).join('')}${A.chem.map(c=>`<polyline points="${pj(c.pts)}" fill="none" stroke="${PAY.pied}" stroke-width="${c.w}" stroke-linejoin="round"/>`).join('')}</g>`);
+ o.push(`<g pointer-events="none">${A.pmr.map(p=>{const i=picto(p);return`<polygon points="${pj(p.P)}" fill="${PAY.sol}" stroke="${PMRB}" stroke-width=".16"/><polygon points="${pj(i.cad)}" fill="${PMRB}"/><polygon points="${pj(i.tete)}" fill="#fff"/>${i.lig.map(l=>`<polyline points="${pj(l)}" fill="none" stroke="#fff" stroke-width=".17" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}`}).join('')}</g>`);
  o.push(svgOmbres(els));
  for(const e of els)if(e.t==='ind')o.push(g(e,`${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${mini?'':txt(e,String(els.filter(x=>x.t==='ind').indexOf(e)+1),e.d/4,1.9)}`));
  for(const e of els)if(e.t==='col'){const p=posT(e);o.push(g(e,`${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e,.2)}"/>${mini?'':txt(e,nivP(e),p[0],2.1,'#111',p[2])+txt(e,'Bât. '+lettre(els.filter(x=>x.t==='col').indexOf(e))+' - '+logE(e,HP)+' logts',p[1],1.6,'#111',p[2])}`))}

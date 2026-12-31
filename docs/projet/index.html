@@ -1493,7 +1493,7 @@ function makeDxf(cc) {
 </script><script>const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 9,
+  ver: 10,
   or: "eo",
   mv: 15,
   he: 3,
@@ -1538,7 +1538,9 @@ const DEF = {
   im: 20,
   bt: 60,
   rg: 11,
-  ch: 1.5
+  ch: 1.5,
+  ai: 5,
+  pp: 5
 };
 const STDEF = { col: 1.5, ind: 2 };
 const isN = (v) => v !== "" && v != null && isFinite(+v), val = (v, d = null) => isN(v) ? +v : d;
@@ -1653,7 +1655,25 @@ const moy = (h) => {
 };
 const logE = (e, h) => e.t === "ind" ? 1 : Math.floor(shabE(e, h) / moy(h) + 1e-6);
 const plPk = (e) => Math.floor(e.w / PL_W + 1e-6) * e.r;
-const plFr = (e) => e.f >= PL_L ? Math.min(2, Math.floor(e.w / PL_W + 1e-6)) : 0;
+const PMR = 3.3;
+const plFr = (e) => e.f >= PL_L && e.w >= PMR ? e.w >= PL_W + PMR - 0.3 ? 2 : 1 : 0;
+function aligneP(els) {
+  const I = els.filter((e) => e.t === "ind"), D = PL_W + PMR;
+  for (const e of I) {
+    const G = I.map((f) => ({ f, q: loc(e, [f.x, f.y]) })).filter(({ f, q }) => Math.abs(q[1]) < 1 && Math.cos(f.a - e.a) > 0.99).sort((a2, b2) => a2.q[0] - b2.q[0]);
+    let i = G.findIndex((x) => x.f === e), a = i, b = i;
+    const col = (x, y) => Math.abs(y.q[0] - x.q[0] - (x.f.w + y.f.w) / 2) < 0.15;
+    while (a > 0 && col(G[a - 1], G[a])) a--;
+    while (b < G.length - 1 && col(G[b], G[b + 1])) b++;
+    const g = G.slice(a, b + 1), W = g.map((x) => Math.max(x.f.w, D)), m = (g[0].q[0] - g[0].f.w / 2 + g[g.length - 1].q[0] + g[g.length - 1].f.w / 2) / 2;
+    let u = m - W.reduce((s, v) => s + v, 0) / 2;
+    for (let k = 0; k < i - a; k++) u += W[k];
+    const po = Math.round((u + W[i - a] / 2) * 1e3) / 1e3;
+    if (Math.abs(po) > 5e-3) e.po = po;
+    else delete e.po;
+  }
+  return els;
+}
 const parLog = (k, R, h) => {
   var _a, _b;
   return (_b = (_a = val(k === "col" ? h.stc : h.sti)) != null ? _a : val(R.st)) != null ? _b : STDEF[k];
@@ -1800,8 +1820,12 @@ const surVoieP = (T, e, V) => {
   const p = glo(e, 0, e.d / 2 + e.f);
   return dEdge(T, p, true) < 2.5 && !V.some((v) => dLine(v.pts, p) < v.w / 2 + 1);
 };
+const faceRt = (e, p, w) => {
+  const [u, v] = loc(e, p).map(Math.abs);
+  return Math.min(u, v) <= RET / 2 - w / 2 + 0.05;
+};
 function route(g, T, els, src, w, prive) {
-  const { nx, ny, st } = g, pub = !prive && !els.some((e) => surRue(T, e)), h = w / 2, free = mask(g, (k) => g.dl[k] >= h - 0.3, els, (e) => e.t === "vo" || e.t === "rt" ? null : e.t === "pk" || e.t === "ind" ? h - 0.1 : h + 1), N = nx * ny, D = new Float32Array(N).fill(1 / 0), from = new Int32Array(N).fill(-1), near = (p) => {
+  const { nx, ny, st } = g, pub = !prive && !els.some((e) => surRue(T, e)), h = w / 2, free = mask(g, (k) => g.dl[k] >= h - 0.3, els, (e) => e.t === "vo" || e.t === "rt" ? null : e.t === "pk" || e.t === "ind" ? h - 0.1 : e.t === "col" ? h + AI : h + 1), N = nx * ny, D = new Float32Array(N).fill(1 / 0), from = new Int32Array(N).fill(-1), near = (p) => {
     const q = g.R(p), i = Math.round((q[0] - g.x) / st), j = Math.round((q[1] - g.y) / st);
     return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i;
   }, S0 = src.map(near).filter((k) => k >= 0 && g.ins[k]);
@@ -1811,7 +1835,7 @@ function route(g, T, els, src, w, prive) {
     const q = e.pts.map(g.R), X = q.map((p) => p[0]), Y = q.map((p) => p[1]), lim = (a, o2, n) => Math.min(n - 1, Math.max(0, Math.round((a - o2) / st)));
     for (let j = lim(Math.min(...Y) - st, g.y, ny); j <= lim(Math.max(...Y) + st, g.y, ny); j++) for (let i = lim(Math.min(...X) - st, g.x, nx); i <= lim(Math.max(...X) + st, g.x, nx); i++) if (dLine(e.pts, g.pt[j * nx + i]) <= st) but[j * nx + i] = 1;
   } else if (e.t === "rt") {
-    for (let k = 0; k < N; k++) if (g.ins[k] && dRect(e, g.pt[k]) <= st * 0.8) but[k] = 1;
+    for (let k = 0; k < N; k++) if (g.ins[k] && dRect(e, g.pt[k]) <= st * 0.8 && faceRt(e, g.pt[k], w)) but[k] = 1;
   }
   const pq = Array.from({ length: 15 }, () => []);
   let reste = 0, end = -1;
@@ -1877,6 +1901,14 @@ function route(g, T, els, src, w, prive) {
     if (bd > 0.05) pts.push(q);
   }
   {
+    const p = pts[pts.length - 1];
+    for (const e of els) if (e.t === "rt" && dRect(e, p) <= st) {
+      const [u, v] = loc(e, p), m = RET / 2 - 1.5;
+      pts.push(Math.abs(u) >= Math.abs(v) ? glo(e, Math.sign(u) * m, v) : glo(e, u, Math.sign(v) * m));
+      break;
+    }
+  }
+  {
     const p = pts[pts.length - 1], m = RET / 2 - h;
     for (const e of els) if (e.t === "rt" && dRect(e, p) <= st) {
       const [u, v] = loc(e, p);
@@ -1908,7 +1940,7 @@ function boucle(g, T, els, p, dir, w, obst) {
   return { t: "vo", pts: rt.pts, w };
 }
 function retourne(g, els, p, sf) {
-  const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2, els, (e) => e.t === "vo" ? null : e.t === "col" ? 1 : 0.01)), c = g.R(p), i0 = Math.round((c[0] - g.x) / g.st), j0 = Math.round((c[1] - g.y) / g.st);
+  const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2, els, (e) => e.t === "vo" ? null : e.t === "col" ? AI : 0.01)), c = g.R(p), i0 = Math.round((c[0] - g.x) / g.st), j0 = Math.round((c[1] - g.y) / g.st);
   let best = null;
   for (let j = j0 - h - 1; j <= j0 + 1; j++) for (let i = i0 - h - 1; i <= i0 + 1; i++) {
     if (!ok(i, j, i + h, j + h)) continue;
@@ -1924,7 +1956,10 @@ const placeB = (e, s, k, m = 0) => {
   const u = -e.w / 2 + k * PL_W, b = e.d / 2;
   return box(e, u + m, s > 0 ? b - PL_L + m : -b + m, u + PL_W - m, s > 0 ? b - m : -b + PL_L - m);
 };
-const placesF = (e, m = 0) => plFr(e) < 1 ? [] : [box(e, -Math.min(e.w / 2, PL_W) + m, e.d / 2 + e.f - PL_L + m, Math.min(e.w / 2, PL_W) - m, e.d / 2 + e.f - m)];
+const placesH = (e, m = 0) => {
+  const n = plFr(e), o = e.po || 0, v0 = e.d / 2 + e.f - PL_L + m, v1 = e.d / 2 + e.f - m, b = (u0, u1, pmr) => ({ P: box(e, u0 + m, v0, u1 - m, v1), pmr, c: glo(e, (u0 + u1) / 2, (v0 + v1) / 2), a: e.a });
+  return n === 2 ? [b(o - (PL_W + PMR) / 2, o - (PL_W + PMR) / 2 + PL_W, false), b(o + (PL_W + PMR) / 2 - PMR, o + (PL_W + PMR) / 2, true)] : n ? [b(o - PMR / 2, o + PMR / 2, true)] : [];
+}, placesF = (e, m) => placesH(e, m).map((p) => p.P);
 const axeC = (e) => e.t === "vo" ? e.pts : [glo(e, -e.w / 2, e.r === 1 ? -PL_L / 2 : 0), glo(e, e.w / 2, e.r === 1 ? -PL_L / 2 : 0)], largC = (e) => e.t === "vo" ? e.w : ALLEE;
 const surAxe = (l, p) => {
   let b = null, f = 0;
@@ -2005,7 +2040,15 @@ function angleLibre(T, els, x, P) {
   return !els.some((e) => e.t === "old" ? dPoly(P, e.P[0].slice(0, -1)) < 0.01 : (e.t === "col" || e.t === "ind") && presque(e, x) && (parts(e).some((q) => touche(P, foot(q))) || e.t === "ind" && placesF(e, 0.1).some((q) => touche(P, q))));
 }
 const BRAS = 12;
-let GIR = 11, BT = 60;
+const WS = 0.5;
+const palettes = (els) => els.filter((e) => e.t === "rt").length;
+let GIR = 11, BT = 60, AI = 5;
+const seule = (e) => e.t === "pk" && e.d < 12, AK = (e) => e && seule(e) ? AI : Math.min(AI, 3);
+const serre = (els) => {
+  const N = els.filter((e) => e.t === "vo" || e.t === "rt" || seule(e));
+  return els.filter((e) => e.t === "col").reduce((s, e) => s + Math.max(0, 9 - Math.min(9, ...N.map((n) => dVoirie(e, n)))), 0);
+};
+const dVoirie = (e, n) => n.t === "vo" ? Math.max(0, Math.min(...parts(e).flatMap((q) => n.pts.slice(1).map((p, i) => dPolyLine(foot(q), n.pts[i], p)))) - n.w / 2) : dB(e, n);
 function girations(T, els) {
   const n = noeuds(T, els);
   for (const q of n) {
@@ -2031,6 +2074,11 @@ function ruptures(T, els) {
     for (const [p, q] of [[l[0], l[1]], [l[l.length - 1], l[l.length - 2]]]) {
       if (dEdge(T, p, true) < 1.6 || !N.some((f) => f !== e && (f.t === "rt" ? dRect(f, p) < 1.2 : surAxe(axeC(f), p).d <= largC(f) / 2 + 0.9))) continue;
       const L = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, d = [(p[0] - q[0]) / L, (p[1] - q[1]) / L];
+      const z = els.find((f) => f.t === "rt" && dRect(f, p) < 1.2);
+      if (z && !faceRt(z, p, largC(e) - 0.5) && !out.includes(e)) {
+        out.push(e);
+        continue;
+      }
       if (![-1.5, -0.75, 0, 0.75, 1.5].every((k) => [0.3, 1.2].some((m) => roule([p[0] + d[0] * m - d[1] * k, p[1] + d[1] * m + d[0] * k], e) || roule([p[0] - d[0] * m - d[1] * k, p[1] - d[1] * m + d[0] * k], e))) && !out.includes(e)) out.push(e);
     }
   }
@@ -2043,10 +2091,11 @@ function porte(e, els) {
 let zoneP = null;
 const T0P = () => zoneP;
 function amenager(T, els, h) {
+  aligneP(els);
   zoneP = T.P;
   GIR = val(h.rg, 11);
   BT = val(h.bt, 60);
-  const cle = JSON.stringify([els, h.ch, GIR, h.keep]), M = T.amen = T.amen || /* @__PURE__ */ new Map();
+  const cle = JSON.stringify([els, h.ch, GIR, h.keep, h.pp]), M = T.amen = T.amen || /* @__PURE__ */ new Map();
   if (M.has(cle)) return M.get(cle);
   const tout = [...els, ...keepOld(T, h)], nds = girations(T, tout), ote = /* @__PURE__ */ new Map(), otee = (e, s, k) => {
     var _a;
@@ -2054,7 +2103,8 @@ function amenager(T, els, h) {
   }, oter = (e, s, k) => {
     if (!ote.has(e.id)) ote.set(e.id, /* @__PURE__ */ new Set());
     ote.get(e.id).add(s + "," + k);
-  }, K = els.filter((e) => e.t === "pk"), C = els.filter((e) => e.t === "col"), chem = [], lc = val(h.ch, 1.5), nk = (e) => Math.floor(e.w / PL_W + 1e-6);
+  }, K = els.filter((e) => e.t === "pk"), C = els.filter((e) => e.t === "col"), chem = [], lc = val(h.ch, 1.5), nk = (e) => Math.floor(e.w / PL_W + 1e-6), pmr = [], pris = /* @__PURE__ */ new Set(), pk1 = (e, s, k) => e.id + "/" + s + "/" + k;
+  let dist = null;
   for (const q of nds) for (const c of q.co) if (c.ok) {
     for (const e of K) if (presque(e, q.x)) {
       for (const s of rangs(e)) for (let k = 0; k < nk(e); k++) if (touche(c.P, placeB(e, s, k, 0.1))) oter(e, s, k);
@@ -2162,15 +2212,72 @@ function amenager(T, els, h) {
         b.int = glo(b.e, u, b.sk[0] * (b.e.d / 2 - PL_L));
       }
       const pts = [b.int, b.ext, ...q.slice(1, -1).map((k) => g.pt[k]), b.o.p, glo(b.o.e, b.o.u, b.o.s * b.o.e.d / 2)];
-      chem.push({ pts, w: lc });
+      chem.push({ pts, w: lc, b });
       if (b.sk) oter(b.e, ...b.sk);
       b.o.lie = 1;
     };
     for (const e of K) pose(H.map((o) => lie(e, o)).filter(Boolean).sort((a, b) => a.c - b.c)[0]);
     for (const o of H) if (!o.lie) pose(K.map((e) => lie(e, o)).filter(Boolean).sort((a, b) => a.c - b.c)[0]);
+    dist = (p) => {
+      const k = cell(p);
+      return k < 0 ? 1 / 0 : Math.min(...H.map((o) => o.D[k]));
+    };
     for (const o of H) if (!o.lie) (chem.sans = chem.sans || []).push(o.e.id);
   }
-  const A = { nds, gir: nds.flatMap((q) => q.co), chem, sans: chem.sans || [], ote, rup: ruptures(T, els), nb: (e) => {
+  if (C.length && K.length) {
+    const pct = val(h.pp, 5) / 100, tot = () => K.reduce((s, e) => {
+      var _a;
+      return s + plPk(e) - (((_a = ote.get(e.id)) == null ? void 0 : _a.size) || 0);
+    }, 0);
+    let n = Math.ceil(tot() * pct - 1e-9);
+    const lib = (e, s, k) => k >= 0 && k < nk(e) && !otee(e, s, k) && !pris.has(pk1(e, s, k)), mets = (e, s, u0, ks) => {
+      const u1 = u0 + PMR, v = s * (e.d / 2 - PL_L / 2);
+      pmr.push({ P: box(e, u0, v - PL_L / 2, u1, v + PL_L / 2), c: glo(e, (u0 + u1) / 2, v), a: s > 0 ? e.a : e.a + Math.PI, pmr: true, id: e.id });
+      for (const k of ks) pris.add(pk1(e, s, k));
+    };
+    const vus = /* @__PURE__ */ new Set();
+    for (const c of chem) {
+      if (!n) break;
+      const b = c.b;
+      if (!b.sk) continue;
+      const [s, k] = b.sk, cl = pk1(b.e, s, k);
+      if (vus.has(cl)) continue;
+      vus.add(cl);
+      if (dist && dist(b.ext) > 25) continue;
+      const q = [1, -1].find((q2) => lib(b.e, s, k + q2));
+      if (!q) continue;
+      const x0 = -b.e.w / 2 + k * PL_W;
+      mets(b.e, s, q > 0 ? x0 + PL_W - (PMR - PL_W) : x0 - PL_W, [k + q]);
+      n--;
+      const uc = x0 + PL_W / 2 - q * (PMR - PL_W) / 2;
+      for (const d of chem) if (d.b.sk && d.b.e === b.e && d.b.sk[0] === s && d.b.sk[1] === k) {
+        d.pts[0] = glo(b.e, uc, s * (b.e.d / 2 - PL_L));
+        d.pts[1] = glo(b.e, uc, s * (b.e.d / 2 + 0.8));
+      }
+    }
+    for (let t = 0; t < 40 && n > 0; t++) {
+      let b = null;
+      for (const j2 of [3, 2, 1]) {
+        if (j2 > n) continue;
+        for (const e2 of K) for (const s2 of rangs(e2)) for (let k2 = 0; k2 + j2 < nk(e2); k2++) {
+          if (!Array.from({ length: j2 + 1 }, (_, i) => i).every((i) => lib(e2, s2, k2 + i))) continue;
+          const p = glo(e2, -e2.w / 2 + (k2 + (j2 + 1) / 2) * PL_W, s2 * (e2.d / 2 + 1.1)), d = dist ? dist(p) : Math.min(...C.map((c) => Math.hypot(c.x - p[0], c.y - p[1]) * 10));
+          if (!b || d < b.d) b = { d: isFinite(d) ? d : 1e9, e: e2, s: s2, k: k2, j: j2 };
+        }
+        if (b) break;
+      }
+      if (!b) break;
+      const { e, s, k, j } = b, u0 = -e.w / 2 + k * PL_W;
+      for (let i = 0; i < j; i++) mets(e, s, u0 + i * PMR, [k + i]);
+      oter(e, s, k + j);
+      n -= j;
+      n = Math.min(n, Math.max(0, Math.ceil(tot() * pct - 1e-9) - pmr.length));
+    }
+  }
+  const nPk = pmr.length;
+  for (const e of els) if (e.t === "ind") pmr.push(...placesH(e).filter((p) => p.pmr));
+  for (const c of chem) delete c.b;
+  const A = { nds, pmr, nPk, adapte: (e, s, k) => pris.has(pk1(e, s, k)), gir: nds.flatMap((q) => q.co), chem, sans: chem.sans || [], ote, rup: ruptures(T, els), nb: (e) => {
     var _a;
     return plPk(e) - (((_a = ote.get(e.id)) == null ? void 0 : _a.size) || 0);
   }, otee };
@@ -2184,7 +2291,7 @@ function borde(T, els, need, h) {
     let b = null;
     for (const v2 of els) {
       if (v2.t !== "vo") continue;
-      const au = els.filter((e) => e !== v2 && e.t !== "bad"), lb = (p) => inP(p, T.P) && dEdge(T, p, true) > 1.5 && dEdge(T, p, false) > 0.5 && au.every((e) => dEl(e, p, true) > (e.t === "col" ? 2.5 : e.t === "old" ? 1 : 0.05));
+      const au = els.filter((e) => e !== v2 && e.t !== "bad"), lb = (p) => inP(p, T.P) && dEdge(T, p, true) > 1.5 && dEdge(T, p, false) > 0.5 && au.every((e) => dEl(e, p, true) > (e.t === "col" ? AI : e.t === "old" ? 1 : 0.05));
       for (let i2 = 1; i2 < v2.pts.length; i2++) {
         const A = v2.pts[i2 - 1], B = v2.pts[i2], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
         if (L < 3 * PL_W) continue;
@@ -2288,7 +2395,7 @@ function nappes(g, T, els, need, h) {
   let got = 0;
   const vw = val(h.vw, 5), bad = [];
   for (let t = 0; t < 9 && got < need; t++) {
-    const m = mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1, [...els, ...bad], (e2) => e2.t === "bad" ? 0 : e2.t === "ind" ? 0.5 : e2.t === "vo" || e2.t === "rt" ? 0 : e2.t === "pk" ? 0.5 : 3);
+    const m = mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1, [...els, ...bad], (e2) => e2.t === "bad" ? 0 : e2.t === "ind" ? 0.5 : e2.t === "vo" || e2.t === "rt" ? 0 : e2.t === "pk" ? 0.5 : e2.t === "col" ? AK() : 3);
     let b = null;
     for (const [r, D] of [[2, 2 * PL_L + ALLEE], [1, PL_L + ALLEE]]) {
       const L = Math.max(3, Math.ceil((need - got) / r)) * PL_W, q = bande(g, m, D, Math.min(L, 4 * PL_W), Math.min(L, 20 * PL_W), (l, k) => Math.floor(l / PL_W + 1e-6) * r * 10 - g.dv[k] * 0.6);
@@ -2443,7 +2550,7 @@ function placeL(g, m, ep, Lx, capA, eo) {
   return best;
 }
 function mails(T, g, els, h) {
-  const { nx, ny, st } = g, ok = somme(g, mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1.5, els, (e) => e.t === "old" ? 1 : 3)), out = [], hr = Math.ceil(RET / st - 1e-6);
+  const { nx, ny, st } = g, ok = somme(g, mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1.5, els, (e) => e.t === "old" ? 1 : e.t === "col" ? AI : 3)), out = [], hr = Math.ceil(RET / st - 1e-6);
   for (const rg of [2, 1]) {
     const D = rg * PL_L + ALLEE, q = Math.ceil(D / st - 1e-6);
     for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
@@ -2511,7 +2618,7 @@ function genMail(T, R, h, o) {
       if (isFinite(q)) reste = Math.min(reste, Math.ceil(q * moy(h) / kk * 1.001));
       const Lx = Math.min(val(h.lx, 35), reste / ep);
       if (Lx < val(h.ln, 16)) break;
-      const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rlC, els, (e2) => e2.t === "vo" ? 1 : e2.t === "rt" ? 2 : e2.t === "pk" ? 3 : val(h.db, 16)), r = bande(g, m, ep, val(h.ln, 16), Lx, (l, k) => l + g.dv[k] * loin);
+      const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rlC, els, (e2) => e2.t === "vo" || e2.t === "rt" ? AI : e2.t === "pk" ? AK(e2) : val(h.db, 16)), r = bande(g, m, ep, val(h.ln, 16), Lx, (l, k) => l + g.dv[k] * loin);
       if (!r) break;
       const p = g.G([r.u, r.v]), e = { t: "col", x: p[0], y: p[1], a: g.th, w: Math.floor(r.L * 10 + 1e-6) / 10, d: ep, n: b.n, c: b.c };
       els.push(e);
@@ -2546,10 +2653,10 @@ function genMail(T, R, h, o) {
       }
     }
     if (o.col && !nC || o.ind && !nI || o.col && o.ind && nI < (nC + nI) * 0.25) return null;
-    const S = (t) => els.reduce((s, e) => s + (e.t === t ? sdpE(e, h) : 0), 0), sf = Math.max(0, (nC ? besoin(nC, S("col"), "col", R, h) : 0) + (nI ? besoin(nI, S("ind"), "ind", R, h) : 0) + vis(nC + nI) + (nC ? val(h.perte, 0) : 0) - els.reduce((s, e) => s + (e.t === "ind" ? plFr(e) : 0), 0) - Math.floor(empC * val(h.ss, 0) / val(h.ms, 30)));
+    const S = (t) => els.reduce((s, e) => s + (e.t === t ? sdpE(e, h) : 0), 0), sf = Math.max(0, (nC ? besoin(nC, S("col"), "col", R, h) : 0) + (nI ? besoin(nI, S("ind"), "ind", R, h) : 0) + vis(nC + nI) + (nC ? val(h.perte, 0) + Math.floor(besoin(nC, S("col"), "col", R, h) * val(h.pp, 5) / 100) : 0) - els.reduce((s, e) => s + (e.t === "ind" ? plFr(e) : 0), 0) - Math.floor(empC * val(h.ss, 0) / val(h.ms, 30)));
     return { els, nC, nI, n: nC + nI, sf, sdp: S("col") + S("ind"), vert: T.Ag - dur(els) >= vm };
   };
-  const note = (x) => 1e4 + x.n * 10 + x.sdp / 1e4 - lin(x.els) * pdsV(h), garde = (x) => {
+  const note = (x) => 1e4 + x.n * 10 + x.sdp / 1e4 - lin(x.els) * pdsV(h) - serre(x.els) * WS, garde = (x) => {
     const s = note(x);
     if (!best || s > best.s) best = { s, els: x.els, n: x.n, nC: x.nC, nI: x.nI, ok: true };
   };
@@ -2607,6 +2714,137 @@ function genMail(T, R, h, o) {
   }
   return best;
 }
+function genTee(T, R, h, o) {
+  const { base, ang, capT, obj, vm } = o, rv = val(R.rv, 0), b = bati("col", R, h), rlC = recLim(R, b.n * val(h.he, 3)), vw = val(h.vw, 5), fr = Math.max(PL_L, val(h.fr, 5.5)), gr = Math.max(1, val(h.gr, 3)), gm = Math.min(gr, Math.max(1, val(h.gm, 2))), { MT, SQ } = o.ind ? typesM(T, R, h) : { MT: [], SQ: [] };
+  let best = null;
+  if (o.ind && !MT.length) return null;
+  const MG = Math.max(0.6, girM(vw) + 0.35), BR = BRAS + vw / 2 + 0.3, D = 2 * PL_L + ALLEE, kk = (b.n + (b.c ? val(h.kc, 60) / 100 : 0)) * val(h.kp, 85) * val(h.ks, 92) / 1e4, L = [];
+  for (const th of ang) {
+    const g = grid(T, th), { st, nx, ny } = g, libre = somme(g, mask(g, (k) => g.dl[k] >= 1 && g.dv[k] >= 1, base, () => 1)), bras = (u, v, s) => {
+      const j = Math.round((v - D / 2 - g.y) / st), q = Math.ceil(D / st - 1e-6);
+      let n = 0;
+      for (; n * PL_W < BT - BRAS; n++) {
+        const a = u + s * (BR + n * PL_W), z = a + s * PL_W, i0 = Math.floor((Math.min(a, z) - g.x) / st + 1e-6), i1 = Math.ceil((Math.max(a, z) - g.x) / st - 1e-6);
+        if (i0 < 0 || i1 >= nx || j < 0 || j + q >= ny || !libre(i0, j, i1, j + q)) break;
+      }
+      return n;
+    };
+    const U = [];
+    for (const e of T.E) if (e.v) {
+      const a = g.R(e.a)[0], c = g.R(e.b)[0], lo = Math.min(a, c) + vw / 2 + 1, hi = Math.max(a, c) - vw / 2 - 1;
+      if (hi <= lo) continue;
+      const n = Math.max(1, Math.ceil((hi - lo) / 1.3));
+      for (let i = 0; i <= n; i++) {
+        const u = lo + (hi - lo) * i / n;
+        if (!U.some((x) => Math.abs(x - u) < 1)) U.push(u);
+      }
+    }
+    while (U.length > 24) {
+      for (let i = U.length - 2; i > 0; i -= 2) U.splice(i, 1);
+    }
+    if (!U.length) continue;
+    const rg = o.ind ? rangeur(T, g, [...base], { h, SQ, rv, rl: recLim(R, MT[0].n * val(h.he, 3)), vw, ja: val(h.ja, 8), gr, gm, ec: val(h.ec, 4) }) : null, C = rg && rg.sums(), l = [];
+    for (let v = g.y + vw / 2; v < g.y + ny * st; v += st * 4) for (const u of U) {
+      const p = g.G([u, v]), dv = dEdge(T, p, true);
+      if (!inP(p, T.P) || dv < vw) continue;
+      const N = { "1": bras(u, v, 1), "-1": bras(u, v, -1) };
+      if (o.ind) for (const s of [1, -1]) {
+        if (N[-s] < 4) continue;
+        const tr = s > 0 ? [-1e9, u + vw / 2 + MG] : [u - vw / 2 - MG, 1e9], q = [...rg.rang(C, v + vw / 2, 1, fr, true, 0, tr), ...rg.rang(C, v - vw / 2, -1, fr, true, 9, tr)].filter((e) => s * (e.u + s * e.w / 2 - u) <= BT + vw / 2);
+        if (q.length < 2) continue;
+        l.push({ g, th, u, v, s, I: q, np: N[-s], e: q.length * 10 + Math.min(N[-s], 18) * 7 - dv * pdsV(h) });
+      }
+      else if (N[1] + N[-1] >= 6) l.push({ g, th, u, v, n: N, np: N[1] + N[-1], e: (N[1] + N[-1]) * 8 - dv * pdsV(h) });
+    }
+    L.push(...l);
+  }
+  L.sort((a, c) => c.e - a.e);
+  const vus = [], sel = [];
+  for (const c of L) {
+    if (vus.filter((x) => x.th === c.th && x.s === c.s && Math.abs(x.u - c.u) < 1.5 && Math.abs(x.v - c.v) < 3.5).length) continue;
+    vus.push(c);
+    sel.push(c);
+    if (sel.length >= (o.ind ? 70 : 40)) break;
+  }
+  const net = (l) => gm > 1 ? l.filter((q) => l.filter((x) => x.k === q.k && x.grp === q.grp).length >= gm) : l, EP = [.../* @__PURE__ */ new Set([val(h.ep, 16), Math.min(13, val(h.ep, 16))])];
+  for (const c of sel) {
+    const { g, u, v } = c, ax = (x, y = v) => g.G([x, y]), pk = (s, n) => {
+      const p = ax(u + s * (BR + n * PL_W / 2));
+      return { t: "pk", x: p[0], y: p[1], a: g.th, w: n * PL_W, d: D, r: 2 };
+    };
+    for (const ep of EP) {
+      let nk = c.np, limC = 1 / 0, I = c.I || [];
+      if (obj != null) {
+        I = net(I.slice(0, Math.max(gm, Math.round(obj * 0.4))));
+        limC = obj - I.length;
+      }
+      for (let t = 0; t < 6; t++) {
+        if (nk < 2) break;
+        let K, uA, uB;
+        if (o.ind) {
+          K = [pk(-c.s, nk)];
+          const far = I.length ? Math.max(...I.map((q) => c.s * (q.u - u) + q.w / 2)) : 0, e1 = u + c.s * Math.max(BR, far), e2 = u - c.s * BR;
+          uA = Math.min(e1, e2);
+          uB = Math.max(e1, e2);
+        } else {
+          const m = c.n[1] < c.n[-1] ? 1 : -1, a = Math.min(c.n[m], Math.ceil(nk / 2)), z = Math.min(c.n[-m], nk - a);
+          K = [[m, a], [-m, z]].filter((x) => x[1] > 1).map((x) => pk(...x));
+          uA = u - BR;
+          uB = u + BR;
+        }
+        const F = [[uA, -1], [uB, -1], [uB, 1], [uA, 1]].map(([x, s]) => ax(x, v + s * vw / 2));
+        if (!inside(T, F)) break;
+        const els = [...base, ...I, ...K];
+        const rt = route(g, T, els, [ax(u)], vw);
+        if (!rt || rt.len < vw || rt.len > 90) break;
+        els.push({ t: "vo", pts: [ax(uA), ax(uB)], w: vw }, { t: "vo", pts: rt.pts, w: vw });
+        let emp = I.reduce((s, e) => s + e.w * e.d, 0), nC = 0;
+        for (let i = 0; i < val(h.nb, 4); i++) {
+          let reste = capT - emp;
+          const q = limC - nC;
+          if (q <= 0) break;
+          if (isFinite(q)) reste = Math.min(reste, Math.ceil(q * moy(h) / kk * 1.001));
+          const Lx = Math.min(val(h.lx, 35), reste / ep);
+          if (Lx < val(h.ln, 16)) break;
+          const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rlC, els, (e2) => e2.t === "vo" ? AI : e2.t === "pk" ? AK(e2) : e2.t === "ind" ? val(h.dm, 8) : e2.t === "old" ? val(h.db, 16) : val(h.db, 16)), r = bande(g, m, ep, val(h.ln, 16), Lx, (l2, k) => l2 - Math.max(0, Math.min(...K.map((e2) => dRect(e2, g.pt[k]))) - ep / 2 - 15));
+          if (!r) break;
+          const p = g.G([r.u, r.v]), e = { t: "col", x: p[0], y: p[1], a: g.th, w: Math.floor(r.L * 10 + 1e-6) / 10, d: ep, n: b.n, c: b.c };
+          els.push(e);
+          emp += empE(e);
+          nC += logE(e, h);
+        }
+        if (!nC) break;
+        const S = (t2) => els.reduce((s, e) => s + (e.t === t2 ? sdpE(e, h) : 0), 0), nI = I.length, n = nC + nI, bC = besoin(nC, S("col"), "col", R, h), need = Math.max(0, bC + Math.floor(bC * val(h.pp, 5) / 100) + val(h.perte, 0) + (nI ? besoin(nI, S("ind"), "ind", R, h) : 0) + (val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0) - I.reduce((s, e) => s + plFr(e), 0) - Math.floor((emp - I.reduce((s, e) => s + e.w * e.d, 0)) * val(h.ss, 0) / val(h.ms, 30))), got = K.reduce((s, e) => s + plPk(e), 0);
+        if (o.ind && nI < n * 0.25) break;
+        const garde = (E) => {
+          if (T.Ag - dur(E) < vm || desserte(T, E).ko) return;
+          const s = 1e4 + n * 10 + (S("col") + S("ind")) / 1e4 - lin(E) * pdsV(h) - serre(E) * WS;
+          const s2 = o.ind ? nC + nI * 1.1 - coutV(E) * pdsV(h) / 10 - serre(E) - palettes(E) - loinP(E) / 4 - morcele(T, E) : s;
+          if (!best || s2 > best.s2) best = { s, s2, els: E, n, nC, nI, ok: true };
+        };
+        if (got >= need) {
+          garde(els);
+          const m = Math.ceil(need / 2);
+          if (m >= nk) break;
+          nk = Math.max(2, m);
+          continue;
+        }
+        if (nk < c.np) {
+          nk = Math.min(c.np, Math.ceil(need / 2));
+          continue;
+        }
+        if (need - got <= 40) {
+          const E = [...els];
+          if (got + parkings(g, T, E, need - got, h) >= need) garde(E);
+        }
+        const l = Math.min(nC - 1, Math.floor(nC * (got + (o.ind ? 0 : 0)) / need));
+        if (l < 4) break;
+        limC = l;
+      }
+    }
+  }
+  return best;
+}
 const oriente = (f, T, R, h, o) => {
   if (h.or !== "eo" || o.angles) return f(T, R, h, o);
   const r = f(T, R, h, { ...o, angles: angEO(T), eo: 1 });
@@ -2622,6 +2860,10 @@ function genCol1(T, R, h, o) {
   const vm = vertMin(T, R) * (o.reg ? part : 1) - (o.reg ? T.Ag * (1 - part) : 0), ang = o.angles || angles(T), PR = h.fo === "barre" || o.eo && h.fo === "auto" ? [[E0, 0]] : h.fo === "L" ? [[E0, 9]] : [[E0, 1], [E0, 2], [E0, 0]];
   if (h.fo !== "L" && E0 > 14) PR.push([13, 0]);
   if (h.fo !== "L" && !base.some((e) => surRue(T, e))) best = genMail(T, R, h, { base, rv, ang, capT, obj, vm, reg: o.reg, col: 1 });
+  if (!o.reg && h.fo !== "L" && !base.some((e) => surRue(T, e))) {
+    const x = genTee(T, R, h, { base, ang, capT, obj, vm });
+    if (x && (!best || x.s > best.s)) best = x;
+  }
   for (const [ep, nL] of PR) for (const th of nL === 9 || !nL ? ang : ang.filter((_, i) => i % 2 === 0)) {
     const g = grid(T, th, o.reg), cap = Math.min(capT, val(h.nb, 4) * val(h.lx, 35) * ep * 1.55);
     const deja = base.some((e) => e.t === "vo");
@@ -2637,7 +2879,7 @@ function genCol1(T, R, h, o) {
             if (r <= 0) break;
             reste = Math.min(reste, Math.ceil(r * moy(h) / kk * 1.001));
           }
-          const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, ac && !deja ? [...els, ac] : els, (e2) => e2.t === "vo" ? deja ? ac : 1 : e2.t === "rt" ? 1 : e2.t === "ind" ? val(h.dm, 8) : val(h.db, 16));
+          const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, ac && !deja ? [...els, ac] : els, (e2) => e2.t === "vo" ? deja ? Math.max(ac, AI) : AI - 0.5 : e2.t === "rt" ? AI : e2.t === "pk" ? AK(e2) : e2.t === "ind" ? val(h.dm, 8) : val(h.db, 16));
           let e = null;
           if (l < nL) {
             const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo);
@@ -2665,10 +2907,10 @@ function genCol1(T, R, h, o) {
         const B = els.filter((e) => e.t === "col"), key = B.map((e) => [e.x, e.y, e.w, e.b || 0].map((v) => v.toFixed(1))).join();
         if (!B.length || seen.has(key)) continue;
         seen.add(key);
-        const n = B.reduce((s2, e) => s2 + logE(e, h), 0), sdp = B.reduce((s2, e) => s2 + sdpE(e, h), 0), need = besoin(n, sdp, "col", R, h) + val(h.perte, 0) + (val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0), ss = Math.floor(emp * val(h.ss, 0) / val(h.ms, 30)), sf = Math.max(0, need - ss);
+        const n = B.reduce((s2, e) => s2 + logE(e, h), 0), sdp = B.reduce((s2, e) => s2 + sdpE(e, h), 0), need = besoin(n, sdp, "col", R, h) + val(h.perte, 0) + Math.floor(besoin(n, sdp, "col", R, h) * val(h.pp, 5) / 100) + (val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0), ss = Math.floor(emp * val(h.ss, 0) / val(h.ms, 30)), sf = Math.max(0, need - ss);
         if ((best == null ? void 0 : best.ok) && 1e4 + n * 10 - sf * PL_W / 2 * pdsV(h) <= best.s) break;
         if (best && T.Ag - dur(els) - sf * PL_W * (PL_L + ALLEE / 2) < vm) continue;
-        const got = sf ? parkings(g, T, els, sf, h) : 0, okV = T.Ag - dur(els) >= vm, okP = got >= sf, okD = !desserte(T, els).ko, ok = okP && okV && okD, s = (ok ? 1e4 : 0) + (ok ? n * 10 + sdp / 1e4 : -Math.max(0, sf - got) * 10 - (okV ? 0 : 500) - (okD ? 0 : 60) + n) - lin(els) * pdsV(h);
+        const got = sf ? parkings(g, T, els, sf, h) : 0, okV = T.Ag - dur(els) >= vm, okP = got >= sf, okD = !desserte(T, els).ko, ok = okP && okV && okD, s = (ok ? 1e4 : 0) + (ok ? n * 10 + sdp / 1e4 : -Math.max(0, sf - got) * 10 - (okV ? 0 : 500) - (okD ? 0 : 60) + n) - lin(els) * pdsV(h) - serre(els) * WS;
         if (!best || s > best.s) best = { s, els, n, ok };
         if (ok) break;
       }
@@ -2680,7 +2922,7 @@ let serieR = 0;
 function rangeur(T, g, els, { h, SQ, rv, rl, vw, ja, gr, gm, ec }) {
   const { nx, ny, st } = g;
   const sums = () => {
-    const A = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, els, (e) => e.t === "vo" ? 1 : e.t === "ind" ? 0.01 : e.t === "rt" || e.t === "pk" ? 1 : val(h.dm, 8)), I = mask(g, (k) => g.reg[k], els, (e) => e.t === "vo" ? 0 : e.t === "ind" ? 0.01 : 1.5), W = mask(g, (k) => g.reg[k] && g.dl[k] >= 0.4, els, (e) => e.t === "vo" ? null : e.t === "ind" ? 0.01 : 1), cs = (m) => {
+    const A = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, els, (e) => e.t === "vo" ? 1 : e.t === "ind" ? 0.01 : e.t === "rt" || e.t === "pk" ? 1 : val(h.dm, 8)), I = mask(g, (k) => g.reg[k], els, (e) => e.t === "vo" ? 0 : e.t === "ind" ? 0.01 : 1.5), W = mask(g, (k) => g.reg[k] && g.dl[k] >= 0.4, els, (e) => e.t === "vo" ? null : e.t === "ind" ? 0.01 : e.t === "col" ? AI : 1), cs = (m) => {
       const c = new Uint16Array(nx * (ny + 1));
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) c[(j + 1) * nx + i] = c[j * nx + i] + m[j * nx + i];
       return c;
@@ -2813,7 +3055,7 @@ function genInd1(T, R, h, o) {
         n = Math.min(n - 1, Math.floor(n * 0.88));
       }
     };
-    const MG = Math.max(0.6, girM(vw) - 0.3);
+    const MG = Math.max(0.6, girM(vw) + 0.35);
     let prem = null;
     for (let dep = 0; dep < (o.part ? 2 : 9) && (!dep || dep < prem.length); dep++) {
       const els = [...base];
@@ -2910,7 +3152,7 @@ function ruelle(g, T, els, c, vw, gm) {
   }
   const court = (L, ul, s, lim = LIBRE) => net(L.filter((q) => s * (q.u + s * q.w / 2 - ul) <= lim + vw / 2));
   {
-    const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2 && g.reg[k], els, (e) => e.t === "vo" ? null : e.t === "col" ? 1 : 0.01));
+    const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2 && g.reg[k], els, (e) => e.t === "vo" ? null : e.t === "col" ? AI : 0.01));
     const pose = (L, s2) => {
       const m = mm(L), ub = s2 > 0 ? m[1] : m[0];
       let best = null;
@@ -3022,19 +3264,26 @@ function genMix1(T, R, h, eo) {
   const D = { voie: n, fond: [-n[0], -n[1]], gauche: [-n[1], n[0]], droite: [n[1], -n[0]] }, pts = sample(T.P, 1500);
   let best = null;
   const capX = empMax(T, R) - keepOld(T, h).reduce((s, e) => s + area([e.P]), 0);
+  if (h.pos === "auto" && h.fo !== "L") {
+    const x = genTee(T, R, h, { base: keepOld(T, h), ang: eo ? angEO(T).slice(0, 2) : angles(T).slice(0, 4), capT: capX, obj: val(h.obj), vm: vertMin(T, R), ind: 1 });
+    if (x) {
+      const c = x.els.filter((e) => e.t === "col"), m = x.els.filter((e) => e.t === "ind"), G = (l2) => [0, 1].map((i) => l2.reduce((s, e) => s + (i ? e.y : e.x), 0) / l2.length), a = G(c), b = G(m), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      best = { s: 11e4 + x.s2, els: x.els, n: x.n, ok: true, pos: "auto", cut: { d, t: ((a[0] + b[0]) * d[0] + (a[1] + b[1]) * d[1]) / 2 } };
+    }
+  }
   for (const k of h.pos === "auto" ? Object.keys(D) : [h.pos]) {
     const d = D[k], pr = (p) => p[0] * d[0] + p[1] * d[1], l = pts.map(pr).sort((a, b) => a - b), t = l[Math.min(l.length - 1, Math.floor(l.length * q))], obj = val(h.obj), ang = eo ? angEO(T).slice(0, 2) : angles(T).slice(0, 4);
     const oc = obj == null ? null : Math.max(1, Math.round(obj * 0.6)), c = genCol(T, R, h, { base: keepOld(T, h), reg: (p) => pr(p) <= t, part: q, obj: oc, angles: ang, eo }), i = genInd(T, R, h, { base: c.els, reg: (p) => pr(p) > t, part: 1 - q, obj: obj == null ? null : Math.max(1, obj - c.n), angles: ang });
     if (h.pm !== "devant" && h.fo !== "L") {
       const x = genMail(T, R, h, { base: keepOld(T, h), rv: val(R.rv, 0), ang, capT: capX, capC: capX * q * 1.2, obj: val(h.obj), vm: vertMin(T, R), regC: (p) => pr(p) <= t + 4, col: 1, ind: 1 });
       if (x) {
-        const s = 11e4 + x.nC + x.nI * 1.3 - coutV(x.els) * pdsV(h) / 10 - loinP(x.els) / 4 - morcele(T, x.els);
+        const s = 11e4 + x.nC + x.nI * 1.1 - coutV(x.els) * pdsV(h) / 10 - serre(x.els) - palettes(x.els) - loinP(x.els) / 4 - morcele(T, x.els);
         if (!best || s > best.s) best = { s, els: x.els, n: x.n, ok: true, pos: k, cut: { d, t } };
       }
     }
     const oi = obj == null ? null : Math.max(1, Math.round(obj * 0.4)), i2 = genInd(T, R, h, { base: keepOld(T, h), reg: (p) => pr(p) > t, part: 1 - q, obj: oi, angles: ang }), c2 = i2.n ? genCol(T, R, h, { base: i2.els, reg: (p) => pr(p) <= t, part: q, obj: obj == null ? null : Math.max(1, obj - i2.n), angles: ang, eo }) : null;
     for (const [a, b, els] of [[c, i, i.els], ...c2 ? [[c2, i2, c2.els]] : []]) {
-      const s = (a.n && b.n ? 1e5 : 0) + (a.ok && b.ok ? 1e4 : 0) + a.n + b.n * 1.3 - coutV(els) * pdsV(h) / 10 - loinP(els) / 4 - morcele(T, els);
+      const s = (a.n && b.n ? 1e5 : 0) + (a.ok && b.ok ? 1e4 : 0) + a.n + b.n * 1.1 - coutV(els) * pdsV(h) / 10 - serre(els) - palettes(els) - loinP(els) / 4 - morcele(T, els);
       if (!best || s > best.s) best = { s, els, n: a.n + b.n, ok: a.ok && b.ok, pos: k, cut: { d, t } };
     }
   }
@@ -3046,6 +3295,7 @@ function generer(mod, T, R, h0) {
     LIBRE = val(h.im, 20);
     BT = val(h.bt, 60);
     GIR = val(h.rg, 11);
+    AI = val(h.ai, 5);
   };
   for (let t = 0, perte = mod === "ind" ? 0 : 1; t < 3; t++) {
     const h = { ...h0, perte };
@@ -3079,6 +3329,7 @@ function generer(mod, T, R, h0) {
 }
 function bilan(T, R, h, els) {
   LIBRE = val(h.im, 20);
+  AI = val(h.ai, 5);
   const am = amenager(T, els, h);
   const C = els.filter((e) => e.t === "col"), I = els.filter((e) => e.t === "ind"), K = els.filter((e) => e.t === "pk"), V = els.filter((e) => e.t === "vo"), Z = els.filter((e) => e.t === "rt"), sum = (l, f) => l.reduce((s, e) => s + f(e), 0), old = h.keep ? area(T.old) : 0, emp = sum([...C, ...I], empE) + old;
   const nC = sum(C, (e) => logE(e, h)), nI = I.length, sdpC = sum(C, (e) => sdpE(e, h)), sdpI = sum(I, (e) => sdpE(e, h)), shC = sum(C, (e) => shabE(e, h)), shI = sum(I, (e) => shabE(e, h)), n = nC + nI;
@@ -3184,9 +3435,13 @@ function bilan(T, R, h, els) {
   if (nv != null) line("niv", "Niveaux", nv + " max.", String(Nv), Nv <= nv);
   for (const [k, n2] of [["pt", "Pleine terre"], ["ev", "Espaces verts"], ["cbs", "Surface éco-aménagée"]]) if (k === "pt" || isN(R[k])) line(k, n2, isN(R[k]) ? nf1(+R[k]) + " % min." : null, m2(pt) + " (" + pc(pt) + ")", pt >= T.A * +R[k] / 100 - 0.5);
   const hyp = nC && stHyp("col", R, h) || nI && stHyp("ind", R, h);
-  const ds = desserte(T, els);
+  const N1 = [...V, ...K, ...Z], ds = desserte(T, els);
   if (ds.txt) ck.push({ k: "ds", n: "Voie de desserte", rule: "boucle, T ou aire 18 x 18 m", v: ds.txt, ok: !ds.ko });
   if (V.length && ds.txt) ck.push({ k: "gi", n: "Rayons de giration", rule: nf1(GIR) + " m intérieur", v: am.gir.some((c) => !c.ok) ? "Gênés" : "Dégagés", ok: !am.gir.some((c) => !c.ok) });
+  if (C.length && V.length + Z.length) {
+    const d = Math.min(...C.flatMap((e) => [...V, ...Z, ...K.filter(seule)].map((n2) => dVoirie(e, n2))));
+    ck.push({ k: "ai", n: "Immeubles / voirie", rule: nf1(AI) + " m à prévoir", v: nf1(d) + " m", ok: d >= AI - 0.3 || null });
+  }
   if (C.length && K.length) ck.push({ k: "pi", n: "Chemins vers les halls", rule: "à prévoir", v: am.sans.length ? am.sans.length + " hall(s) non relié(s)" : "Reliés", ok: !am.sans.length || null });
   if (h.or === "eo" && has) {
     const x = B.filter(estOuest).length;
@@ -3195,7 +3450,9 @@ function bilan(T, R, h, els) {
   const na = nbAcces(T, V) + I.filter((e) => surVoieP(T, e, V)).length;
   if (na) ck.push({ k: "ac", n: "Accès voie publique", rule: "un seul", v: String(na), ok: na < 2 && !I.some((e) => surVoieP(T, e, V)) });
   ck.push({ k: "st", n: "Stationnement", rule: (nC && nI && regSt("col", R, h) !== regSt("ind", R, h) ? regSt("col", R, h, "logt collectif") + ", " + regSt("ind", R, h, "maison") : regSt(nC ? "col" : "ind", R, h)) + (vis ? ", 1 visiteur pour " + val(h.vis) + " logts" : "") + ", soit " + req + " places" + (hyp ? " (hypothèse)" : ""), v: pl + " places", ok: pl >= req ? hyp ? null : true : false, hyp });
-  return { C, I, K, V, Z, ds, am, otes: sum(K, plPk) - nap, paves: (nap + dev) * PL_W * PL_L, lin: lin(els), n, nC, nI, sdpC, sdpI, sdp: sdpC + sdpI, shC, shI, shab: shC + shI, emp, old, req, reqC, reqI, vis, pl, ss, dev, nap, oc, pt, ck, er, ty: repart(nC, h.ty.map((t) => t[1])), lots: I.length ? sum(I, (e) => e.w * (e.d + e.f + e.g)) / I.length : 0, max: M, ko: ck.some((c) => c.ok === false) || Object.keys(er).length > 0, hyp };
+  const pmC = K.length && C.length ? Math.ceil(nap * val(h.pp, 5) / 100 - 1e-9) : 0, pmA = am.pmr.length;
+  if (pmC || nI) ck.push({ k: "pm", n: "Places PMR (3,30 m)", rule: [pmC ? nf1(val(h.pp, 5)) + " % en collectif, soit " + pmC : "", nI ? "1 par maison" : ""].filter(Boolean).join(", "), v: pmA + (pmC && nI ? ` (${am.nPk} + ${pmA - am.nPk})` : "") + " places", ok: am.nPk >= pmC && pmA - am.nPk >= nI });
+  return { C, I, K, V, Z, ds, am, otes: sum(K, plPk) - nap, paves: (nap + dev - am.pmr.length) * PL_W * PL_L, lin: lin(els), n, nC, nI, sdpC, sdpI, sdp: sdpC + sdpI, shC, shI, shab: shC + shI, emp, old, req, reqC, reqI, vis, pl, ss, dev, nap, oc, pt, ck, er, ty: repart(nC, h.ty.map((t) => t[1])), lots: I.length ? sum(I, (e) => e.w * (e.d + e.f + e.g)) / I.length : 0, max: M, ko: ck.some((c) => c.ok === false) || Object.keys(er).length > 0, hyp };
 }
 const dPolyLine = (F, a, b) => {
   if (inPoly(a, F) || inPoly(b, F)) return 0;
@@ -3424,7 +3681,7 @@ function dxf(ents, layers) {
 const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 9,
+  ver: 10,
   or: "eo",
   mv: 15,
   he: 3,
@@ -3469,7 +3726,9 @@ const DEF = {
   im: 20,
   bt: 60,
   rg: 11,
-  ch: 1.5
+  ch: 1.5,
+  ai: 5,
+  pp: 5
 };
 const STDEF = { col: 1.5, ind: 2 };
 const isN = (v) => v !== "" && v != null && isFinite(+v), val = (v, d = null) => isN(v) ? +v : d;
@@ -3584,7 +3843,25 @@ const moy = (h) => {
 };
 const logE = (e, h) => e.t === "ind" ? 1 : Math.floor(shabE(e, h) / moy(h) + 1e-6);
 const plPk = (e) => Math.floor(e.w / PL_W + 1e-6) * e.r;
-const plFr = (e) => e.f >= PL_L ? Math.min(2, Math.floor(e.w / PL_W + 1e-6)) : 0;
+const PMR = 3.3;
+const plFr = (e) => e.f >= PL_L && e.w >= PMR ? e.w >= PL_W + PMR - 0.3 ? 2 : 1 : 0;
+function aligneP(els) {
+  const I = els.filter((e) => e.t === "ind"), D = PL_W + PMR;
+  for (const e of I) {
+    const G = I.map((f) => ({ f, q: loc(e, [f.x, f.y]) })).filter(({ f, q }) => Math.abs(q[1]) < 1 && Math.cos(f.a - e.a) > 0.99).sort((a2, b2) => a2.q[0] - b2.q[0]);
+    let i = G.findIndex((x) => x.f === e), a = i, b = i;
+    const col = (x, y) => Math.abs(y.q[0] - x.q[0] - (x.f.w + y.f.w) / 2) < 0.15;
+    while (a > 0 && col(G[a - 1], G[a])) a--;
+    while (b < G.length - 1 && col(G[b], G[b + 1])) b++;
+    const g = G.slice(a, b + 1), W = g.map((x) => Math.max(x.f.w, D)), m = (g[0].q[0] - g[0].f.w / 2 + g[g.length - 1].q[0] + g[g.length - 1].f.w / 2) / 2;
+    let u = m - W.reduce((s, v) => s + v, 0) / 2;
+    for (let k = 0; k < i - a; k++) u += W[k];
+    const po = Math.round((u + W[i - a] / 2) * 1e3) / 1e3;
+    if (Math.abs(po) > 5e-3) e.po = po;
+    else delete e.po;
+  }
+  return els;
+}
 const parLog = (k, R, h) => {
   var _a, _b;
   return (_b = (_a = val(k === "col" ? h.stc : h.sti)) != null ? _a : val(R.st)) != null ? _b : STDEF[k];
@@ -3731,8 +4008,12 @@ const surVoieP = (T, e, V) => {
   const p = glo(e, 0, e.d / 2 + e.f);
   return dEdge(T, p, true) < 2.5 && !V.some((v) => dLine(v.pts, p) < v.w / 2 + 1);
 };
+const faceRt = (e, p, w) => {
+  const [u, v] = loc(e, p).map(Math.abs);
+  return Math.min(u, v) <= RET / 2 - w / 2 + 0.05;
+};
 function route(g, T, els, src, w, prive) {
-  const { nx, ny, st } = g, pub = !prive && !els.some((e) => surRue(T, e)), h = w / 2, free = mask(g, (k) => g.dl[k] >= h - 0.3, els, (e) => e.t === "vo" || e.t === "rt" ? null : e.t === "pk" || e.t === "ind" ? h - 0.1 : h + 1), N = nx * ny, D = new Float32Array(N).fill(1 / 0), from = new Int32Array(N).fill(-1), near = (p) => {
+  const { nx, ny, st } = g, pub = !prive && !els.some((e) => surRue(T, e)), h = w / 2, free = mask(g, (k) => g.dl[k] >= h - 0.3, els, (e) => e.t === "vo" || e.t === "rt" ? null : e.t === "pk" || e.t === "ind" ? h - 0.1 : e.t === "col" ? h + AI : h + 1), N = nx * ny, D = new Float32Array(N).fill(1 / 0), from = new Int32Array(N).fill(-1), near = (p) => {
     const q = g.R(p), i = Math.round((q[0] - g.x) / st), j = Math.round((q[1] - g.y) / st);
     return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i;
   }, S0 = src.map(near).filter((k) => k >= 0 && g.ins[k]);
@@ -3742,7 +4023,7 @@ function route(g, T, els, src, w, prive) {
     const q = e.pts.map(g.R), X = q.map((p) => p[0]), Y = q.map((p) => p[1]), lim = (a, o2, n) => Math.min(n - 1, Math.max(0, Math.round((a - o2) / st)));
     for (let j = lim(Math.min(...Y) - st, g.y, ny); j <= lim(Math.max(...Y) + st, g.y, ny); j++) for (let i = lim(Math.min(...X) - st, g.x, nx); i <= lim(Math.max(...X) + st, g.x, nx); i++) if (dLine(e.pts, g.pt[j * nx + i]) <= st) but[j * nx + i] = 1;
   } else if (e.t === "rt") {
-    for (let k = 0; k < N; k++) if (g.ins[k] && dRect(e, g.pt[k]) <= st * 0.8) but[k] = 1;
+    for (let k = 0; k < N; k++) if (g.ins[k] && dRect(e, g.pt[k]) <= st * 0.8 && faceRt(e, g.pt[k], w)) but[k] = 1;
   }
   const pq = Array.from({ length: 15 }, () => []);
   let reste = 0, end = -1;
@@ -3808,6 +4089,14 @@ function route(g, T, els, src, w, prive) {
     if (bd > 0.05) pts.push(q);
   }
   {
+    const p = pts[pts.length - 1];
+    for (const e of els) if (e.t === "rt" && dRect(e, p) <= st) {
+      const [u, v] = loc(e, p), m = RET / 2 - 1.5;
+      pts.push(Math.abs(u) >= Math.abs(v) ? glo(e, Math.sign(u) * m, v) : glo(e, u, Math.sign(v) * m));
+      break;
+    }
+  }
+  {
     const p = pts[pts.length - 1], m = RET / 2 - h;
     for (const e of els) if (e.t === "rt" && dRect(e, p) <= st) {
       const [u, v] = loc(e, p);
@@ -3839,7 +4128,7 @@ function boucle(g, T, els, p, dir, w, obst) {
   return { t: "vo", pts: rt.pts, w };
 }
 function retourne(g, els, p, sf) {
-  const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2, els, (e) => e.t === "vo" ? null : e.t === "col" ? 1 : 0.01)), c = g.R(p), i0 = Math.round((c[0] - g.x) / g.st), j0 = Math.round((c[1] - g.y) / g.st);
+  const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2, els, (e) => e.t === "vo" ? null : e.t === "col" ? AI : 0.01)), c = g.R(p), i0 = Math.round((c[0] - g.x) / g.st), j0 = Math.round((c[1] - g.y) / g.st);
   let best = null;
   for (let j = j0 - h - 1; j <= j0 + 1; j++) for (let i = i0 - h - 1; i <= i0 + 1; i++) {
     if (!ok(i, j, i + h, j + h)) continue;
@@ -3855,7 +4144,10 @@ const placeB = (e, s, k, m = 0) => {
   const u = -e.w / 2 + k * PL_W, b = e.d / 2;
   return box(e, u + m, s > 0 ? b - PL_L + m : -b + m, u + PL_W - m, s > 0 ? b - m : -b + PL_L - m);
 };
-const placesF = (e, m = 0) => plFr(e) < 1 ? [] : [box(e, -Math.min(e.w / 2, PL_W) + m, e.d / 2 + e.f - PL_L + m, Math.min(e.w / 2, PL_W) - m, e.d / 2 + e.f - m)];
+const placesH = (e, m = 0) => {
+  const n = plFr(e), o = e.po || 0, v0 = e.d / 2 + e.f - PL_L + m, v1 = e.d / 2 + e.f - m, b = (u0, u1, pmr) => ({ P: box(e, u0 + m, v0, u1 - m, v1), pmr, c: glo(e, (u0 + u1) / 2, (v0 + v1) / 2), a: e.a });
+  return n === 2 ? [b(o - (PL_W + PMR) / 2, o - (PL_W + PMR) / 2 + PL_W, false), b(o + (PL_W + PMR) / 2 - PMR, o + (PL_W + PMR) / 2, true)] : n ? [b(o - PMR / 2, o + PMR / 2, true)] : [];
+}, placesF = (e, m) => placesH(e, m).map((p) => p.P);
 const axeC = (e) => e.t === "vo" ? e.pts : [glo(e, -e.w / 2, e.r === 1 ? -PL_L / 2 : 0), glo(e, e.w / 2, e.r === 1 ? -PL_L / 2 : 0)], largC = (e) => e.t === "vo" ? e.w : ALLEE;
 const surAxe = (l, p) => {
   let b = null, f = 0;
@@ -3936,7 +4228,15 @@ function angleLibre(T, els, x, P) {
   return !els.some((e) => e.t === "old" ? dPoly(P, e.P[0].slice(0, -1)) < 0.01 : (e.t === "col" || e.t === "ind") && presque(e, x) && (parts(e).some((q) => touche(P, foot(q))) || e.t === "ind" && placesF(e, 0.1).some((q) => touche(P, q))));
 }
 const BRAS = 12;
-let GIR = 11, BT = 60;
+const WS = 0.5;
+const palettes = (els) => els.filter((e) => e.t === "rt").length;
+let GIR = 11, BT = 60, AI = 5;
+const seule = (e) => e.t === "pk" && e.d < 12, AK = (e) => e && seule(e) ? AI : Math.min(AI, 3);
+const serre = (els) => {
+  const N = els.filter((e) => e.t === "vo" || e.t === "rt" || seule(e));
+  return els.filter((e) => e.t === "col").reduce((s, e) => s + Math.max(0, 9 - Math.min(9, ...N.map((n) => dVoirie(e, n)))), 0);
+};
+const dVoirie = (e, n) => n.t === "vo" ? Math.max(0, Math.min(...parts(e).flatMap((q) => n.pts.slice(1).map((p, i) => dPolyLine(foot(q), n.pts[i], p)))) - n.w / 2) : dB(e, n);
 function girations(T, els) {
   const n = noeuds(T, els);
   for (const q of n) {
@@ -3962,6 +4262,11 @@ function ruptures(T, els) {
     for (const [p, q] of [[l[0], l[1]], [l[l.length - 1], l[l.length - 2]]]) {
       if (dEdge(T, p, true) < 1.6 || !N.some((f) => f !== e && (f.t === "rt" ? dRect(f, p) < 1.2 : surAxe(axeC(f), p).d <= largC(f) / 2 + 0.9))) continue;
       const L = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, d = [(p[0] - q[0]) / L, (p[1] - q[1]) / L];
+      const z = els.find((f) => f.t === "rt" && dRect(f, p) < 1.2);
+      if (z && !faceRt(z, p, largC(e) - 0.5) && !out.includes(e)) {
+        out.push(e);
+        continue;
+      }
       if (![-1.5, -0.75, 0, 0.75, 1.5].every((k) => [0.3, 1.2].some((m) => roule([p[0] + d[0] * m - d[1] * k, p[1] + d[1] * m + d[0] * k], e) || roule([p[0] - d[0] * m - d[1] * k, p[1] - d[1] * m + d[0] * k], e))) && !out.includes(e)) out.push(e);
     }
   }
@@ -3974,10 +4279,11 @@ function porte(e, els) {
 let zoneP = null;
 const T0P = () => zoneP;
 function amenager(T, els, h) {
+  aligneP(els);
   zoneP = T.P;
   GIR = val(h.rg, 11);
   BT = val(h.bt, 60);
-  const cle = JSON.stringify([els, h.ch, GIR, h.keep]), M = T.amen = T.amen || /* @__PURE__ */ new Map();
+  const cle = JSON.stringify([els, h.ch, GIR, h.keep, h.pp]), M = T.amen = T.amen || /* @__PURE__ */ new Map();
   if (M.has(cle)) return M.get(cle);
   const tout = [...els, ...keepOld(T, h)], nds = girations(T, tout), ote = /* @__PURE__ */ new Map(), otee = (e, s, k) => {
     var _a;
@@ -3985,7 +4291,8 @@ function amenager(T, els, h) {
   }, oter = (e, s, k) => {
     if (!ote.has(e.id)) ote.set(e.id, /* @__PURE__ */ new Set());
     ote.get(e.id).add(s + "," + k);
-  }, K = els.filter((e) => e.t === "pk"), C = els.filter((e) => e.t === "col"), chem = [], lc = val(h.ch, 1.5), nk = (e) => Math.floor(e.w / PL_W + 1e-6);
+  }, K = els.filter((e) => e.t === "pk"), C = els.filter((e) => e.t === "col"), chem = [], lc = val(h.ch, 1.5), nk = (e) => Math.floor(e.w / PL_W + 1e-6), pmr = [], pris = /* @__PURE__ */ new Set(), pk1 = (e, s, k) => e.id + "/" + s + "/" + k;
+  let dist = null;
   for (const q of nds) for (const c of q.co) if (c.ok) {
     for (const e of K) if (presque(e, q.x)) {
       for (const s of rangs(e)) for (let k = 0; k < nk(e); k++) if (touche(c.P, placeB(e, s, k, 0.1))) oter(e, s, k);
@@ -4093,15 +4400,72 @@ function amenager(T, els, h) {
         b.int = glo(b.e, u, b.sk[0] * (b.e.d / 2 - PL_L));
       }
       const pts = [b.int, b.ext, ...q.slice(1, -1).map((k) => g.pt[k]), b.o.p, glo(b.o.e, b.o.u, b.o.s * b.o.e.d / 2)];
-      chem.push({ pts, w: lc });
+      chem.push({ pts, w: lc, b });
       if (b.sk) oter(b.e, ...b.sk);
       b.o.lie = 1;
     };
     for (const e of K) pose(H.map((o) => lie(e, o)).filter(Boolean).sort((a, b) => a.c - b.c)[0]);
     for (const o of H) if (!o.lie) pose(K.map((e) => lie(e, o)).filter(Boolean).sort((a, b) => a.c - b.c)[0]);
+    dist = (p) => {
+      const k = cell(p);
+      return k < 0 ? 1 / 0 : Math.min(...H.map((o) => o.D[k]));
+    };
     for (const o of H) if (!o.lie) (chem.sans = chem.sans || []).push(o.e.id);
   }
-  const A = { nds, gir: nds.flatMap((q) => q.co), chem, sans: chem.sans || [], ote, rup: ruptures(T, els), nb: (e) => {
+  if (C.length && K.length) {
+    const pct = val(h.pp, 5) / 100, tot = () => K.reduce((s, e) => {
+      var _a;
+      return s + plPk(e) - (((_a = ote.get(e.id)) == null ? void 0 : _a.size) || 0);
+    }, 0);
+    let n = Math.ceil(tot() * pct - 1e-9);
+    const lib = (e, s, k) => k >= 0 && k < nk(e) && !otee(e, s, k) && !pris.has(pk1(e, s, k)), mets = (e, s, u0, ks) => {
+      const u1 = u0 + PMR, v = s * (e.d / 2 - PL_L / 2);
+      pmr.push({ P: box(e, u0, v - PL_L / 2, u1, v + PL_L / 2), c: glo(e, (u0 + u1) / 2, v), a: s > 0 ? e.a : e.a + Math.PI, pmr: true, id: e.id });
+      for (const k of ks) pris.add(pk1(e, s, k));
+    };
+    const vus = /* @__PURE__ */ new Set();
+    for (const c of chem) {
+      if (!n) break;
+      const b = c.b;
+      if (!b.sk) continue;
+      const [s, k] = b.sk, cl = pk1(b.e, s, k);
+      if (vus.has(cl)) continue;
+      vus.add(cl);
+      if (dist && dist(b.ext) > 25) continue;
+      const q = [1, -1].find((q2) => lib(b.e, s, k + q2));
+      if (!q) continue;
+      const x0 = -b.e.w / 2 + k * PL_W;
+      mets(b.e, s, q > 0 ? x0 + PL_W - (PMR - PL_W) : x0 - PL_W, [k + q]);
+      n--;
+      const uc = x0 + PL_W / 2 - q * (PMR - PL_W) / 2;
+      for (const d of chem) if (d.b.sk && d.b.e === b.e && d.b.sk[0] === s && d.b.sk[1] === k) {
+        d.pts[0] = glo(b.e, uc, s * (b.e.d / 2 - PL_L));
+        d.pts[1] = glo(b.e, uc, s * (b.e.d / 2 + 0.8));
+      }
+    }
+    for (let t = 0; t < 40 && n > 0; t++) {
+      let b = null;
+      for (const j2 of [3, 2, 1]) {
+        if (j2 > n) continue;
+        for (const e2 of K) for (const s2 of rangs(e2)) for (let k2 = 0; k2 + j2 < nk(e2); k2++) {
+          if (!Array.from({ length: j2 + 1 }, (_, i) => i).every((i) => lib(e2, s2, k2 + i))) continue;
+          const p = glo(e2, -e2.w / 2 + (k2 + (j2 + 1) / 2) * PL_W, s2 * (e2.d / 2 + 1.1)), d = dist ? dist(p) : Math.min(...C.map((c) => Math.hypot(c.x - p[0], c.y - p[1]) * 10));
+          if (!b || d < b.d) b = { d: isFinite(d) ? d : 1e9, e: e2, s: s2, k: k2, j: j2 };
+        }
+        if (b) break;
+      }
+      if (!b) break;
+      const { e, s, k, j } = b, u0 = -e.w / 2 + k * PL_W;
+      for (let i = 0; i < j; i++) mets(e, s, u0 + i * PMR, [k + i]);
+      oter(e, s, k + j);
+      n -= j;
+      n = Math.min(n, Math.max(0, Math.ceil(tot() * pct - 1e-9) - pmr.length));
+    }
+  }
+  const nPk = pmr.length;
+  for (const e of els) if (e.t === "ind") pmr.push(...placesH(e).filter((p) => p.pmr));
+  for (const c of chem) delete c.b;
+  const A = { nds, pmr, nPk, adapte: (e, s, k) => pris.has(pk1(e, s, k)), gir: nds.flatMap((q) => q.co), chem, sans: chem.sans || [], ote, rup: ruptures(T, els), nb: (e) => {
     var _a;
     return plPk(e) - (((_a = ote.get(e.id)) == null ? void 0 : _a.size) || 0);
   }, otee };
@@ -4115,7 +4479,7 @@ function borde(T, els, need, h) {
     let b = null;
     for (const v2 of els) {
       if (v2.t !== "vo") continue;
-      const au = els.filter((e) => e !== v2 && e.t !== "bad"), lb = (p) => inP(p, T.P) && dEdge(T, p, true) > 1.5 && dEdge(T, p, false) > 0.5 && au.every((e) => dEl(e, p, true) > (e.t === "col" ? 2.5 : e.t === "old" ? 1 : 0.05));
+      const au = els.filter((e) => e !== v2 && e.t !== "bad"), lb = (p) => inP(p, T.P) && dEdge(T, p, true) > 1.5 && dEdge(T, p, false) > 0.5 && au.every((e) => dEl(e, p, true) > (e.t === "col" ? AI : e.t === "old" ? 1 : 0.05));
       for (let i2 = 1; i2 < v2.pts.length; i2++) {
         const A = v2.pts[i2 - 1], B = v2.pts[i2], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
         if (L < 3 * PL_W) continue;
@@ -4219,7 +4583,7 @@ function nappes(g, T, els, need, h) {
   let got = 0;
   const vw = val(h.vw, 5), bad = [];
   for (let t = 0; t < 9 && got < need; t++) {
-    const m = mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1, [...els, ...bad], (e2) => e2.t === "bad" ? 0 : e2.t === "ind" ? 0.5 : e2.t === "vo" || e2.t === "rt" ? 0 : e2.t === "pk" ? 0.5 : 3);
+    const m = mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1, [...els, ...bad], (e2) => e2.t === "bad" ? 0 : e2.t === "ind" ? 0.5 : e2.t === "vo" || e2.t === "rt" ? 0 : e2.t === "pk" ? 0.5 : e2.t === "col" ? AK() : 3);
     let b = null;
     for (const [r, D] of [[2, 2 * PL_L + ALLEE], [1, PL_L + ALLEE]]) {
       const L = Math.max(3, Math.ceil((need - got) / r)) * PL_W, q = bande(g, m, D, Math.min(L, 4 * PL_W), Math.min(L, 20 * PL_W), (l, k) => Math.floor(l / PL_W + 1e-6) * r * 10 - g.dv[k] * 0.6);
@@ -4374,7 +4738,7 @@ function placeL(g, m, ep, Lx, capA, eo) {
   return best;
 }
 function mails(T, g, els, h) {
-  const { nx, ny, st } = g, ok = somme(g, mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1.5, els, (e) => e.t === "old" ? 1 : 3)), out = [], hr = Math.ceil(RET / st - 1e-6);
+  const { nx, ny, st } = g, ok = somme(g, mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1.5, els, (e) => e.t === "old" ? 1 : e.t === "col" ? AI : 3)), out = [], hr = Math.ceil(RET / st - 1e-6);
   for (const rg of [2, 1]) {
     const D = rg * PL_L + ALLEE, q = Math.ceil(D / st - 1e-6);
     for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
@@ -4442,7 +4806,7 @@ function genMail(T, R, h, o) {
       if (isFinite(q)) reste = Math.min(reste, Math.ceil(q * moy(h) / kk * 1.001));
       const Lx = Math.min(val(h.lx, 35), reste / ep);
       if (Lx < val(h.ln, 16)) break;
-      const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rlC, els, (e2) => e2.t === "vo" ? 1 : e2.t === "rt" ? 2 : e2.t === "pk" ? 3 : val(h.db, 16)), r = bande(g, m, ep, val(h.ln, 16), Lx, (l, k) => l + g.dv[k] * loin);
+      const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rlC, els, (e2) => e2.t === "vo" || e2.t === "rt" ? AI : e2.t === "pk" ? AK(e2) : val(h.db, 16)), r = bande(g, m, ep, val(h.ln, 16), Lx, (l, k) => l + g.dv[k] * loin);
       if (!r) break;
       const p = g.G([r.u, r.v]), e = { t: "col", x: p[0], y: p[1], a: g.th, w: Math.floor(r.L * 10 + 1e-6) / 10, d: ep, n: b.n, c: b.c };
       els.push(e);
@@ -4477,10 +4841,10 @@ function genMail(T, R, h, o) {
       }
     }
     if (o.col && !nC || o.ind && !nI || o.col && o.ind && nI < (nC + nI) * 0.25) return null;
-    const S = (t) => els.reduce((s, e) => s + (e.t === t ? sdpE(e, h) : 0), 0), sf = Math.max(0, (nC ? besoin(nC, S("col"), "col", R, h) : 0) + (nI ? besoin(nI, S("ind"), "ind", R, h) : 0) + vis(nC + nI) + (nC ? val(h.perte, 0) : 0) - els.reduce((s, e) => s + (e.t === "ind" ? plFr(e) : 0), 0) - Math.floor(empC * val(h.ss, 0) / val(h.ms, 30)));
+    const S = (t) => els.reduce((s, e) => s + (e.t === t ? sdpE(e, h) : 0), 0), sf = Math.max(0, (nC ? besoin(nC, S("col"), "col", R, h) : 0) + (nI ? besoin(nI, S("ind"), "ind", R, h) : 0) + vis(nC + nI) + (nC ? val(h.perte, 0) + Math.floor(besoin(nC, S("col"), "col", R, h) * val(h.pp, 5) / 100) : 0) - els.reduce((s, e) => s + (e.t === "ind" ? plFr(e) : 0), 0) - Math.floor(empC * val(h.ss, 0) / val(h.ms, 30)));
     return { els, nC, nI, n: nC + nI, sf, sdp: S("col") + S("ind"), vert: T.Ag - dur(els) >= vm };
   };
-  const note = (x) => 1e4 + x.n * 10 + x.sdp / 1e4 - lin(x.els) * pdsV(h), garde = (x) => {
+  const note = (x) => 1e4 + x.n * 10 + x.sdp / 1e4 - lin(x.els) * pdsV(h) - serre(x.els) * WS, garde = (x) => {
     const s = note(x);
     if (!best || s > best.s) best = { s, els: x.els, n: x.n, nC: x.nC, nI: x.nI, ok: true };
   };
@@ -4538,6 +4902,137 @@ function genMail(T, R, h, o) {
   }
   return best;
 }
+function genTee(T, R, h, o) {
+  const { base, ang, capT, obj, vm } = o, rv = val(R.rv, 0), b = bati("col", R, h), rlC = recLim(R, b.n * val(h.he, 3)), vw = val(h.vw, 5), fr = Math.max(PL_L, val(h.fr, 5.5)), gr = Math.max(1, val(h.gr, 3)), gm = Math.min(gr, Math.max(1, val(h.gm, 2))), { MT, SQ } = o.ind ? typesM(T, R, h) : { MT: [], SQ: [] };
+  let best = null;
+  if (o.ind && !MT.length) return null;
+  const MG = Math.max(0.6, girM(vw) + 0.35), BR = BRAS + vw / 2 + 0.3, D = 2 * PL_L + ALLEE, kk = (b.n + (b.c ? val(h.kc, 60) / 100 : 0)) * val(h.kp, 85) * val(h.ks, 92) / 1e4, L = [];
+  for (const th of ang) {
+    const g = grid(T, th), { st, nx, ny } = g, libre = somme(g, mask(g, (k) => g.dl[k] >= 1 && g.dv[k] >= 1, base, () => 1)), bras = (u, v, s) => {
+      const j = Math.round((v - D / 2 - g.y) / st), q = Math.ceil(D / st - 1e-6);
+      let n = 0;
+      for (; n * PL_W < BT - BRAS; n++) {
+        const a = u + s * (BR + n * PL_W), z = a + s * PL_W, i0 = Math.floor((Math.min(a, z) - g.x) / st + 1e-6), i1 = Math.ceil((Math.max(a, z) - g.x) / st - 1e-6);
+        if (i0 < 0 || i1 >= nx || j < 0 || j + q >= ny || !libre(i0, j, i1, j + q)) break;
+      }
+      return n;
+    };
+    const U = [];
+    for (const e of T.E) if (e.v) {
+      const a = g.R(e.a)[0], c = g.R(e.b)[0], lo = Math.min(a, c) + vw / 2 + 1, hi = Math.max(a, c) - vw / 2 - 1;
+      if (hi <= lo) continue;
+      const n = Math.max(1, Math.ceil((hi - lo) / 1.3));
+      for (let i = 0; i <= n; i++) {
+        const u = lo + (hi - lo) * i / n;
+        if (!U.some((x) => Math.abs(x - u) < 1)) U.push(u);
+      }
+    }
+    while (U.length > 24) {
+      for (let i = U.length - 2; i > 0; i -= 2) U.splice(i, 1);
+    }
+    if (!U.length) continue;
+    const rg = o.ind ? rangeur(T, g, [...base], { h, SQ, rv, rl: recLim(R, MT[0].n * val(h.he, 3)), vw, ja: val(h.ja, 8), gr, gm, ec: val(h.ec, 4) }) : null, C = rg && rg.sums(), l = [];
+    for (let v = g.y + vw / 2; v < g.y + ny * st; v += st * 4) for (const u of U) {
+      const p = g.G([u, v]), dv = dEdge(T, p, true);
+      if (!inP(p, T.P) || dv < vw) continue;
+      const N = { "1": bras(u, v, 1), "-1": bras(u, v, -1) };
+      if (o.ind) for (const s of [1, -1]) {
+        if (N[-s] < 4) continue;
+        const tr = s > 0 ? [-1e9, u + vw / 2 + MG] : [u - vw / 2 - MG, 1e9], q = [...rg.rang(C, v + vw / 2, 1, fr, true, 0, tr), ...rg.rang(C, v - vw / 2, -1, fr, true, 9, tr)].filter((e) => s * (e.u + s * e.w / 2 - u) <= BT + vw / 2);
+        if (q.length < 2) continue;
+        l.push({ g, th, u, v, s, I: q, np: N[-s], e: q.length * 10 + Math.min(N[-s], 18) * 7 - dv * pdsV(h) });
+      }
+      else if (N[1] + N[-1] >= 6) l.push({ g, th, u, v, n: N, np: N[1] + N[-1], e: (N[1] + N[-1]) * 8 - dv * pdsV(h) });
+    }
+    L.push(...l);
+  }
+  L.sort((a, c) => c.e - a.e);
+  const vus = [], sel = [];
+  for (const c of L) {
+    if (vus.filter((x) => x.th === c.th && x.s === c.s && Math.abs(x.u - c.u) < 1.5 && Math.abs(x.v - c.v) < 3.5).length) continue;
+    vus.push(c);
+    sel.push(c);
+    if (sel.length >= (o.ind ? 70 : 40)) break;
+  }
+  const net = (l) => gm > 1 ? l.filter((q) => l.filter((x) => x.k === q.k && x.grp === q.grp).length >= gm) : l, EP = [.../* @__PURE__ */ new Set([val(h.ep, 16), Math.min(13, val(h.ep, 16))])];
+  for (const c of sel) {
+    const { g, u, v } = c, ax = (x, y = v) => g.G([x, y]), pk = (s, n) => {
+      const p = ax(u + s * (BR + n * PL_W / 2));
+      return { t: "pk", x: p[0], y: p[1], a: g.th, w: n * PL_W, d: D, r: 2 };
+    };
+    for (const ep of EP) {
+      let nk = c.np, limC = 1 / 0, I = c.I || [];
+      if (obj != null) {
+        I = net(I.slice(0, Math.max(gm, Math.round(obj * 0.4))));
+        limC = obj - I.length;
+      }
+      for (let t = 0; t < 6; t++) {
+        if (nk < 2) break;
+        let K, uA, uB;
+        if (o.ind) {
+          K = [pk(-c.s, nk)];
+          const far = I.length ? Math.max(...I.map((q) => c.s * (q.u - u) + q.w / 2)) : 0, e1 = u + c.s * Math.max(BR, far), e2 = u - c.s * BR;
+          uA = Math.min(e1, e2);
+          uB = Math.max(e1, e2);
+        } else {
+          const m = c.n[1] < c.n[-1] ? 1 : -1, a = Math.min(c.n[m], Math.ceil(nk / 2)), z = Math.min(c.n[-m], nk - a);
+          K = [[m, a], [-m, z]].filter((x) => x[1] > 1).map((x) => pk(...x));
+          uA = u - BR;
+          uB = u + BR;
+        }
+        const F = [[uA, -1], [uB, -1], [uB, 1], [uA, 1]].map(([x, s]) => ax(x, v + s * vw / 2));
+        if (!inside(T, F)) break;
+        const els = [...base, ...I, ...K];
+        const rt = route(g, T, els, [ax(u)], vw);
+        if (!rt || rt.len < vw || rt.len > 90) break;
+        els.push({ t: "vo", pts: [ax(uA), ax(uB)], w: vw }, { t: "vo", pts: rt.pts, w: vw });
+        let emp = I.reduce((s, e) => s + e.w * e.d, 0), nC = 0;
+        for (let i = 0; i < val(h.nb, 4); i++) {
+          let reste = capT - emp;
+          const q = limC - nC;
+          if (q <= 0) break;
+          if (isFinite(q)) reste = Math.min(reste, Math.ceil(q * moy(h) / kk * 1.001));
+          const Lx = Math.min(val(h.lx, 35), reste / ep);
+          if (Lx < val(h.ln, 16)) break;
+          const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rlC, els, (e2) => e2.t === "vo" ? AI : e2.t === "pk" ? AK(e2) : e2.t === "ind" ? val(h.dm, 8) : e2.t === "old" ? val(h.db, 16) : val(h.db, 16)), r = bande(g, m, ep, val(h.ln, 16), Lx, (l2, k) => l2 - Math.max(0, Math.min(...K.map((e2) => dRect(e2, g.pt[k]))) - ep / 2 - 15));
+          if (!r) break;
+          const p = g.G([r.u, r.v]), e = { t: "col", x: p[0], y: p[1], a: g.th, w: Math.floor(r.L * 10 + 1e-6) / 10, d: ep, n: b.n, c: b.c };
+          els.push(e);
+          emp += empE(e);
+          nC += logE(e, h);
+        }
+        if (!nC) break;
+        const S = (t2) => els.reduce((s, e) => s + (e.t === t2 ? sdpE(e, h) : 0), 0), nI = I.length, n = nC + nI, bC = besoin(nC, S("col"), "col", R, h), need = Math.max(0, bC + Math.floor(bC * val(h.pp, 5) / 100) + val(h.perte, 0) + (nI ? besoin(nI, S("ind"), "ind", R, h) : 0) + (val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0) - I.reduce((s, e) => s + plFr(e), 0) - Math.floor((emp - I.reduce((s, e) => s + e.w * e.d, 0)) * val(h.ss, 0) / val(h.ms, 30))), got = K.reduce((s, e) => s + plPk(e), 0);
+        if (o.ind && nI < n * 0.25) break;
+        const garde = (E) => {
+          if (T.Ag - dur(E) < vm || desserte(T, E).ko) return;
+          const s = 1e4 + n * 10 + (S("col") + S("ind")) / 1e4 - lin(E) * pdsV(h) - serre(E) * WS;
+          const s2 = o.ind ? nC + nI * 1.1 - coutV(E) * pdsV(h) / 10 - serre(E) - palettes(E) - loinP(E) / 4 - morcele(T, E) : s;
+          if (!best || s2 > best.s2) best = { s, s2, els: E, n, nC, nI, ok: true };
+        };
+        if (got >= need) {
+          garde(els);
+          const m = Math.ceil(need / 2);
+          if (m >= nk) break;
+          nk = Math.max(2, m);
+          continue;
+        }
+        if (nk < c.np) {
+          nk = Math.min(c.np, Math.ceil(need / 2));
+          continue;
+        }
+        if (need - got <= 40) {
+          const E = [...els];
+          if (got + parkings(g, T, E, need - got, h) >= need) garde(E);
+        }
+        const l = Math.min(nC - 1, Math.floor(nC * (got + (o.ind ? 0 : 0)) / need));
+        if (l < 4) break;
+        limC = l;
+      }
+    }
+  }
+  return best;
+}
 const oriente = (f, T, R, h, o) => {
   if (h.or !== "eo" || o.angles) return f(T, R, h, o);
   const r = f(T, R, h, { ...o, angles: angEO(T), eo: 1 });
@@ -4553,6 +5048,10 @@ function genCol1(T, R, h, o) {
   const vm = vertMin(T, R) * (o.reg ? part : 1) - (o.reg ? T.Ag * (1 - part) : 0), ang = o.angles || angles(T), PR = h.fo === "barre" || o.eo && h.fo === "auto" ? [[E0, 0]] : h.fo === "L" ? [[E0, 9]] : [[E0, 1], [E0, 2], [E0, 0]];
   if (h.fo !== "L" && E0 > 14) PR.push([13, 0]);
   if (h.fo !== "L" && !base.some((e) => surRue(T, e))) best = genMail(T, R, h, { base, rv, ang, capT, obj, vm, reg: o.reg, col: 1 });
+  if (!o.reg && h.fo !== "L" && !base.some((e) => surRue(T, e))) {
+    const x = genTee(T, R, h, { base, ang, capT, obj, vm });
+    if (x && (!best || x.s > best.s)) best = x;
+  }
   for (const [ep, nL] of PR) for (const th of nL === 9 || !nL ? ang : ang.filter((_, i) => i % 2 === 0)) {
     const g = grid(T, th, o.reg), cap = Math.min(capT, val(h.nb, 4) * val(h.lx, 35) * ep * 1.55);
     const deja = base.some((e) => e.t === "vo");
@@ -4568,7 +5067,7 @@ function genCol1(T, R, h, o) {
             if (r <= 0) break;
             reste = Math.min(reste, Math.ceil(r * moy(h) / kk * 1.001));
           }
-          const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, ac && !deja ? [...els, ac] : els, (e2) => e2.t === "vo" ? deja ? ac : 1 : e2.t === "rt" ? 1 : e2.t === "ind" ? val(h.dm, 8) : val(h.db, 16));
+          const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, ac && !deja ? [...els, ac] : els, (e2) => e2.t === "vo" ? deja ? Math.max(ac, AI) : AI - 0.5 : e2.t === "rt" ? AI : e2.t === "pk" ? AK(e2) : e2.t === "ind" ? val(h.dm, 8) : val(h.db, 16));
           let e = null;
           if (l < nL) {
             const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo);
@@ -4596,10 +5095,10 @@ function genCol1(T, R, h, o) {
         const B = els.filter((e) => e.t === "col"), key = B.map((e) => [e.x, e.y, e.w, e.b || 0].map((v) => v.toFixed(1))).join();
         if (!B.length || seen.has(key)) continue;
         seen.add(key);
-        const n = B.reduce((s2, e) => s2 + logE(e, h), 0), sdp = B.reduce((s2, e) => s2 + sdpE(e, h), 0), need = besoin(n, sdp, "col", R, h) + val(h.perte, 0) + (val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0), ss = Math.floor(emp * val(h.ss, 0) / val(h.ms, 30)), sf = Math.max(0, need - ss);
+        const n = B.reduce((s2, e) => s2 + logE(e, h), 0), sdp = B.reduce((s2, e) => s2 + sdpE(e, h), 0), need = besoin(n, sdp, "col", R, h) + val(h.perte, 0) + Math.floor(besoin(n, sdp, "col", R, h) * val(h.pp, 5) / 100) + (val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0), ss = Math.floor(emp * val(h.ss, 0) / val(h.ms, 30)), sf = Math.max(0, need - ss);
         if ((best == null ? void 0 : best.ok) && 1e4 + n * 10 - sf * PL_W / 2 * pdsV(h) <= best.s) break;
         if (best && T.Ag - dur(els) - sf * PL_W * (PL_L + ALLEE / 2) < vm) continue;
-        const got = sf ? parkings(g, T, els, sf, h) : 0, okV = T.Ag - dur(els) >= vm, okP = got >= sf, okD = !desserte(T, els).ko, ok = okP && okV && okD, s = (ok ? 1e4 : 0) + (ok ? n * 10 + sdp / 1e4 : -Math.max(0, sf - got) * 10 - (okV ? 0 : 500) - (okD ? 0 : 60) + n) - lin(els) * pdsV(h);
+        const got = sf ? parkings(g, T, els, sf, h) : 0, okV = T.Ag - dur(els) >= vm, okP = got >= sf, okD = !desserte(T, els).ko, ok = okP && okV && okD, s = (ok ? 1e4 : 0) + (ok ? n * 10 + sdp / 1e4 : -Math.max(0, sf - got) * 10 - (okV ? 0 : 500) - (okD ? 0 : 60) + n) - lin(els) * pdsV(h) - serre(els) * WS;
         if (!best || s > best.s) best = { s, els, n, ok };
         if (ok) break;
       }
@@ -4611,7 +5110,7 @@ let serieR = 0;
 function rangeur(T, g, els, { h, SQ, rv, rl, vw, ja, gr, gm, ec }) {
   const { nx, ny, st } = g;
   const sums = () => {
-    const A = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, els, (e) => e.t === "vo" ? 1 : e.t === "ind" ? 0.01 : e.t === "rt" || e.t === "pk" ? 1 : val(h.dm, 8)), I = mask(g, (k) => g.reg[k], els, (e) => e.t === "vo" ? 0 : e.t === "ind" ? 0.01 : 1.5), W = mask(g, (k) => g.reg[k] && g.dl[k] >= 0.4, els, (e) => e.t === "vo" ? null : e.t === "ind" ? 0.01 : 1), cs = (m) => {
+    const A = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, els, (e) => e.t === "vo" ? 1 : e.t === "ind" ? 0.01 : e.t === "rt" || e.t === "pk" ? 1 : val(h.dm, 8)), I = mask(g, (k) => g.reg[k], els, (e) => e.t === "vo" ? 0 : e.t === "ind" ? 0.01 : 1.5), W = mask(g, (k) => g.reg[k] && g.dl[k] >= 0.4, els, (e) => e.t === "vo" ? null : e.t === "ind" ? 0.01 : e.t === "col" ? AI : 1), cs = (m) => {
       const c = new Uint16Array(nx * (ny + 1));
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) c[(j + 1) * nx + i] = c[j * nx + i] + m[j * nx + i];
       return c;
@@ -4744,7 +5243,7 @@ function genInd1(T, R, h, o) {
         n = Math.min(n - 1, Math.floor(n * 0.88));
       }
     };
-    const MG = Math.max(0.6, girM(vw) - 0.3);
+    const MG = Math.max(0.6, girM(vw) + 0.35);
     let prem = null;
     for (let dep = 0; dep < (o.part ? 2 : 9) && (!dep || dep < prem.length); dep++) {
       const els = [...base];
@@ -4841,7 +5340,7 @@ function ruelle(g, T, els, c, vw, gm) {
   }
   const court = (L, ul, s, lim = LIBRE) => net(L.filter((q) => s * (q.u + s * q.w / 2 - ul) <= lim + vw / 2));
   {
-    const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2 && g.reg[k], els, (e) => e.t === "vo" ? null : e.t === "col" ? 1 : 0.01));
+    const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2 && g.reg[k], els, (e) => e.t === "vo" ? null : e.t === "col" ? AI : 0.01));
     const pose = (L, s2) => {
       const m = mm(L), ub = s2 > 0 ? m[1] : m[0];
       let best = null;
@@ -4953,19 +5452,26 @@ function genMix1(T, R, h, eo) {
   const D = { voie: n, fond: [-n[0], -n[1]], gauche: [-n[1], n[0]], droite: [n[1], -n[0]] }, pts = sample(T.P, 1500);
   let best = null;
   const capX = empMax(T, R) - keepOld(T, h).reduce((s, e) => s + area([e.P]), 0);
+  if (h.pos === "auto" && h.fo !== "L") {
+    const x = genTee(T, R, h, { base: keepOld(T, h), ang: eo ? angEO(T).slice(0, 2) : angles(T).slice(0, 4), capT: capX, obj: val(h.obj), vm: vertMin(T, R), ind: 1 });
+    if (x) {
+      const c = x.els.filter((e) => e.t === "col"), m = x.els.filter((e) => e.t === "ind"), G = (l2) => [0, 1].map((i) => l2.reduce((s, e) => s + (i ? e.y : e.x), 0) / l2.length), a = G(c), b = G(m), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      best = { s: 11e4 + x.s2, els: x.els, n: x.n, ok: true, pos: "auto", cut: { d, t: ((a[0] + b[0]) * d[0] + (a[1] + b[1]) * d[1]) / 2 } };
+    }
+  }
   for (const k of h.pos === "auto" ? Object.keys(D) : [h.pos]) {
     const d = D[k], pr = (p) => p[0] * d[0] + p[1] * d[1], l = pts.map(pr).sort((a, b) => a - b), t = l[Math.min(l.length - 1, Math.floor(l.length * q))], obj = val(h.obj), ang = eo ? angEO(T).slice(0, 2) : angles(T).slice(0, 4);
     const oc = obj == null ? null : Math.max(1, Math.round(obj * 0.6)), c = genCol(T, R, h, { base: keepOld(T, h), reg: (p) => pr(p) <= t, part: q, obj: oc, angles: ang, eo }), i = genInd(T, R, h, { base: c.els, reg: (p) => pr(p) > t, part: 1 - q, obj: obj == null ? null : Math.max(1, obj - c.n), angles: ang });
     if (h.pm !== "devant" && h.fo !== "L") {
       const x = genMail(T, R, h, { base: keepOld(T, h), rv: val(R.rv, 0), ang, capT: capX, capC: capX * q * 1.2, obj: val(h.obj), vm: vertMin(T, R), regC: (p) => pr(p) <= t + 4, col: 1, ind: 1 });
       if (x) {
-        const s = 11e4 + x.nC + x.nI * 1.3 - coutV(x.els) * pdsV(h) / 10 - loinP(x.els) / 4 - morcele(T, x.els);
+        const s = 11e4 + x.nC + x.nI * 1.1 - coutV(x.els) * pdsV(h) / 10 - serre(x.els) - palettes(x.els) - loinP(x.els) / 4 - morcele(T, x.els);
         if (!best || s > best.s) best = { s, els: x.els, n: x.n, ok: true, pos: k, cut: { d, t } };
       }
     }
     const oi = obj == null ? null : Math.max(1, Math.round(obj * 0.4)), i2 = genInd(T, R, h, { base: keepOld(T, h), reg: (p) => pr(p) > t, part: 1 - q, obj: oi, angles: ang }), c2 = i2.n ? genCol(T, R, h, { base: i2.els, reg: (p) => pr(p) <= t, part: q, obj: obj == null ? null : Math.max(1, obj - i2.n), angles: ang, eo }) : null;
     for (const [a, b, els] of [[c, i, i.els], ...c2 ? [[c2, i2, c2.els]] : []]) {
-      const s = (a.n && b.n ? 1e5 : 0) + (a.ok && b.ok ? 1e4 : 0) + a.n + b.n * 1.3 - coutV(els) * pdsV(h) / 10 - loinP(els) / 4 - morcele(T, els);
+      const s = (a.n && b.n ? 1e5 : 0) + (a.ok && b.ok ? 1e4 : 0) + a.n + b.n * 1.1 - coutV(els) * pdsV(h) / 10 - serre(els) - palettes(els) - loinP(els) / 4 - morcele(T, els);
       if (!best || s > best.s) best = { s, els, n: a.n + b.n, ok: a.ok && b.ok, pos: k, cut: { d, t } };
     }
   }
@@ -4977,6 +5483,7 @@ function generer(mod, T, R, h0) {
     LIBRE = val(h.im, 20);
     BT = val(h.bt, 60);
     GIR = val(h.rg, 11);
+    AI = val(h.ai, 5);
   };
   for (let t = 0, perte = mod === "ind" ? 0 : 1; t < 3; t++) {
     const h = { ...h0, perte };
@@ -5010,6 +5517,7 @@ function generer(mod, T, R, h0) {
 }
 function bilan(T, R, h, els) {
   LIBRE = val(h.im, 20);
+  AI = val(h.ai, 5);
   const am = amenager(T, els, h);
   const C = els.filter((e) => e.t === "col"), I = els.filter((e) => e.t === "ind"), K = els.filter((e) => e.t === "pk"), V = els.filter((e) => e.t === "vo"), Z = els.filter((e) => e.t === "rt"), sum = (l, f) => l.reduce((s, e) => s + f(e), 0), old = h.keep ? area(T.old) : 0, emp = sum([...C, ...I], empE) + old;
   const nC = sum(C, (e) => logE(e, h)), nI = I.length, sdpC = sum(C, (e) => sdpE(e, h)), sdpI = sum(I, (e) => sdpE(e, h)), shC = sum(C, (e) => shabE(e, h)), shI = sum(I, (e) => shabE(e, h)), n = nC + nI;
@@ -5115,9 +5623,13 @@ function bilan(T, R, h, els) {
   if (nv != null) line("niv", "Niveaux", nv + " max.", String(Nv), Nv <= nv);
   for (const [k, n2] of [["pt", "Pleine terre"], ["ev", "Espaces verts"], ["cbs", "Surface éco-aménagée"]]) if (k === "pt" || isN(R[k])) line(k, n2, isN(R[k]) ? nf1(+R[k]) + " % min." : null, m2(pt) + " (" + pc(pt) + ")", pt >= T.A * +R[k] / 100 - 0.5);
   const hyp = nC && stHyp("col", R, h) || nI && stHyp("ind", R, h);
-  const ds = desserte(T, els);
+  const N1 = [...V, ...K, ...Z], ds = desserte(T, els);
   if (ds.txt) ck.push({ k: "ds", n: "Voie de desserte", rule: "boucle, T ou aire 18 x 18 m", v: ds.txt, ok: !ds.ko });
   if (V.length && ds.txt) ck.push({ k: "gi", n: "Rayons de giration", rule: nf1(GIR) + " m intérieur", v: am.gir.some((c) => !c.ok) ? "Gênés" : "Dégagés", ok: !am.gir.some((c) => !c.ok) });
+  if (C.length && V.length + Z.length) {
+    const d = Math.min(...C.flatMap((e) => [...V, ...Z, ...K.filter(seule)].map((n2) => dVoirie(e, n2))));
+    ck.push({ k: "ai", n: "Immeubles / voirie", rule: nf1(AI) + " m à prévoir", v: nf1(d) + " m", ok: d >= AI - 0.3 || null });
+  }
   if (C.length && K.length) ck.push({ k: "pi", n: "Chemins vers les halls", rule: "à prévoir", v: am.sans.length ? am.sans.length + " hall(s) non relié(s)" : "Reliés", ok: !am.sans.length || null });
   if (h.or === "eo" && has) {
     const x = B.filter(estOuest).length;
@@ -5126,7 +5638,9 @@ function bilan(T, R, h, els) {
   const na = nbAcces(T, V) + I.filter((e) => surVoieP(T, e, V)).length;
   if (na) ck.push({ k: "ac", n: "Accès voie publique", rule: "un seul", v: String(na), ok: na < 2 && !I.some((e) => surVoieP(T, e, V)) });
   ck.push({ k: "st", n: "Stationnement", rule: (nC && nI && regSt("col", R, h) !== regSt("ind", R, h) ? regSt("col", R, h, "logt collectif") + ", " + regSt("ind", R, h, "maison") : regSt(nC ? "col" : "ind", R, h)) + (vis ? ", 1 visiteur pour " + val(h.vis) + " logts" : "") + ", soit " + req + " places" + (hyp ? " (hypothèse)" : ""), v: pl + " places", ok: pl >= req ? hyp ? null : true : false, hyp });
-  return { C, I, K, V, Z, ds, am, otes: sum(K, plPk) - nap, paves: (nap + dev) * PL_W * PL_L, lin: lin(els), n, nC, nI, sdpC, sdpI, sdp: sdpC + sdpI, shC, shI, shab: shC + shI, emp, old, req, reqC, reqI, vis, pl, ss, dev, nap, oc, pt, ck, er, ty: repart(nC, h.ty.map((t) => t[1])), lots: I.length ? sum(I, (e) => e.w * (e.d + e.f + e.g)) / I.length : 0, max: M, ko: ck.some((c) => c.ok === false) || Object.keys(er).length > 0, hyp };
+  const pmC = K.length && C.length ? Math.ceil(nap * val(h.pp, 5) / 100 - 1e-9) : 0, pmA = am.pmr.length;
+  if (pmC || nI) ck.push({ k: "pm", n: "Places PMR (3,30 m)", rule: [pmC ? nf1(val(h.pp, 5)) + " % en collectif, soit " + pmC : "", nI ? "1 par maison" : ""].filter(Boolean).join(", "), v: pmA + (pmC && nI ? ` (${am.nPk} + ${pmA - am.nPk})` : "") + " places", ok: am.nPk >= pmC && pmA - am.nPk >= nI });
+  return { C, I, K, V, Z, ds, am, otes: sum(K, plPk) - nap, paves: (nap + dev - am.pmr.length) * PL_W * PL_L, lin: lin(els), n, nC, nI, sdpC, sdpI, sdp: sdpC + sdpI, shC, shI, shab: shC + shI, emp, old, req, reqC, reqI, vis, pl, ss, dev, nap, oc, pt, ck, er, ty: repart(nC, h.ty.map((t) => t[1])), lots: I.length ? sum(I, (e) => e.w * (e.d + e.f + e.g)) / I.length : 0, max: M, ko: ck.some((c) => c.ok === false) || Object.keys(er).length > 0, hyp };
 }
 const dPolyLine = (F, a, b) => {
   if (inPoly(a, F) || inPoly(b, F)) return 0;
@@ -5144,7 +5658,15 @@ const nomE = (els, e) => {
   return e.t === "col" ? "Immeuble " + lettre(i) : e.t === "ind" ? "Maison " + (i + 1) : e.t === "pk" ? "Stationnement " + (i + 1) : e.t === "rt" ? "Aire de retournement " + (i + 1) : "Voie " + (i + 1);
 };
 const dimE = (e) => enL(e) ? `L ${nf(e.w, 1)} x ${nf(e.b, 1)}, ép. ${nf(e.d, 1)} m` : `${nf(e.w, 1)} x ${nf(e.d, 1)} m`;
-const placesM = (e) => plFr(e) < 2 ? [] : [-1, 0, 1].map((i) => [glo(e, i * PL_W, e.d / 2 + e.f - PL_L), glo(e, i * PL_W, e.d / 2 + e.f)]);
+const placesM = (e) => placesH(e).flatMap(({ P: q }) => [[q[0], q[3]], [q[1], q[2]]]);
+const PMRB = "#1f5fa8", tour = (c, r, a0, a1, n = 12) => Array.from({ length: n + 1 }, (_, i) => {
+  const t = a0 + (a1 - a0) * i / n;
+  return [c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)];
+});
+const picto = (p) => {
+  const e = { x: p.c[0], y: p.c[1], a: p.a }, g = (l) => l.map((q) => glo(e, q[0], -q[1]));
+  return { cad: g([[-1.05, -1.05], [1.05, -1.05], [1.05, 1.05], [-1.05, 1.05]]), tete: g(tour([-0.18, 0.72], 0.15, 0, 2 * Math.PI)), lig: [g([[-0.18, 0.5], [-0.14, -0.08], [0.36, -0.08], [0.55, -0.62], [0.75, -0.55]]), g([[-0.16, 0.24], [0.28, 0.24]]), g(tour([-0.02, -0.34], 0.46, 2.1, 5.75))] };
+};
 const baies = (e) => {
   const n = Math.floor(e.w / PL_W + 1e-6), o = [];
   for (let i = 0; i <= n; i++) {
@@ -5156,7 +5678,18 @@ const baies = (e) => {
 const amen = (els) => amenager(T, els, HP);
 const vides = (els, e, A = amen(els)) => e.t !== "pk" ? [] : rangs(e).flatMap((s) => Array.from({ length: Math.floor(e.w / PL_W + 1e-6) }, (_, k) => A.otee(e, s, k) ? placeB(e, s, k) : null).filter(Boolean));
 const traitsP = (els, e, A = amen(els)) => e.t === "ind" ? placesM(e) : dalles(els, e, A).flatMap((q) => e.t === "pk" ? [[q[0], q[3]], [q[1], q[2]]] : []);
-const dalles = (els, e, A = amen(els)) => e.t === "ind" ? placesF(e) : e.t !== "pk" ? [] : rangs(e).flatMap((s) => Array.from({ length: Math.floor(e.w / PL_W + 1e-6) }, (_, k) => A.otee(e, s, k) ? null : placeB(e, s, k)).filter(Boolean));
+const dalles = (els, e, A = amen(els)) => e.t === "ind" ? placesH(e).filter((p) => !p.pmr).map((p) => p.P) : e.t !== "pk" ? [] : rangs(e).flatMap((s) => Array.from({ length: Math.floor(e.w / PL_W + 1e-6) }, (_, k) => A.otee(e, s, k) || A.adapte(e, s, k) ? null : placeB(e, s, k)).filter(Boolean));
+const raccords = (els) => {
+  const N = els.filter((e) => e.t === "vo" || e.t === "pk" || e.t === "rt"), o = [];
+  for (const e of N) if (e.t === "pk") {
+    const v = e.r === 1 ? -PL_L / 2 : 0;
+    for (const s of [1, -1]) {
+      const p = glo(e, s * e.w / 2, v), d = Math.min(...N.filter((f) => f !== e).map((f) => f.t === "vo" ? Math.max(0, dLine(f.pts, p) - f.w / 2) : dRect(f, p)));
+      if (d < 1.3) o.push(box(e, Math.min(s * (e.w / 2 - 0.3), s * (e.w / 2 + d + 0.4)), v - ALLEE / 2 + 0.05, Math.max(s * (e.w / 2 - 0.3), s * (e.w / 2 + d + 0.4)), v + ALLEE / 2 - 0.05));
+    }
+  }
+  return o;
+};
 const trame = (P2, a, pas = 0.5) => [...hachures(P2, a, pas), ...hachures(P2, a + Math.PI / 2, pas)];
 function svgFond() {
   const near = S.ctx.parcels.filter((p) => !S.parcels.some((q) => q.id === p.id)), L = T.L;
@@ -5196,7 +5729,11 @@ function svgEls(els, er = {}, cid = "ct", mini = false) {
   o.push(`<g clip-path="url(#${cid})">${W.map((e) => `<polyline points="${pj(e.pts)}" fill="none" stroke="${ko(e)}" stroke-width="${e.w + 2 * kw(e, 0.1)}" stroke-linejoin="round"/>`).join("")}${Z.map((e) => `<polygon points="${pj(foot(e))}" fill="${PAY.sol}" stroke="${ko(e)}" stroke-width="${2 * kw(e, 0.1)}"/>`).join("")}${A.gir.filter((c) => c.ok).map((c) => `<polygon points="${pj(c.P)}" fill="${PAY.sol}" stroke="#111" stroke-width=".2"/>`).join("")}${W.map((e) => g(e, `<polyline points="${pj(e.pts)}" fill="none" stroke="${PAY.sol}" stroke-width="${e.w}" stroke-linejoin="round"/>`)).join("")}${Z.map((e) => g(e, `<polygon points="${pj(foot(e))}" fill="${PAY.sol}"/><circle cx="${e.x}" cy="${-e.y}" r="${RET / 2 - 1}" fill="none" stroke="#8b8680" stroke-width=".1" stroke-dasharray=".9 .7"/>`)).join("")}</g>`);
   for (const e of els) if (e.t === "pk") o.push(g(e, `<polygon points="${pj(foot(e))}" fill="${PAY.sol}" stroke="${ko(e)}" stroke-width="${kw(e, 0.1)}"/>${vides(els, e, A).map((q) => `<polygon points="${pj(q)}" fill="${PAY.herbe}"/><polygon points="${pj(q)}" fill="url(#hz${cid})"/>`).join("")}${dal(e)}${traitsP(els, e, A).map((l) => `<polyline points="${pj(l)}" stroke="#444" stroke-width=".08"/>`).join("")}${mini ? "" : txt(e, A.nb(e) + " places", e.r === 2 ? 0 : -2.5, 1.9)}`));
   for (const e of els) if (e.t === "ind") o.push(g(e, `<polygon points="${pj(lot(e))}" fill="none" pointer-events="all" stroke="${PAY.lot}" stroke-width=".1"/>${e.f > 0 ? `<polygon points="${pj(box(e, -e.w / 2, e.d / 2, e.w / 2, e.d / 2 + e.f))}" fill="${PAY.sol}"/>${dal(e)}${placesM(e).map((l) => `<polyline points="${pj(l)}" stroke="#444" stroke-width=".08"/>`).join("")}` : ""}`));
-  o.push(`<g pointer-events="none">${A.gir.filter((c) => c.ok).map((c) => `<polygon points="${pj(c.P)}" fill="${PAY.sol}"/>`).join("")}${A.chem.map((c) => `<polyline points="${pj(c.pts)}" fill="none" stroke="#6f675c" stroke-width="${c.w + 0.16}" stroke-linejoin="round"/>`).join("")}${A.chem.map((c) => `<polyline points="${pj(c.pts)}" fill="none" stroke="${PAY.pied}" stroke-width="${c.w}" stroke-linejoin="round"/>`).join("")}</g>`);
+  o.push(`<g pointer-events="none">${A.gir.filter((c) => c.ok).map((c) => `<polygon points="${pj(c.P)}" fill="${PAY.sol}"/>`).join("")}${raccords(els).map((q) => `<polygon points="${pj(q)}" fill="${PAY.sol}"/>`).join("")}${A.chem.map((c) => `<polyline points="${pj(c.pts)}" fill="none" stroke="#6f675c" stroke-width="${c.w + 0.16}" stroke-linejoin="round"/>`).join("")}${A.chem.map((c) => `<polyline points="${pj(c.pts)}" fill="none" stroke="${PAY.pied}" stroke-width="${c.w}" stroke-linejoin="round"/>`).join("")}</g>`);
+  o.push(`<g pointer-events="none">${A.pmr.map((p) => {
+    const i = picto(p);
+    return `<polygon points="${pj(p.P)}" fill="${PAY.sol}" stroke="${PMRB}" stroke-width=".16"/><polygon points="${pj(i.cad)}" fill="${PMRB}"/><polygon points="${pj(i.tete)}" fill="#fff"/>${i.lig.map((l) => `<polyline points="${pj(l)}" fill="none" stroke="#fff" stroke-width=".17" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}`;
+  }).join("")}</g>`);
   o.push(svgOmbres(els));
   for (const e of els) if (e.t === "ind") o.push(g(e, `${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${mini ? "" : txt(e, String(els.filter((x) => x.t === "ind").indexOf(e) + 1), e.d / 4, 1.9)}`));
   for (const e of els) if (e.t === "col") {
@@ -6327,6 +6864,7 @@ function planPdf(d, f, sc, els, { lab = 1 } = {}) {
     {
       const A2 = amen(els);
       for (const c of A2.gir) if (c.ok) po(c.P, "F");
+      for (const q of raccords(els)) po(q, "F");
       d.setLineJoin(1);
       for (const [m, c] of [[0.16, "#6f675c"], [0, PAY.pied]]) {
         d.setDrawColor(...rgb(c));
@@ -6335,6 +6873,22 @@ function planPdf(d, f, sc, els, { lab = 1 } = {}) {
           L(q.pts);
         }
       }
+      d.setLineCap(1);
+      for (const p of A2.pmr) {
+        const i2 = picto(p);
+        d.setFillColor(...rgb(PAY.sol));
+        d.setDrawColor(...rgb(PMRB));
+        d.setLineWidth(0.12);
+        path(d, F, [[p.P.map(T.G)]], "B");
+        d.setFillColor(...rgb(PMRB));
+        path(d, F, [[i2.cad.map(T.G)]], "F");
+        d.setFillColor(255, 255, 255);
+        path(d, F, [[i2.tete.map(T.G)]], "F");
+        d.setDrawColor(255, 255, 255);
+        d.setLineWidth(mm(0.17));
+        for (const l of i2.lig) L(l);
+      }
+      d.setLineCap(0);
       d.setLineJoin(0);
     }
     d.setLineDashPattern([1.6, 0.9], 0);
@@ -6482,7 +7036,7 @@ function pageModele(d, m) {
     R1.push(["- Nombre de maisons :", b.nI], ["      Maison type :", I.every((q) => q.w === e.w && q.d === e.d) ? `${nf(e.w, 2)} x ${nf(e.d, 2)} m, ${nf(shabE(e, HP))} m² hab.` : "plusieurs types"], ["      Surface moyenne des lots :", nf(b.lots) + " m²"]);
   }
   const p = (v) => nf(v) + " m² (" + nf(v / T.A * 100) + " %)";
-  R1.push(["- Hauteur des constructions :", hs || "-"], ["- Surface de plancher estimée :", { s: nf(b.sdp) + " m²", b: 1 }], ["- Surface habitable estimée :", nf(b.shab) + " m²"], ["- Places de stationnement :", { s: b.pl + " pour " + b.req + " exigées", w: b.pl < b.req }], ...b.ss ? [["      En sous-sol :", b.ss]] : [], ["      Devant les maisons :", b.dev], ["      Le long des voies :", b.nap], ...b.otes ? [["      Supprimées (piétons, giration) :", b.otes]] : [], ["- Places en pavés enherbés :", nf(b.paves) + " m²"], ["- Voirie créée :", nf(b.lin) + " m"], ["- Surface du terrain :", nf(T.A) + " m²"], ["- Emprise au sol :", p(b.emp)], ["- Voirie et stationnement :", p(b.oc.park + b.oc.voie)], ["- Jardins des maisons :", p(b.oc.jard)], ["- Espaces verts communs :", p(b.oc.vert)], ["- Pleine terre :", p(b.pt)], ...HP.pay !== false ? [["- Arbres de haute tige :", paysage(els).arbres.length]] : []);
+  R1.push(["- Hauteur des constructions :", hs || "-"], ["- Surface de plancher estimée :", { s: nf(b.sdp) + " m²", b: 1 }], ["- Surface habitable estimée :", nf(b.shab) + " m²"], ["- Places de stationnement :", { s: b.pl + " pour " + b.req + " exigées", w: b.pl < b.req }], ...b.ss ? [["      En sous-sol :", b.ss]] : [], ["      Devant les maisons :", b.dev], ["      Le long des voies :", b.nap], ["      Dont places PMR (3,30 m) :", b.am.pmr.length], ...b.otes ? [["      Supprimées (piétons, giration) :", b.otes]] : [], ["- Places en pavés enherbés :", nf(b.paves) + " m²"], ["- Voirie créée :", nf(b.lin) + " m"], ["- Surface du terrain :", nf(T.A) + " m²"], ["- Emprise au sol :", p(b.emp)], ["- Voirie et stationnement :", p(b.oc.park + b.oc.voie)], ["- Jardins des maisons :", p(b.oc.jard)], ["- Espaces verts communs :", p(b.oc.vert)], ["- Pleine terre :", p(b.pt)], ...HP.pay !== false ? [["- Arbres de haute tige :", paysage(els).arbres.length]] : []);
   y = tab(d, x, y + 5, W, "CARACTERISTIQUES DU PROJET", R1.filter((r) => r[1] !== 0));
   const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + "Plantations et toitures : principe. Fond : DGFiP, IGN.";
   y = tx(d, av, x, y + 4, { z: 6, c: nb ? RED : GR, w: W });
@@ -6583,6 +7137,13 @@ function dxfProjet(cc) {
   {
     const A = amen(els);
     for (const e of els) for (const q of dalles(els, e, A)) for (const l of trame(q, e.a)) pl("PROJET_PAVES_ENHERBES", l, 0);
+    for (const p of A.pmr) {
+      pl("PROJET_PMR", p.P);
+      const i = picto(p);
+      pl("PROJET_PMR", i.cad);
+      pl("PROJET_PMR", i.tete);
+      for (const l of i.lig) pl("PROJET_PMR", l, 0);
+    }
     for (const c of A.gir) if (c.ok) pl("PROJET_GIRATION", c.P);
     for (const c of A.chem) for (const s of [1, -1]) pl("PROJET_CHEMINEMENTS", decale(c.pts, s * c.w / 2), 0);
   }
@@ -6612,7 +7173,7 @@ function dxfProjet(cc) {
     for (const f of fleches(els)) pl("PROJET_ACCES", f.P);
   }
   dxfCoupe(E, cur(), tr);
-  return dxf(E, [...CAL_COUPE, ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_STATIONNEMENT", 8], ["PROJET_PLACES", 9], ["PROJET_RETOURNEMENT", 5], ["PROJET_PAVES_ENHERBES", 82], ["PROJET_GIRATION", 5], ["PROJET_CHEMINEMENTS", 42], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
+  return dxf(E, [...CAL_COUPE, ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_STATIONNEMENT", 8], ["PROJET_PLACES", 9], ["PROJET_RETOURNEMENT", 5], ["PROJET_PAVES_ENHERBES", 82], ["PROJET_PMR", 5], ["PROJET_GIRATION", 5], ["PROJET_CHEMINEMENTS", 42], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
 }
 </script>
 <script>let P = null, T = null, HP = null, B = null;
@@ -6703,7 +7264,7 @@ const extrait = (j) => ({ crs: j.crs, project: j.project || {}, addr: j.addr, pa
 const valide = (j) => j && j.v === 1 && Array.isArray(j.parcels) && j.parcels.length && CRS[j.crs];
 const V1 = { ep: 13, lx: 45, ln: 14, db: 8, gr: 4, kpi: 88, ksi: 95, mi: [[75, 6, 20], [90, 6, 60], [110, 7, 20]] };
 function majHyp() {
-  if (P.h.ver >= 9 || P.h.lx == null) return;
+  if (P.h.ver >= 10 || P.h.lx == null) return;
   if (P.h.ver) {
     delete P.h.ver;
     if (P.h.da === 9) delete P.h.da;
@@ -7001,7 +7562,7 @@ const HY = [
   { n: "Collectif", m: ["col", "mix"], l: [["nb", "Nombre maximum d'immeubles", ""], ["fo", "Forme des immeubles", "", ["auto", "barre", "L"]], ["nc", "Niveaux (RDC compris)", "", "auto"], ["cc", "Combles ou attique", "", ["auto", "oui", "non"]], ["ep", "Épaisseur maximale", "m"], ["lx", "Longueur maximale", "m"], ["ln", "Longueur minimale", "m"], ["kp", "SDP / emprise bâtie", "%"], ["ks", "Surface habitable / SDP", "%"], ["ss", "Niveaux de sous-sol (parking)", ""], ["ms", "Surface par place en sous-sol", "m²"], ["stc", "Places par logement collectif", "pl.", "st"]] },
   { n: "Maisons", m: ["ind", "mix"], l: [["ni", "Niveaux maximum (RDC compris)", ""], ["ci", "Combles ou attique", "", ["auto", "oui", "non"]], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison", "m"], ["ja", "Profondeur du jardin", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
   { n: "Répartition du terrain", m: ["mix"], l: [["pc", "Part du terrain pour le collectif", "%"], ["pos", "Place du collectif", "", ["auto", "voie", "fond", "gauche", "droite"]]] },
-  { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Façades principales", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un étage", "m"], ["hc", "Hauteur des combles ou attique", "m"], ["kc", "Surface utile en combles ou attique", "%"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
+  { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Façades principales", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un étage", "m"], ["hc", "Hauteur des combles ou attique", "m"], ["kc", "Surface utile en combles ou attique", "%"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["ai", "Distance entre immeuble et voie", "m"], ["pp", "Places PMR en collectif", "%"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
 ];
 function hypUI() {
   const v = P.vue === "cmp" ? null : P.vue, fl = ([k, n, u, o]) => o === "bool" ? `<label style="grid-column:1/-1"><input type="checkbox" data-h="${k}" ${HP[k] ? "checked" : ""}> ${n}</label>` : Array.isArray(o) ? `<label>${n}<select data-h="${k}">${o.map((x) => `<option value="${x}" ${HP[k] === x ? "selected" : ""}>${LBL[x]}</option>`).join("")}</select></label>` : `<label>${n}${u ? " (" + u + ")" : ""}<input type="number" min="0" step="any" data-h="${k}" value="${esc(HP[k])}" placeholder="${o === "st" ? isN(R().st) ? nf(+R().st, +R().st % 1 ? 1 : 0) + " (PLU)" : isN(R().sm) ? "selon PLU" : nf(STDEF[k === "stc" ? "col" : "ind"], 1) + " (hypothèse)" : o || ""}"></label>`;
