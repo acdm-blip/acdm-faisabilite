@@ -1493,7 +1493,7 @@ function makeDxf(cc) {
 </script><script>const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 7,
+  ver: 8,
   or: "eo",
   mv: 15,
   he: 3,
@@ -1535,7 +1535,7 @@ const DEF = {
   pos: "auto",
   pay: true,
   da: 2.8,
-  im: 20
+  im: 35
 };
 const STDEF = { col: 1.5, ind: 2 };
 const isN = (v) => v !== "" && v != null && isFinite(+v), val = (v, d = null) => isN(v) ? +v : d;
@@ -2046,7 +2046,7 @@ function desserte(T, els) {
     for (let k = 1; k < l.length; k++) {
       const L = Math.hypot(l[k][0] - l[k - 1][0], l[k][1] - l[k - 1][1]);
       for (let x = 0; x <= L; x += 1) {
-        const p = [l[k - 1][0] + (l[k][0] - l[k - 1][0]) * x / (L || 1), l[k - 1][1] + (l[k][1] - l[k - 1][1]) * x / (L || 1)], q2 = /* @__PURE__ */ new Set([...au.filter((y) => tou(y.f, p)).map((y) => y.j), ...bouts.filter((b) => Math.hypot(b.p[0] - p[0], b.p[1] - p[1]) < e.w).map((b) => b.j)]);
+        const p = [l[k - 1][0] + (l[k][0] - l[k - 1][0]) * x / (L || 1), l[k - 1][1] + (l[k][1] - l[k - 1][1]) * x / (L || 1)], q2 = /* @__PURE__ */ new Set([...au.filter((y) => tou(y.f, p)).map((y) => y.j), ...bouts.filter((b) => Math.hypot(b.p[0] - p[0], b.p[1] - p[1]) < e.w / 2 + 0.5).map((b) => b.j)]);
         if (!q2.size) continue;
         const j = [...q2][0], f = N[j], fin = l[l.length - 1];
         if (T0 - fait - x < 2 * e.w + 1 && f.t === "vo") {
@@ -2071,7 +2071,7 @@ function desserte(T, els) {
     const au = N.filter((_, j) => j !== i);
     for (const l of [e.pts, [...e.pts].reverse()]) {
       if (dEdge(T, l[0], true) < 1.6 || au.some((f) => tou(f, l[0]))) continue;
-      if (marche(i, l, 0, []) > LIBRE + 2) imp++;
+      if (marche(i, l, 0, []) > LIBRE + 0.5) imp++;
     }
   });
   for (const c of new Set(N.map((_, i) => fi(i)))) {
@@ -2430,6 +2430,22 @@ function rangeur(T, g, els, { h, SQ, rv, rl, vw, ja, gr, gm, ec }) {
       }
       for (const q of [...L]) if (L.filter((x) => x.grp === q.grp).length < gm) L.splice(L.indexOf(q), 1);
     }
+    if (trou) {
+      const G = L.filter((q) => q.u < trou[0]);
+      if (G.length) {
+        const m = Math.floor((trou[0] - Math.max(...G.map((q) => q.u + q.w / 2))) / st + 1e-6);
+        for (let k = m; k > 0; k--) {
+          if (!G.every((q) => libre(Math.round((q.u - q.w / 2 - g.x) / st) + k, Math.ceil(q.w / st - 1e-6), q.d))) continue;
+          for (const q of G) {
+            const p = g.G([q.u + k * st, g.R([q.x, q.y])[1]]);
+            q.u += k * st;
+            q.x = p[0];
+            q.y = p[1];
+          }
+          break;
+        }
+      }
+    }
     const mal = new Set(L.filter((e) => {
       const F = foot(e);
       return dFoot(T, F, false) < rl - 0.05 || dFoot(T, F, true) < rv - 0.05 || !inside(T, F) || els.some((q) => q.t === "ind" && Math.hypot(q.x - e.x, q.y - e.y) < 20 && dPoly(foot(q), F) < ec - 0.1);
@@ -2543,7 +2559,7 @@ function genInd1(T, R, h, o) {
   }
   return best || { s: -1 / 0, els: [...base], n: 0, ok: false };
 }
-let LIBRE = 20;
+let LIBRE = 35;
 function ruelle(g, T, els, c, vw, gm) {
   const O = [], vire = (x) => {
     const a = axes(g.th), p = x.rt.pts;
@@ -2571,7 +2587,7 @@ function ruelle(g, T, els, c, vw, gm) {
       O.push({ l: c.l, v, sol: sol(v) + vire(A) + (n[0] * d[0] + n[1] * d[1] < -0.3 * Math.hypot(...n) ? 40 : 0) });
     }
   }
-  const court = (L, ul, s) => net(L.filter((q) => s * (q.u + s * q.w / 2 - ul) <= LIBRE + 0.5));
+  const court = (L, ul, s) => net(L.filter((q) => s * (q.u + s * q.w / 2 - ul) <= LIBRE + vw / 2));
   {
     const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2 && g.reg[k], els, (e) => e.t === "vo" ? null : e.t === "col" ? 1 : 0.01));
     const pose = (L, s2) => {
@@ -2592,12 +2608,12 @@ function ruelle(g, T, els, c, vw, gm) {
         const m = mm(l), us = Z.map((z) => z.uc), a = Math.min(m[0], ...us), b = Math.max(m[1], ...us), R = Z.map((z) => z.e), B = lie(l, a, b);
         if (!B) return null;
         const v = [lane(a, b), ...con(B), ...R], ul = g.R(B.rt.pts[0])[0], bout = s > 0 ? ul - a : b - ul;
-        return { o: { l, v, sol: sol(v) + vire(B), ...ko && bout > LIBRE ? { ko: 1 } : {} }, bout, B };
+        return { o: { l, v, sol: sol(v) + vire(B), ...ko && bout > LIBRE + vw / 2 ? { ko: 1 } : {} }, bout, B };
       };
       const x = fin(P1.l, [P1], 1);
       if (x) {
         O.push(x.o);
-        if (x.bout > LIBRE) {
+        if (x.bout > LIBRE + vw / 2) {
           {
             const w = court(P1.l, g.R(x.B.rt.pts[0])[0], -s);
             if (w.length > 1 && w.length < P1.l.length) {
@@ -2686,13 +2702,19 @@ function genMix1(T, R, h, eo) {
   return best;
 }
 function generer(mod, T, R, h) {
-  LIBRE = val(h.im, 20);
-  const r = mod === "col" ? genCol(T, R, h, { base: keepOld(T, h) }) : mod === "ind" ? genInd(T, R, h, { base: keepOld(T, h) }) : genMix(T, R, h);
+  LIBRE = val(h.im, 35);
+  let r = mod === "col" ? genCol(T, R, h, { base: keepOld(T, h) }) : mod === "ind" ? genInd(T, R, h, { base: keepOld(T, h) }) : genMix(T, R, h);
   let i = 0;
+  if (mod === "ind" && LIBRE > 20) {
+    LIBRE = 20;
+    const c = genInd(T, R, h, { base: keepOld(T, h) });
+    LIBRE = val(h.im, 35);
+    if (c.s > r.s + 1e-6) r = c;
+  }
   return { ...r, els: [...r.els.filter((e) => e.t !== "old" && e.t !== "ind"), ...r.els.filter((e) => e.t === "ind").sort((a, b) => a.k - b.k || a.u - b.u)].map(({ u, i: _, k, grp, ...e }) => ({ ...e, id: ++i })) };
 }
 function bilan(T, R, h, els) {
-  LIBRE = val(h.im, 20);
+  LIBRE = val(h.im, 35);
   const C = els.filter((e) => e.t === "col"), I = els.filter((e) => e.t === "ind"), K = els.filter((e) => e.t === "pk"), V = els.filter((e) => e.t === "vo"), Z = els.filter((e) => e.t === "rt"), sum = (l, f) => l.reduce((s, e) => s + f(e), 0), old = h.keep ? area(T.old) : 0, emp = sum([...C, ...I], empE) + old;
   const nC = sum(C, (e) => logE(e, h)), nI = I.length, sdpC = sum(C, (e) => sdpE(e, h)), sdpI = sum(I, (e) => sdpE(e, h)), shC = sum(C, (e) => shabE(e, h)), shI = sum(I, (e) => shabE(e, h)), n = nC + nI;
   const vis = val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0, reqC = besoin(nC, sdpC, "col", R, h), reqI = besoin(nI, sdpI, "ind", R, h), req = reqC + reqI + vis, ss = Math.floor(sum(C, empE) * val(h.ss, 0) / val(h.ms, 30)), dev = sum(I, plFr), nap = sum(K, plPk), pl = ss + dev + nap;
@@ -3030,7 +3052,7 @@ function dxf(ents, layers) {
 const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 7,
+  ver: 8,
   or: "eo",
   mv: 15,
   he: 3,
@@ -3072,7 +3094,7 @@ const DEF = {
   pos: "auto",
   pay: true,
   da: 2.8,
-  im: 20
+  im: 35
 };
 const STDEF = { col: 1.5, ind: 2 };
 const isN = (v) => v !== "" && v != null && isFinite(+v), val = (v, d = null) => isN(v) ? +v : d;
@@ -3583,7 +3605,7 @@ function desserte(T, els) {
     for (let k = 1; k < l.length; k++) {
       const L = Math.hypot(l[k][0] - l[k - 1][0], l[k][1] - l[k - 1][1]);
       for (let x = 0; x <= L; x += 1) {
-        const p = [l[k - 1][0] + (l[k][0] - l[k - 1][0]) * x / (L || 1), l[k - 1][1] + (l[k][1] - l[k - 1][1]) * x / (L || 1)], q2 = /* @__PURE__ */ new Set([...au.filter((y) => tou(y.f, p)).map((y) => y.j), ...bouts.filter((b) => Math.hypot(b.p[0] - p[0], b.p[1] - p[1]) < e.w).map((b) => b.j)]);
+        const p = [l[k - 1][0] + (l[k][0] - l[k - 1][0]) * x / (L || 1), l[k - 1][1] + (l[k][1] - l[k - 1][1]) * x / (L || 1)], q2 = /* @__PURE__ */ new Set([...au.filter((y) => tou(y.f, p)).map((y) => y.j), ...bouts.filter((b) => Math.hypot(b.p[0] - p[0], b.p[1] - p[1]) < e.w / 2 + 0.5).map((b) => b.j)]);
         if (!q2.size) continue;
         const j = [...q2][0], f = N[j], fin = l[l.length - 1];
         if (T0 - fait - x < 2 * e.w + 1 && f.t === "vo") {
@@ -3608,7 +3630,7 @@ function desserte(T, els) {
     const au = N.filter((_, j) => j !== i);
     for (const l of [e.pts, [...e.pts].reverse()]) {
       if (dEdge(T, l[0], true) < 1.6 || au.some((f) => tou(f, l[0]))) continue;
-      if (marche(i, l, 0, []) > LIBRE + 2) imp++;
+      if (marche(i, l, 0, []) > LIBRE + 0.5) imp++;
     }
   });
   for (const c of new Set(N.map((_, i) => fi(i)))) {
@@ -3967,6 +3989,22 @@ function rangeur(T, g, els, { h, SQ, rv, rl, vw, ja, gr, gm, ec }) {
       }
       for (const q of [...L]) if (L.filter((x) => x.grp === q.grp).length < gm) L.splice(L.indexOf(q), 1);
     }
+    if (trou) {
+      const G = L.filter((q) => q.u < trou[0]);
+      if (G.length) {
+        const m = Math.floor((trou[0] - Math.max(...G.map((q) => q.u + q.w / 2))) / st + 1e-6);
+        for (let k = m; k > 0; k--) {
+          if (!G.every((q) => libre(Math.round((q.u - q.w / 2 - g.x) / st) + k, Math.ceil(q.w / st - 1e-6), q.d))) continue;
+          for (const q of G) {
+            const p = g.G([q.u + k * st, g.R([q.x, q.y])[1]]);
+            q.u += k * st;
+            q.x = p[0];
+            q.y = p[1];
+          }
+          break;
+        }
+      }
+    }
     const mal = new Set(L.filter((e) => {
       const F = foot(e);
       return dFoot(T, F, false) < rl - 0.05 || dFoot(T, F, true) < rv - 0.05 || !inside(T, F) || els.some((q) => q.t === "ind" && Math.hypot(q.x - e.x, q.y - e.y) < 20 && dPoly(foot(q), F) < ec - 0.1);
@@ -4080,7 +4118,7 @@ function genInd1(T, R, h, o) {
   }
   return best || { s: -1 / 0, els: [...base], n: 0, ok: false };
 }
-let LIBRE = 20;
+let LIBRE = 35;
 function ruelle(g, T, els, c, vw, gm) {
   const O = [], vire = (x) => {
     const a = axes(g.th), p = x.rt.pts;
@@ -4108,7 +4146,7 @@ function ruelle(g, T, els, c, vw, gm) {
       O.push({ l: c.l, v, sol: sol(v) + vire(A) + (n[0] * d[0] + n[1] * d[1] < -0.3 * Math.hypot(...n) ? 40 : 0) });
     }
   }
-  const court = (L, ul, s) => net(L.filter((q) => s * (q.u + s * q.w / 2 - ul) <= LIBRE + 0.5));
+  const court = (L, ul, s) => net(L.filter((q) => s * (q.u + s * q.w / 2 - ul) <= LIBRE + vw / 2));
   {
     const h = Math.ceil(RET / g.st - 1e-6), ok = somme(g, mask(g, (k) => g.dv[k] >= 3 && g.dl[k] >= 0.2 && g.reg[k], els, (e) => e.t === "vo" ? null : e.t === "col" ? 1 : 0.01));
     const pose = (L, s2) => {
@@ -4129,12 +4167,12 @@ function ruelle(g, T, els, c, vw, gm) {
         const m = mm(l), us = Z.map((z) => z.uc), a = Math.min(m[0], ...us), b = Math.max(m[1], ...us), R = Z.map((z) => z.e), B = lie(l, a, b);
         if (!B) return null;
         const v = [lane(a, b), ...con(B), ...R], ul = g.R(B.rt.pts[0])[0], bout = s > 0 ? ul - a : b - ul;
-        return { o: { l, v, sol: sol(v) + vire(B), ...ko && bout > LIBRE ? { ko: 1 } : {} }, bout, B };
+        return { o: { l, v, sol: sol(v) + vire(B), ...ko && bout > LIBRE + vw / 2 ? { ko: 1 } : {} }, bout, B };
       };
       const x = fin(P1.l, [P1], 1);
       if (x) {
         O.push(x.o);
-        if (x.bout > LIBRE) {
+        if (x.bout > LIBRE + vw / 2) {
           {
             const w = court(P1.l, g.R(x.B.rt.pts[0])[0], -s);
             if (w.length > 1 && w.length < P1.l.length) {
@@ -4223,13 +4261,19 @@ function genMix1(T, R, h, eo) {
   return best;
 }
 function generer(mod, T, R, h) {
-  LIBRE = val(h.im, 20);
-  const r = mod === "col" ? genCol(T, R, h, { base: keepOld(T, h) }) : mod === "ind" ? genInd(T, R, h, { base: keepOld(T, h) }) : genMix(T, R, h);
+  LIBRE = val(h.im, 35);
+  let r = mod === "col" ? genCol(T, R, h, { base: keepOld(T, h) }) : mod === "ind" ? genInd(T, R, h, { base: keepOld(T, h) }) : genMix(T, R, h);
   let i = 0;
+  if (mod === "ind" && LIBRE > 20) {
+    LIBRE = 20;
+    const c = genInd(T, R, h, { base: keepOld(T, h) });
+    LIBRE = val(h.im, 35);
+    if (c.s > r.s + 1e-6) r = c;
+  }
   return { ...r, els: [...r.els.filter((e) => e.t !== "old" && e.t !== "ind"), ...r.els.filter((e) => e.t === "ind").sort((a, b) => a.k - b.k || a.u - b.u)].map(({ u, i: _, k, grp, ...e }) => ({ ...e, id: ++i })) };
 }
 function bilan(T, R, h, els) {
-  LIBRE = val(h.im, 20);
+  LIBRE = val(h.im, 35);
   const C = els.filter((e) => e.t === "col"), I = els.filter((e) => e.t === "ind"), K = els.filter((e) => e.t === "pk"), V = els.filter((e) => e.t === "vo"), Z = els.filter((e) => e.t === "rt"), sum = (l, f) => l.reduce((s, e) => s + f(e), 0), old = h.keep ? area(T.old) : 0, emp = sum([...C, ...I], empE) + old;
   const nC = sum(C, (e) => logE(e, h)), nI = I.length, sdpC = sum(C, (e) => sdpE(e, h)), sdpI = sum(I, (e) => sdpE(e, h)), shC = sum(C, (e) => shabE(e, h)), shI = sum(I, (e) => shabE(e, h)), n = nC + nI;
   const vis = val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0, reqC = besoin(nC, sdpC, "col", R, h), reqI = besoin(nI, sdpI, "ind", R, h), req = reqC + reqI + vis, ss = Math.floor(sum(C, empE) * val(h.ss, 0) / val(h.ms, 30)), dev = sum(I, plFr), nap = sum(K, plPk), pl = ss + dev + nap;
@@ -5841,11 +5885,12 @@ const extrait = (j) => ({ crs: j.crs, project: j.project || {}, addr: j.addr, pa
 const valide = (j) => j && j.v === 1 && Array.isArray(j.parcels) && j.parcels.length && CRS[j.crs];
 const V1 = { ep: 13, lx: 45, ln: 14, db: 8, gr: 4, kpi: 88, ksi: 95, mi: [[75, 6, 20], [90, 6, 60], [110, 7, 20]] };
 function majHyp() {
-  if (P.h.ver >= 7 || P.h.lx == null) return;
+  if (P.h.ver >= 8 || P.h.lx == null) return;
   if (P.h.ver) {
     delete P.h.ver;
     if (P.h.da === 9) delete P.h.da;
     if (P.h.mv === 20) delete P.h.mv;
+    if (P.h.im === 20) delete P.h.im;
     if (P.h.pm === "auto") delete P.h.pm;
     for (const m in P.m) if (!P.m[m].man) delete P.m[m];
     return;
