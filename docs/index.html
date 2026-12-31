@@ -708,9 +708,12 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 @media(max-width:900px){body{display:block;height:auto}aside{border:0}#map{height:55vh}header{flex-wrap:wrap}header .sub{display:none}}
 .sm{padding:3px 8px;font-size:12.5px;margin:0 2px 4px 0}.rg{border-top:1px solid var(--line);padding:9px 0 10px}.rh{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-bottom:4px}.rh span{white-space:nowrap;font-size:12.5px}.rg textarea{font-size:13px;line-height:1.4;resize:vertical;padding:6px 8px;field-sizing:content}.rg textarea.todo{border-color:var(--warn);background:#fffaf0}.rn{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:5px;font-size:12.5px}.n1{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px}.n1 input{width:62px;padding:3px 6px}
 #vw{position:fixed;inset:0;z-index:3000;background:#5b6167;display:flex;flex-direction:column}#vw[hidden]{display:none}.vb{display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--ink);color:#fff}.vb .sp{flex:1}.vb b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vb button{background:transparent;color:#fff;border-color:#6d747c;white-space:nowrap}#vR{background:#fff;color:var(--ink)}#vC{flex:1;overflow:auto;padding:14px}#vC canvas{display:block;margin:0 auto;background:#fff}
+
+#sav{font-size:12.5px;opacity:.8;white-space:nowrap}#sav.ko{opacity:1;color:#ffb4a8;font-weight:600}
+.eh{display:flex;gap:8px;align-items:center}.eh h2{margin:0;flex:1}#etu{width:min(680px,94vw);max-height:86vh}.etl{list-style:none;margin:8px 0;padding:0}.etl li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 0}.et{flex:1;min-width:0;text-align:left;border:0;padding:7px 6px;overflow-wrap:anywhere}.et:hover{background:var(--bg)}.et .mut{display:block;font-size:12.5px}.etl .sm{margin:0;flex:none}
 </style></head><body>
-<header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span>
-<button id="bOpen">Ouvrir</button><button id="bSave">Enregistrer</button><button id="bCfg">Réglages</button></header>
+<header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span><span id="sav" role="status"></span>
+<button id="bEtu">Mes études</button><button id="bOpen" title="Ouvrir un fichier d'étude">Ouvrir</button><button id="bSave" title="Enregistrer l'étude dans un fichier">Enregistrer</button><button id="bCfg">Réglages</button></header>
 <aside>
 <div class="search">
  <div class="seg"><button id="mA" class="on">Adresse</button><button id="mP">N° de parcelle</button></div>
@@ -730,6 +733,9 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 <p class="mut">La clé reste enregistrée dans ce navigateur. Sans clé, le logiciel ouvre Street View dans un onglet et vous collez vos captures.</p>
 <p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
 <div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
+<dialog id="etu"><div class="eh"><h2>Mes études</h2><button id="etN">Nouvelle étude</button><button id="etX" class="pri">Fermer</button></div>
+<p class="mut">Chaque étude est sauvegardée automatiquement dans ce navigateur, sur cet appareil uniquement. Pour l'archiver ou la reprendre ailleurs, téléchargez son fichier.</p>
+<input id="etQ" placeholder="Rechercher une étude" aria-label="Rechercher une étude" hidden><ul id="etL" class="etl"></ul></dialog>
 <div id="vw" hidden role="dialog" aria-label="Planche"><div class="vb"><button id="vR">← Retour</button><b id="vT"></b><span class="sp"></span><button id="vM" aria-label="Réduire">−</button><button id="vP" aria-label="Agrandir">+</button><button id="vD">Télécharger</button></div><div id="vC"></div></div>
 <input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
 <script>window.onerror=function(m,f,l){var w=document.getElementById("why");if(w&&!window.acdmOk)w.textContent=" Détail technique : "+m+" (ligne "+l+"). Navigateur : "+navigator.userAgent}</script>
@@ -2994,6 +3000,11 @@ map.on("click", async (e) => {
       else {
         const c = S.parcels.length ? center() : null;
         if (c && Math.hypot(...fwd([e.latlng.lng, e.latlng.lat]).map((v, j) => v - c[j])) > 1500) {
+          if (!await askNew()) {
+            busy = false;
+            return;
+          }
+          newSite();
           S.parcels = [];
           S.addr = null;
         }
@@ -3039,7 +3050,11 @@ function changed(fit) {
   if (S.parcels.length) {
     msg(S.parcels.length + " parcelle(s) sélectionnée(s), " + nf(surf()) + " m². Cliquez sur le plan pour en ajouter ou en retirer.");
     deb = setTimeout(() => collect(Object.keys(TASKS)), fit ? 0 : 900);
-  } else msg("Aucune parcelle sélectionnée.");
+  } else {
+    msg("Aucune parcelle sélectionnée.");
+    recents();
+  }
+  sched();
 }
 async function collect(ks) {
   const id = run;
@@ -3129,12 +3144,12 @@ const newSite = () => {
   S.regl = null;
   S.auto = {};
   S.rules = { sc: S.rules.sc };
-  S.project.name = "";
+  fresh();
 };
-const askNew = () => !(S.photos.length || Object.entries(S.rules).some(([k, v]) => k !== "sc" && !(S.auto[k] && !S.auto[k].ok) && (Array.isArray(v) ? v.length : v))) || confirm("Commencer une nouvelle étude ? Les photos et les règles saisies pour le terrain actuel seront effacées. Enregistrez d'abord si besoin.");
+const askNew = async () => (S.parcels.length ? await flush() : cur.last || !S.photos.length) || bare() || confirm("L'étude affichée n'a pas pu être sauvegardée. Commencer quand même une nouvelle étude ?");
 const IDU = /^\d[\dAB]\d{3}[\dA-Z]{3}[\dA-Z]{2}\d{4}$/i;
 async function goAddr(f) {
-  if (!askNew()) return msg("Recherche annulée : le terrain actuel est conservé.");
+  if (!await askNew()) return msg("Recherche annulée : le terrain actuel est conservé.");
   msg("Recherche de la parcelle…");
   try {
     const old = S.parcels;
@@ -3172,7 +3187,7 @@ $("bA").onclick = async () => {
   try {
     if (IDU.test(id)) {
       const l2 = await parcelIdu(id);
-      return l2.length ? askNew() && choose(l2[0]) : msg("Parcelle introuvable.", "err");
+      return l2.length ? await askNew() && choose(l2[0]) : msg("Parcelle introuvable.", "err");
     }
     const l = await geocode(q);
     if (!l.length) return msg("Adresse introuvable. Vérifiez l'orthographe ou ajoutez la commune.", "err");
@@ -3212,7 +3227,7 @@ $("fP").addEventListener("keydown", (e) => {
 $("bP").onclick = async () => {
   $("lC").dispatchEvent(new Event("fermer"));
   const q = $("qC").value.trim(), idu = q.replace(/\s/g, "");
-  if (!askNew()) return;
+  if (!await askNew()) return;
   msg("Recherche de la parcelle…");
   try {
     let l;
@@ -3268,6 +3283,7 @@ $("bP").onclick = async () => {
 async function choose(f0) {
   var _a;
   const l = [f0];
+  if (!await askNew()) return;
   newSite();
   S.addr = null;
   S.parcels = [f0];
@@ -3313,7 +3329,7 @@ function render() {
  <p><span class="big">${nf(surf())} m²</span> <span class="mut">au total</span></p>${S.addr ? `<p class="mut">${S.addr.near ? "Adresse la plus proche : " : ""}${esc(S.addr.label)}</p>` : ""}<h2>Collecte des données</h2><ul class="st">` + Object.keys(TN).map((k) => {
       var _a2, _b2, _c2;
       return `<li><span class="dot ${((_a2 = S.st[k]) == null ? void 0 : _a2.s) || ""}"></span><span>${TN[k]}</span><span class="m">${esc(((_b2 = S.st[k]) == null ? void 0 : _b2.m) || "en attente")} ${((_c2 = S.st[k]) == null ? void 0 : _c2.s) === "ko" ? `<button class="x" data-re="${k}">Réessayer</button>` : ""}</span></li>`;
-    }).join("") + "</ul>" : none}
+    }).join("") + "</ul>" : none + '<div id="rec"></div>'}
  <h2>Affaire</h2><div class="grid">${[["name", "Nom du projet"], ["num", "N° d'affaire"], ["client", "Maître d'ouvrage"], ["author", "Établi par"]].map(([k, l]) => `<label>${l}<input data-f="project.${k}" value="${esc(pj[k])}"></label>`).join("")}</div><p><label>Observations<textarea rows="4" data-f="project.notes">${esc(pj.notes)}</textarea></label></p>`;
   } else document.querySelectorAll(".st li").forEach((li, i) => {
     const s = S.st[Object.keys(TN)[i]];
@@ -3535,6 +3551,7 @@ function reglUI() {
 }
 const paintReg = () => {
   var _a, _b, _c;
+  sched();
   const e = $("reg");
   if (!e) return;
   const fo = (_b = (_a = document.activeElement) == null ? void 0 : _a.dataset) == null ? void 0 : _b.f;
@@ -3725,7 +3742,8 @@ const save = (data, name, type) => {
   l.click();
   setTimeout(() => URL.revokeObjectURL(u), 6e4);
 };
-const slug = () => ("Faisabilite_" + (S.project.num ? S.project.num + "_" : "") + (S.project.name || addrTxt() || "terrain")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "_").slice(0, 80);
+const slug = () => fname((S.project.num ? S.project.num + "_" : "") + (S.project.name || addrTxt() || "terrain"));
+const fname = (n) => ("Faisabilite_" + n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "_").slice(0, 80);
 const keys = () => Object.keys(SHEETS).filter((k) => !off.has(k) && (k !== "pho" || S.photos.length));
 const csv = () => {
   const g = S.topo.g;
@@ -3823,12 +3841,16 @@ document.addEventListener("click", async (e) => {
   work = false;
 });
 function phoUI() {
+  sched();
   if ($("phoL").contains(document.activeElement) && document.activeElement.dataset.cap) return;
   $("phoL").innerHTML = S.photos.map((p, i) => `<figure><img src="${esc(p.src)}" alt="${esc(p.cap || "Photographie " + (i + 1))}"><input data-cap="${i}" value="${esc(p.cap)}" placeholder="Légende" aria-label="Légende de la photo ${i + 1}"><div class="t"><span>${esc(p.by || "")}</span><button class="x" data-delph="${i}" aria-label="Retirer la photo ${i + 1}">✕</button></div></figure>`).join("");
 }
 async function files(l) {
+  const c = cur;
   for (const f of l) if (/^image\//.test(f.type)) try {
-    S.photos.push({ ...await shrink(await b64(f)), cap: "", by: "" });
+    const p = { ...await shrink(await b64(f)), cap: "", by: "" };
+    if (c !== cur) return;
+    S.photos.push(p);
   } catch (e) {
     toast("Image illisible : " + f.name);
   }
@@ -3908,32 +3930,280 @@ $("cL").onchange = async (e) => {
 $("bSave").onclick = () => S.parcels.length ? save(proj(), slug() + ".json", "application/json") : toast("Choisissez d'abord un terrain.");
 $("bOpen").onclick = () => $("fO").click();
 $("fO").onchange = async (e) => {
-  var _a, _b;
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
   try {
-    const j = JSON.parse(await f.text());
-    if (j.v !== 1 || !Array.isArray(j.parcels) || !CRS[j.crs]) throw 0;
-    crs = j.crs;
-    Object.assign(S, { project: j.project, addr: j.addr, parcels: j.parcels, photos: j.photos.filter((p) => /^data:image\//.test(p.src)), rules: j.rules, regl: j.regl || null, auto: j.auto || {} });
-    if (S.rules.t_hau) {
-      S.rules.t_ht = S.rules.t_ht || S.rules.t_hau;
-      delete S.rules.t_hau;
-    }
-    if (HFL.includes((_a = S.auto.h) == null ? void 0 : _a.lab)) {
-      S.rules.hf = S.rules.h;
-      S.auto.hf = S.auto.h;
-      delete S.auto.h;
-      S.rules.h = "";
-    }
-    (_b = document.activeElement) == null ? void 0 : _b.blur();
-    changed(true);
+    await openFile(await f.text());
   } catch (x) {
     toast("Ce fichier n'est pas une étude enregistrée par ce logiciel.");
   }
 };
+</script>
+<script>const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+let dbP = null;
+const db = () => dbP = dbP || new Promise((ok, no) => {
+  const r = indexedDB.open("acdm", 1);
+  r.onupgradeneeded = () => {
+    r.result.createObjectStore("meta", { keyPath: "id" });
+    r.result.createObjectStore("data");
+  };
+  r.onsuccess = () => {
+    r.result.onversionchange = () => {
+      r.result.close();
+      dbP = null;
+    };
+    r.result.onclose = () => {
+      dbP = null;
+    };
+    ok(r.result);
+  };
+  r.onerror = () => no(r.error);
+  r.onblocked = () => no(new Error("base occupée"));
+}).catch((e) => {
+  dbP = null;
+  throw e;
+});
+const tx0 = async (m, fn) => {
+  const d = await db();
+  return new Promise((ok, no) => {
+    const t = d.transaction(["meta", "data"], m), o = {};
+    t.oncomplete = () => ok(o.v);
+    t.onerror = t.onabort = () => no(t.error || new Error("écriture refusée"));
+    fn(t.objectStore("meta"), t.objectStore("data"), o);
+  });
+};
+const etu = {
+  list: () => tx0("readonly", (m, d, o) => {
+    m.getAll().onsuccess = (e) => o.v = e.target.result.sort((a, b) => b.date - a.date);
+  }),
+  get: (id) => tx0("readonly", (m, d, o) => {
+    o.v = {};
+    m.get(id).onsuccess = (e) => o.v.meta = e.target.result;
+    d.get(id).onsuccess = (e) => o.v.data = e.target.result;
+  }),
+  del: (id) => tx0("readwrite", (m, d) => {
+    m.delete(id);
+    d.delete(id);
+  })
+};
+let cur = { id: null, rev: null, last: "" }, savT, savP = Promise.resolve(true), savKO = false;
+const bare = () => !(S.photos.length || ["name", "num", "client", "notes"].some((k) => S.project[k]) || Object.entries(S.rules).some(([k, v]) => k !== "sc" && !(S.auto[k] && !S.auto[k].ok) && (Array.isArray(v) ? v.length : v)));
+const etat = (t, ko) => {
+  const e = $("sav");
+  e.textContent = t;
+  e.className = ko ? "ko" : "";
+};
+function put(c, data, meta) {
+  return tx0("readwrite", (m, d, o) => {
+    m.getAll().onsuccess = (e) => {
+      const l = e.target.result, old = c.id && l.find((x) => x.id === c.id);
+      if (!c.id) {
+        const same = meta.bare && l.find((x) => x.bare && x.key === meta.key);
+        c.id = same ? same.id : uid();
+      } else if (old && old.rev !== c.rev) {
+        c.id = uid();
+        toast("Cette étude a été modifiée dans un autre onglet : vos changements sont gardés dans une copie.", 9e3);
+      }
+      c.rev = uid();
+      m.put({ ...meta, id: c.id, rev: c.rev });
+      d.put(data, c.id);
+    };
+  });
+}
+function flush() {
+  clearTimeout(savT);
+  if (!S.parcels.length) return savP;
+  const data = proj(), c = cur;
+  if (data === c.last) return savP;
+  c.last = data;
+  const refs = S.parcels.map((p) => p.section.replace(/^0+/, "") + " " + +p.numero), meta = { name: S.project.name || addrTxt() || "Terrain sans adresse", num: S.project.num || "", addr: S.project.name ? addrTxt() : "", com: S.parcels[0].commune || "", refs: refs.slice(0, 3).join(", ") + (refs.length > 3 ? "…" : ""), surf: surf(), pho: S.photos.length, key: S.parcels.map((p) => p.id).sort().join(), bare: bare(), date: Date.now() };
+  return savP = savP.then(() => put(c, data, meta)).then(() => {
+    var _a;
+    savKO = false;
+    if (c === cur) {
+      etat("Sauvegardé à " + new Date(meta.date).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
+      if (!S.parcels.length) recents();
+    }
+    if (((_a = navigator.storage) == null ? void 0 : _a.persist) && !store.get("persist")) {
+      store.set("persist", "1");
+      navigator.storage.persist().catch(() => {
+      });
+    }
+    return true;
+  }, (e) => {
+    console.error(e);
+    c.last = "";
+    if (!savKO) toast(/quota/i.test(e == null ? void 0 : e.name) ? "Espace plein : supprimez d'anciennes études dans « Mes études », ou cliquez sur « Enregistrer » pour créer un fichier." : "Ce navigateur refuse la sauvegarde automatique. Cliquez sur « Enregistrer » pour garder votre étude dans un fichier.", 12e3);
+    savKO = true;
+    etat("Non sauvegardé", true);
+    return false;
+  });
+}
+const sched = () => {
+  clearTimeout(savT);
+  savT = setTimeout(flush, 400);
+};
+for (const t of ["input", "change", "click", "drop", "paste"]) document.addEventListener(t, sched);
+document.addEventListener("visibilitychange", () => document.hidden && flush());
+addEventListener("pagehide", flush);
+addEventListener("beforeunload", (e) => {
+  flush();
+  if (savKO && S.parcels.length) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+const fresh = () => {
+  const a = S.project.author;
+  if (cur.id || cur.last) Object.assign(S.project, { name: "", client: "", num: "", notes: "", author: a });
+  cur = { id: null, rev: null, last: "" };
+  etat("");
+};
+function apply(j) {
+  var _a, _b;
+  if (j.v !== 1 || !Array.isArray(j.parcels) || !CRS[j.crs]) throw new Error("format");
+  const ph = (j.photos || []).filter((p) => /^data:image\//.test(p.src));
+  crs = j.crs;
+  Object.assign(S, { project: j.project, addr: j.addr, parcels: j.parcels, photos: ph, rules: j.rules, regl: j.regl || null, auto: j.auto || {} });
+  if (S.rules.t_hau) {
+    S.rules.t_ht = S.rules.t_ht || S.rules.t_hau;
+    delete S.rules.t_hau;
+  }
+  if (HFL.includes((_a = S.auto.h) == null ? void 0 : _a.lab)) {
+    S.rules.hf = S.rules.h;
+    S.auto.hf = S.auto.h;
+    delete S.auto.h;
+    S.rules.h = "";
+  }
+  (_b = document.activeElement) == null ? void 0 : _b.blur();
+}
+async function openEtu(id) {
+  if (id === cur.id) {
+    $("etu").close();
+    return;
+  }
+  if (!await flush() && !confirm("L'étude affichée n'a pas pu être sauvegardée. L'abandonner ?")) return;
+  try {
+    const r = await etu.get(id);
+    if (!r.data) throw new Error("absente");
+    apply(JSON.parse(r.data));
+    cur = { id, rev: r.meta.rev, last: r.data };
+    etat("Étude reprise");
+    $("qA").value = "";
+    $("etu").close();
+    changed(true);
+  } catch (e) {
+    console.error(e);
+    toast("Cette étude n'a pas pu être ouverte.");
+  }
+}
+async function openFile(txt) {
+  const j = JSON.parse(txt);
+  if (j.v !== 1 || !Array.isArray(j.parcels) || !CRS[j.crs]) throw 0;
+  if (!await flush() && !confirm("L'étude affichée n'a pas pu être sauvegardée. L'abandonner ?")) return;
+  let same = null;
+  try {
+    const key = j.parcels.map((p) => p.id).sort().join();
+    for (const m of (await etu.list()).filter((m2) => m2.key === key)) {
+      const r = await etu.get(m.id);
+      if (r.data === txt) {
+        same = r;
+        break;
+      }
+    }
+  } catch (e) {
+  }
+  apply(j);
+  cur = same ? { id: same.meta.id, rev: same.meta.rev, last: txt } : { id: null, rev: null, last: "" };
+  etat(same ? "Étude reprise" : "");
+  $("etu").close();
+  changed(true);
+  sched();
+}
+const quand = (d) => {
+  const x = new Date(d), j = /* @__PURE__ */ new Date();
+  const h = x.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  j.setHours(0, 0, 0, 0);
+  return x >= j ? "aujourd'hui à " + h : x >= j - 864e5 ? "hier à " + h : x.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+};
+const ligne = (m, full) => `<li><button class="et" data-eo="${esc(m.id)}"><b>${esc((m.num ? m.num + " – " : "") + m.name)}</b>${m.id === cur.id ? ' <span class="okc">(affichée)</span>' : ""}<span class="mut">${esc([m.addr || (m.name.includes(m.com) ? "" : m.com), m.refs, nf(m.surf) + " m²", m.pho ? m.pho + " photo" + (m.pho > 1 ? "s" : "") : ""].filter(Boolean).join(" · "))}<br>Modifiée ${esc(quand(m.date))}</span></button>${full ? `<button class="sm" data-ef="${esc(m.id)}">Fichier</button><button class="sm" data-ed="${esc(m.id)}">Supprimer</button>` : ""}</li>`;
+let etL = [];
+const etuUI = () => {
+  const q = nrm($("etQ").value.trim()), l = etL.filter((m) => !q || nrm([m.num, m.name, m.addr, m.com, m.refs].join(" ")).includes(q));
+  $("etQ").hidden = etL.length < 8;
+  $("etL").innerHTML = l.map((m) => ligne(m, true)).join("") || `<li class="mut">${etL.length ? "Aucune étude ne correspond." : "Aucune étude pour l'instant. Chaque terrain recherché apparaîtra ici."}</li>`;
+};
+async function etuShow() {
+  await flush();
+  $("etQ").value = "";
+  try {
+    etL = await etu.list();
+    etuUI();
+  } catch (e) {
+    etL = [];
+    $("etQ").hidden = true;
+    $("etL").innerHTML = '<li class="err">Ce navigateur ne permet pas la sauvegarde automatique (navigation privée ?). Utilisez « Enregistrer » et « Ouvrir ».</li>';
+  }
+  if (!$("etu").open) $("etu").showModal();
+}
+async function recents() {
+  let l = [];
+  try {
+    l = await etu.list();
+  } catch (e2) {
+  }
+  const e = $("rec");
+  if (e && !S.parcels.length) e.innerHTML = l.length ? `<h2>Reprendre une étude</h2><ul class="etl">${l.slice(0, 5).map((m) => ligne(m)).join("")}</ul>${l.length > 5 ? '<button data-em="1">Toutes mes études</button>' : ""}` : "";
+}
+document.addEventListener("click", async (e) => {
+  var _a, _b;
+  const b = (_b = (_a = e.target).closest) == null ? void 0 : _b.call(_a, "[data-eo],[data-ef],[data-ed],[data-em]");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.em) return etuShow();
+  if (d.eo) return openEtu(d.eo);
+  try {
+    if (d.ef) {
+      const r = await etu.get(d.ef);
+      if (r.data) save(r.data, fname((r.meta.num ? r.meta.num + "_" : "") + r.meta.name) + ".json", "application/json");
+    }
+    if (d.ed) {
+      const m = etL.find((x) => x.id === d.ed);
+      if (!confirm("Supprimer définitivement l'étude « " + m.name + " » de cet appareil ?")) return;
+      clearTimeout(savT);
+      await savP;
+      await etu.del(d.ed);
+      if (cur.id === d.ed) {
+        newSite();
+        S.parcels = [];
+        S.addr = null;
+        changed();
+      }
+      etL = await etu.list();
+      etuUI();
+      recents();
+    }
+  } catch (x) {
+    toast("Action impossible : " + ((x == null ? void 0 : x.message) || "erreur"));
+  }
+});
+$("bEtu").onclick = etuShow;
+$("etX").onclick = () => $("etu").close();
+$("etQ").oninput = etuUI;
+$("etN").onclick = async () => {
+  if (!await flush() && !confirm("L'étude affichée n'a pas pu être sauvegardée. L'abandonner ?")) return;
+  newSite();
+  S.parcels = [];
+  S.addr = null;
+  $("qA").value = "";
+  changed();
+  $("etu").close();
+  msg("Saisissez l'adresse ou la parcelle du nouveau terrain.");
+  $("qA").focus();
+};
 render();
+recents();
 window.acdmOk = true;
 if (/n'a pas pu démarrer/.test($("blk").textContent)) $("blk").hidden = true;
 </script>

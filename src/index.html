@@ -3,8 +3,8 @@
 <title>ACDM Architecture – Études de faisabilité</title>
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1d2126"><!--WEB-->
 <style>/*CSS*/</style></head><body>
-<header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span>
-<button id="bOpen">Ouvrir</button><button id="bSave">Enregistrer</button><button id="bCfg">Réglages</button></header>
+<header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span><span id="sav" role="status"></span>
+<button id="bEtu">Mes études</button><button id="bOpen" title="Ouvrir un fichier d'étude">Ouvrir</button><button id="bSave" title="Enregistrer l'étude dans un fichier">Enregistrer</button><button id="bCfg">Réglages</button></header>
 <aside>
 <div class="search">
  <div class="seg"><button id="mA" class="on">Adresse</button><button id="mP">N° de parcelle</button></div>
@@ -24,6 +24,9 @@
 <p class="mut">La clé reste enregistrée dans ce navigateur. Sans clé, le logiciel ouvre Street View dans un onglet et vous collez vos captures.</p>
 <p><label>Logo de l'agence (cartouche des planches)<input type="file" id="cL" accept="image/png,image/jpeg"></label></p>
 <div class="row"><button id="cX">Retirer le logo</button><button id="cOK" class="pri">Fermer</button></div></dialog>
+<dialog id="etu"><div class="eh"><h2>Mes études</h2><button id="etN">Nouvelle étude</button><button id="etX" class="pri">Fermer</button></div>
+<p class="mut">Chaque étude est sauvegardée automatiquement dans ce navigateur, sur cet appareil uniquement. Pour l'archiver ou la reprendre ailleurs, téléchargez son fichier.</p>
+<input id="etQ" placeholder="Rechercher une étude" aria-label="Rechercher une étude" hidden><ul id="etL" class="etl"></ul></dialog>
 <div id="vw" hidden role="dialog" aria-label="Planche"><div class="vb"><button id="vR">← Retour</button><b id="vT"></b><span class="sp"></span><button id="vM" aria-label="Réduire">−</button><button id="vP" aria-label="Agrandir">+</button><button id="vD">Télécharger</button></div><div id="vC"></div></div>
 <input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
 <script>window.onerror=function(m,f,l){var w=document.getElementById("why");if(w&&!window.acdmOk)w.textContent=" Détail technique : "+m+" (ligne "+l+"). Navigateur : "+navigator.userAgent}</script>
