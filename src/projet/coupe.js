@@ -7,7 +7,7 @@ const zTN=p=>S.topo?bil(S.topo.g,T.G(p)):NaN;
 function assise(e){const Z=[];for(const q of parts(e)){const n=Math.max(2,Math.round(q.w)),m=Math.max(2,Math.round(q.d));for(let i=0;i<n;i++)for(let j=0;j<m;j++){const z=zTN(glo(q,(i+.5)/n*q.w-q.w/2,(j+.5)/m*q.d-q.d/2));if(isFinite(z))Z.push(z)}}if(!Z.length)return null;
  const moy=Z.reduce((a,b)=>a+b,0)/Z.length,z0=Math.round((moy+(e.dz||0))*20)/20,ss=e.t==='col'?val(HP.ss,0):0,pf=z0-PLATE-ss*SOUS,A=empE(e)/Z.length,B=foot(e).map(zTN).filter(isFinite),min=Math.min(...Z,...B),max=Math.max(...Z,...B);let deb=0,rem=0;for(const z of Z)z>pf?deb+=(z-pf)*A:rem+=(pf-z)*A;
  return{z0,moy,min,max,ss,pf,deb,rem,aval:z0-min,amont:max-z0}}
-const faite=(e,he=hBat(e,HP),hm=val(R().h))=>Math.max(he,Math.min(he+(e.c?val(HP.hc,3):porteeT(e)/2*.58),hm??1/0));
+const faite=e=>hTot(e,HP,val(R().h));
 // ---- tracé : la ligne choisie sur le plan, sinon celle qui coupe le plus de bâtiments en travers du faîtage
 const croise=(a,b,p,q)=>{const x=b[0]-a[0],y=b[1]-a[1],u=q[0]-p[0],v=q[1]-p[1],D=x*v-y*u;if(Math.abs(D)<1e-9)return null;const t=((p[0]-a[0])*v-(p[1]-a[1])*u)/D,w=((p[0]-a[0])*y-(p[1]-a[1])*x)/D;return w>=0&&w<=1?t:null};
 function traverse(p,d,m=6){const b=[p[0]+d[0],p[1]+d[1]],t=T.E.map(e=>croise(p,b,e.a,e.b)).filter(v=>v!=null);if(t.length<2)return null;const at=v=>[p[0]+d[0]*v,p[1]+d[1]*v];return[at(Math.min(...t)-m),at(Math.max(...t)+m)]}
