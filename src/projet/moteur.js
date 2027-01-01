@@ -4,8 +4,8 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:19,or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
- fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40],[8.9,40],[11.4,20],[0,0]],
+ ver:20,or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40,38,42],[8.9,40,57,63],[11.4,20,70,90],[0,0]],
  ni:2,gm:2,gr:3,ec:3,fr:5.5,ja:8,jn:5,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
  mi:[[84.63,5.65,100,10.15],[75,6,0,''],[110,7,0,'']],
@@ -101,63 +101,74 @@ const nvU=(e,h)=>e.n+(e.c?fracT(e,h):0);
 const shabE=(e,h)=>e.t==='col'?etages(e,h).shab:e.sh?e.sh*nvU(e,h):sdpE(e,h)*val(e.t==='col'?h.ks:h.ksi,92)/100;
 const sdpE=(e,h)=>e.sh?e.sh*nvU(e,h)/(val(h.ksi,93)/100):empE(e)*nvU(e,h)*val(e.t==='col'?h.kp:h.kpi,85)/100;
 // ---- plans d'étage des immeubles : couloir central, logements de part et d'autre, un noyau (hall, escalier, ascenseur) en façade d'entrée
-// h.ty : largeur entre murs séparatifs et part visée des T1 à T5 ; seuls les T2, T3 et T4 sont utilisés
-const MUR=.2,COUL=1.6,NOYAU=5,HALL=2.2,CLOI=.95,M2V=1.5,DEG=.45,PORTES=1.3; // PORTES : couloir gardé au droit des deux logements d'angle pour leurs entrées
-const typeC=m=>m<30?'cel':m<50?'T2':m<66?'T3':'T4'; // // DEG : dégagement par m² de places vélos
-const LT=[0,6.4,8.9,11.4],larg=h=>[1,2,3].map(i=>Math.max(3,val(h.ty[i]?.[0],LT[i])||LT[i])),pars=h=>{const p=[1,2,3].map(i=>Math.max(0,+h.ty[i]?.[1]||0));return p.some(v=>v)?p:[1,1,1]};
-const moy=h=>{const L=larg(h),p=pars(h),t=p[0]+p[1]+p[2];return L.reduce((a,l,i)=>a+l*p[i],0)/t*6.8*CLOI};
-// toutes les suites de logements qui remplissent une longueur L, sans place pour un de plus
-function suites(L,h,k=1){const W=larg(h),p=pars(h),o=[],mi=Math.min(...W.filter((_,i)=>p[i]>0));for(let a=0;a<(p[0]?12:1);a++)for(let b=0;b<(p[1]?12:1);b++)for(let c=0;c<(p[2]?12:1);c++){const n=a+b+c,l=a*W[0]+b*W[1]+c*W[2]+MUR*(k?Math.max(0,n-1):n);if(n&&l<=L+1e-6&&L-l<mi+MUR)o.push({q:[a,b,c],n,j:L-l})}return o.length?o:[{q:[0,0,0],n:0,j:Math.max(0,L)}]}
-// longueurs d'immeuble qui tombent juste
-const memL=new Map;function longueurs(h){const k=JSON.stringify([h.ty]);if(memL.has(k))return memL.get(k);const W=larg(h),p=pars(h),S=new Set;for(let a=0;a<(p[0]?9:1);a++)for(let b=0;b<(p[1]?9:1);b++)for(let c=0;c<(p[2]?9:1);c++){const n=a+b+c;if(n>1)S.add(Math.round((a*W[0]+b*W[1]+c*W[2]+MUR*(n+1))*100)/100)}const l=[...S].sort((a,b)=>b-a);memL.set(k,l);return l}
-// cale un immeuble sur une longueur juste, sans dépasser q logements
-function cale(e,h,q=1/0){if(enL(e))return logE(e,h)<=q?e:null;const w0=e.w;let vu=0,b=null,l0=0;for(const l of longueurs(h)){if(l>w0+1e-6||l<15)continue;vu=1;if(l0&&l0-l>2.6)break;e.w=l;const E=etages(e,h);if(E.n>q)continue;l0=l0||l;const s=E.sc+(w0-l)*.03;if(!b||s<b.s-1e-9)b={s,l}}if(b){e.w=b.l;return e}e.w=w0;return!vu&&logE(e,h)<=q?e:null}
+const MUR=.2,COUL=1.6,NOYAU=2.8,HALL=2.2,CLOI=.95,M2V=1.5,DEG=.45,PORTES=1.3; // NOYAU : cage d'escalier de 2,80 x 2,80 m contre la façade, ascenseur devant ; PORTES : couloir gardé au droit des logements d'angle ; DEG : dégagement par m² de places vélos
+// h.ty : par type, largeur minimale entre séparatifs, part visée, surface minimale et maximale
+const LT=[[],[6.4,40,38,42],[8.9,40,57,63],[11.4,20,70,90]],larg=h=>[1,2,3].map(i=>Math.max(3,val(h.ty[i]?.[0],LT[i][0])||LT[i][0])),surfT=h=>[1,2,3].map(i=>{const a=val(h.ty[i]?.[2],LT[i][2])||LT[i][2],b=val(h.ty[i]?.[3],LT[i][3])||LT[i][3];return[a,Math.max(a,b)]}),pars=h=>{const p=[1,2,3].map(i=>Math.max(0,+h.ty[i]?.[1]||0));return p.some(v=>v)?p:[1,1,1]};
+const moy=h=>{const S=surfT(h),p=pars(h),t=p[0]+p[1]+p[2];return S.reduce((a,s,i)=>a+(s[0]+s[1])/2*p[i],0)/t};
+// cale un immeuble sur la longueur, à 10 cm près, où les surfaces tombent le mieux, sans dépasser q logements
+function cale(e,h,q=1/0){if(enL(e))return logE(e,h)<=q?e:null;const w0=e.w;let b=null,l0=0;for(let l=Math.floor(w0*10+1e-6)/10;l>=15;l=Math.round((l-.3)*10)/10){if(l0&&l0-l>2.6)break;e.w=l;const E=etages(e,h);if(E.n>q)continue;l0=l0||l;const s=E.sc+(w0-l)*.04;if(!b||s<b.s-1e-9)b={s,l}}if(b){e.w=b.l;return e}e.w=w0;return w0<15&&logE(e,h)<=q?e:null}
+// immeuble en L : chaque aile est raccourcie de 2,40 m au plus pour que les surfaces tombent juste, sans sortir de l'emprise trouvée
+const memCL=new Map;
+function caleL(e,h){const k=JSON.stringify([e.w,e.b,e.d,e.n,!!e.c,h.ty,h.kc,h.toc,e.c?penteE(e,h).toFixed(2):0]);let r=memCL.get(k);if(!r){for(let i=0;i<7;i++)for(let j=0;j<7;j++){const w=Math.round((e.w-i*.4)*10)/10,b=Math.round((e.b-j*.4)*10)/10,s=etages({...e,w,b,s:1},h).sc+(i+j)*.4*.04;if(!r||s<r.sc-1e-9)r={sc:s,w,b}}memCL.set(k,r)}const p=glo(e,(e.s||1)*(e.w-r.w)/2,0);return{...e,x:p[0],y:p[1],w:r.w,b:r.b}}
 const velosT=t=>t==='T2'?1:2,pouM2=n=>Math.max(8,4+n*.5);
 const memE=new Map;
-// niveaux d'un immeuble : pièces {k, r:[u0,v0,u1,v1], m} avec v positif côté hall ; n logements, ty par type, shab, places de vélos
+// niveaux d'un immeuble : pièces {k, r:[u0,v0,u1,v1], m} avec v positif côté hall ; n logements, ty par type, shab, places de vélos.
+// Chaque niveau est composé pour lui-même autour d'un noyau commun : les surfaces passent d'abord, puis le nombre de logements et la répartition.
 function etages(e,h){const L=enL(e),AT=plat(e,h)&&!!e.c,cle=JSON.stringify([e.w,e.d,L?e.b:0,L?e.s||1:1,e.n,!!e.c,h.ty,h.kc,AT,e.c&&!AT?penteE(e,h).toFixed(2):0]);if(memE.has(cle))return memE.get(cle);
- const{w,d}=e,sg=L?e.s||1:1,W=larg(h),pa=pars(h),pt=pa[0]+pa[1]+pa[2],p2=(d-2*MUR-2*MUR-COUL)/2,simple=!L&&p2<4.6,p=Math.max(2,simple?d-3*MUR-COUL:p2),up=e.n-1,kc=AT?1:isN(h.kc)?+h.kc/100:Math.max(0,Math.min(1,(p-perduT(e,h)+MUR)/p));
- // travées : at(x0,x1) donne le rectangle d'une pièce entre deux abscisses de la travée
- const B=[{noy:1,L:w-2*MUR,at:(a,b)=>[-w/2+MUR+a,d/2-MUR-p,-w/2+MUR+b,d/2-MUR]}];
- if(!simple)B.push({L:L?w-d-MUR:w-2*MUR,at:(a,b)=>[-w/2+MUR+a,-d/2+MUR,-w/2+MUR+b,-d/2+MUR+p]});
- if(L){const v0=-COUL/2-MUR;B.push({fin:1,L:e.b-d/2-COUL/2-2*MUR,at:(a,b)=>[w/2-MUR-p,v0-b,w/2-MUR,v0-a]},{fin:1,L:e.b-d-MUR,at:(a,b)=>[w/2-d+MUR,-d/2-b,w/2-d+MUR+p,-d/2-a]})}
- const ch=B.map(b=>{let l=b.noy?suites(b.L-NOYAU,h,0):suites(b.L,h);return L?l.sort((x,y)=>x.j-y.j).slice(0,5):l});
- // ordre des logements d'une travée : les grands aux extrémités, les petits près du noyau
- const range=(b,c)=>{const l=[];c.q.forEach((n,i)=>{for(let k=0;k<n;k++)l.unshift(i)});const G=[],D=[];let a=0,z=0;if(b.fin)return{G:l.reverse(),D:[]};for(const i of l){if(a<=z){G.push(i);a+=W[i]}else{D.push(i);z+=W[i]}}return{G,D}};
- const T=i=>'T'+(i+2),som=l=>l.reduce((s,i)=>s+W[i],0)+MUR*Math.max(0,l.length-1);
- // combles : travées regroupées jusqu'à une surface habitable suffisante sous toiture
- // en attique, la travée perd le retrait en façade, et aussi en pignon pour ses logements d'extrémité (a : premier, z : dernier)
- const combles=(l,a,z)=>{const g=[];let c=[];const m=x=>(som(x.map(i=>i[0]))-(AT?RETRAIT*x.reduce((s,i)=>s+i[1],0):0))*(p-(AT?RETRAIT:0))*CLOI*kc;l.forEach((i,k)=>{c.push([i,(a&&!k?1:0)+(z&&k===l.length-1?1:0)]);if(m(c)>=34){g.push(c);c=[]}});if(c.length){if(g.length)g[g.length-1].push(...c);else g.push(c)}return g.map(x=>({l:x.map(i=>i[0]),k:typeC(m(x))}))};
- let best=null;const essai=S=>{const O=S.map((c,i)=>range(B[i],c)),nb=[0,0,0],add=(k,n=1)=>{if(k!=='cel')nb[+k[1]-2]+=n},cote=O.map(o=>[o.G,o.D]);S.forEach(c=>c.q.forEach((n,i)=>nb[i]+=n*e.n));let CB=null;if(e.c){CB=O.map((o,i)=>B[i].noy?[combles(o.G,1,0),combles(o.D,1,0)]:[combles([...o.G,...[...o.D].reverse()],!B[i].fin,!L||B[i].fin),[]]);for(const c of CB)for(const l of c)for(const g of l)add(g.k)}
-  // rez-de-chaussée : travées voisines du noyau prises pour les locaux, selon les besoins de l'immeuble
-  const G=[...O[0].G].reverse(),D=[...O[0].D].reverse();let R=null;for(let a=0;a<=G.length;a++)for(let z=0;z<=D.length;z++){if(!a&&!z)continue;for(const ex of pa[0]?[1,0]:[0]){const q=[...nb];q[0]+=ex;for(const i of[...G.slice(0,a),...D.slice(0,z)])q[i]--;const n=q[0]+q[1]+q[2],ve=q[0]+2*(q[1]+q[2]),V=ve*M2V*(1+DEG),lp=Math.max(2,pouM2(n)/p),x=som(G.slice(0,a)),y=som(D.slice(0,z));let pl=null,xe='';const lv=Math.max(2.5,V/p),W0=W[0]+MUR;if(!a||!z){if(x+y-lp-MUR>=lv+(ex?W0:0)-1e-6)pl=a?'g':'d'}else for(const[k,A,Z]of[['vp',x,y],['pv',y,x]])if(!pl&&A>=lv-1e-6&&Z>=lp-1e-6){if(!ex)pl=k;else if(Z-lp>=W0){pl=k;xe='b'}else if(A-lv>=W0){pl=k;xe='v'}}if(ex&&!pl)continue;const o={a,z,q,n,ve,lp,pl,ex,xe,lv,m:x+y};if(!R||!!o.pl>!!R.pl||!!o.pl===!!R.pl&&(o.pl?o.n>R.n||o.n===R.n&&o.m<R.m:o.m>R.m))R=o}}
-  if(!R)R={a:0,z:0,q:nb,n:nb[0]+nb[1]+nb[2],ve:nb[0]+2*(nb[1]+nb[2]),lp:2,pl:null,m:0};
-  const n=R.n,dev=n?R.q.reduce((s,v,i)=>s+Math.abs(v/n-pa[i]/pt),0):3,per=S.reduce((s,c,i)=>s+(B[i].noy?Math.max(0,c.j-3)+Math.max(0,c.j)*.15:c.j),0)/B.reduce((s,b)=>s+b.L,0),sc=dev+12*per+(R.pl?0:2)-n*.004;if(!best||sc<best.sc-1e-9)best={sc,S,O,CB,R}};
- const boucle=(i,S)=>{if(i===ch.length)return essai(S);for(const c of ch[i])boucle(i+1,[...S,c])};boucle(0,[]);
+ const{w,d}=e,sg=L?e.s||1:1,W=larg(h),SU=surfT(h),pa=pars(h),pt=pa[0]+pa[1]+pa[2],p2=(d-4*MUR-COUL)/2,simple=!L&&p2<4.6,p=Math.max(2,simple?d-3*MUR-COUL:p2),up=e.n-1,kc=AT?1:isN(h.kc)?+h.kc/100:Math.max(0,Math.min(1,(p-perduT(e,h)+MUR)/p)),HE=simple?COUL+MUR:COUL/2+MUR/2;
+ // travées d'un niveau en retrait de i m : longueur, et rectangle d'une pièce entre deux abscisses
+ const trav=i=>{const B={A:{L:w-2*MUR-2*i,at:(a,b)=>[-w/2+MUR+i+a,d/2-MUR-p,-w/2+MUR+i+b,d/2-MUR-i]}};
+  if(!simple)B.O={L:L?w-d-MUR-i:w-2*MUR-2*i,at:(a,b)=>[-w/2+MUR+i+a,-d/2+MUR+i,-w/2+MUR+i+b,-d/2+MUR+p]};
+  if(L){const v0=-COUL/2-MUR;B.F={L:e.b-d/2-COUL/2-2*MUR-i,at:(a,b)=>[w/2-MUR-p,v0-b,w/2-MUR-i,v0-a]};B.G={L:e.b-d-MUR-i,at:(a,b)=>[w/2-d+MUR+i,-d/2-b,w/2-d+MUR+p,-d/2-a]}}return B};
+ const NIV={etage:{i:0,k:1},rdc:{i:0,k:1},comb:{i:AT?RETRAIT:0,k:kc}};
+ for(const t in NIV){const q=NIV[t];q.B=trav(q.i);q.p=p-q.i;q.pk=Math.max(.5,q.p*q.k);q.mem=new Map;
+  // prolongements possibles des logements d'angle au bout du couloir
+  const X=[0];for(const i of[0,1,2])for(const a of[SU[i][0],SU[i][1]]){const l=Math.max(W[i],(a/CLOI+HE*(MUR+PORTES))/(q.pk+HE));if((l*q.pk+(l-MUR-PORTES)*HE)*CLOI<=SU[i][1]+.01)X.push(l-MUR-PORTES);const y=(SU[i][1]/CLOI-W[i]*q.pk)/HE;if(y>=1.5&&y<W[i]-MUR-PORTES)X.push(y-.01)}
+  X.sort((a,b)=>a-b);q.X=X.filter((x,i)=>!i||x-X[i-1]>.5).slice(0,L?5:7)}
+ // un couloir qui irait jusqu'au pignon n'est admis qu'en dernier recours
+ const FX=x=>x?-.03*x:1.2;
+ // remplit une longueur ; a et z : bouts côté pignon {x : prolongement, l : le logement doit couvrir le prolongement et la porte} ; jeu : un reste est admis (locaux du rez-de-chaussée)
+ const rempli=(q,len,a,z,jeu,nb)=>{const c=[len.toFixed(2),a&&a.x.toFixed(2),a&&a.l,z&&z.x.toFixed(2),z&&z.l,jeu].join('|');if(q.mem.has(c))return q.mem.get(c);const R=new Map,bo=(i,A,Z)=>{const s=((A?A.x:0)+(Z?Z.x:0))*HE;return[Math.max(W[i],A&&A.l&&A.x?A.x+MUR+PORTES:0,Z&&Z.l&&Z.x?Z.x+MUR+PORTES:0,(SU[i][0]/CLOI-s)/q.pk),(SU[i][1]/CLOI-s)/q.pk]};
+  const note=(k,lo,hi,A)=>{const n=k.length,g=len-MUR*(n-1),ho=g<lo-1e-6?1/0:g>hi+1e-6&&!jeu?g-hi:0;if(ho===1/0)return;const re=jeu?Math.max(0,g-hi):0,s=ho*3+re*.1,cl=[0,0,0];for(const i of k)cl[i]++;const K=cl.join();if(!R.has(K)||R.get(K).s>s)R.set(K,{q:cl,k,s,ho,re,b:A,g:g-re-ho})};
+  for(let x=0;x<7;x++)for(let y=0;y<5;y++)for(let t=0;t<4;t++){const n=x+y+t,nb=[x,y,t];if(!n||x*W[0]+y*W[1]+t*W[2]+MUR*(n-1)>len+1e-6||nb.some((v,i)=>v&&!pa[i]))continue;
+   for(const i of[0,1,2]){if(!nb[i])continue;if(n===1){const b=bo(i,a,z);if(b[0]<=b[1]+1e-6)note([i],b[0],b[1],[b]);continue}for(const j of z?[0,1,2]:[-1]){const r=[...nb];r[i]--;if(j>=0){if(!r[j])continue;r[j]--}const k=[i],b=[bo(i,a,null)];for(const m of[2,1,0])for(let v=0;v<r[m];v++){k.push(m);b.push(bo(m))}if(j>=0){k.push(j);b.push(bo(j,null,z))}if(b.some(v=>v[0]>v[1]+1e-6))continue;note(k,b.reduce((s,v)=>s+v[0],0),b.reduce((s,v)=>s+v[1],0),b)}}}
+  let l=[...R.values()].sort((u,v)=>u.s-v.s);if(l.some(o=>!o.ho))l=l.filter(o=>!o.ho);l=l.slice(0,L?3:6);if(jeu&&!(a&&a.x)&&!(z&&z.x))l.push({q:[0,0,0],k:[],b:[],s:Math.max(0,len)*.12,ho:0,re:Math.max(0,len),g:0});
+  if(!l.length)l=[{q:[0,0,0],k:[],b:[],s:4+Math.max(0,len)*.5,ho:0,re:Math.max(0,len),g:0,vide:1}];q.mem.set(c,l);return l};
+ const memN=new Map,notN=(x,y,z)=>{const k=x*400+y*20+z;let v=memN.get(k);if(v==null){const n=x+y+z;v=n?.5*(Math.abs(x/n-pa[0]/pt)+Math.abs(y/n-pa[1]/pt)+Math.abs(z/n-pa[2]/pt))-.12*n:2;memN.set(k,v)}return v};
+ // meilleure composition d'un niveau pour un noyau placé en c ; G et D : longueurs laissées aux logements de part et d'autre
+ const bout=(x,l=1)=>({x,l}),compose=(q,lg,ld,jeu)=>{let m=null;const X=q.X,ok=x=>!x||q.p>=x+MUR+PORTES;
+  for(const xl of X)for(const xr of X){if(L&&!ok(xr))continue;const a=rempli(q,lg,bout(xl),null,jeu),z=rempli(q,ld,null,bout(xr),jeu);if(!L){const o=simple?[{q:[0,0,0],s:0}]:rempli(q,q.B.O.L,bout(xl),bout(xr));for(const u of a)for(const v of z)for(const t of o){const s=u.s+v.s+t.s+FX(xl)+FX(xr)+notN(u.q[0]+v.q[0]+t.q[0],u.q[1]+v.q[1]+t.q[1],u.q[2]+v.q[2]+t.q[2]);if(!m||s<m.s-1e-9)m={s,A:u,Z:v,O:simple?null:t,xl,xr}}}
+   else for(const xw of X){const o=rempli(q,q.B.O.L,bout(xl),null),f=rempli(q,q.B.F.L,bout(xr,0),bout(xw)),g=rempli(q,q.B.G.L,null,bout(xw));for(const u of a)for(const v of z){const x=u.q[0]+v.q[0],y=u.q[1]+v.q[1],r=u.q[2]+v.q[2],s0=u.s+v.s+FX(xl)+FX(xr)+FX(xw);if(m&&s0-2>m.s)continue;for(const t of o)for(const i of f)for(const j of g){const s=s0+t.s+i.s+j.s+notN(x+t.q[0]+i.q[0]+j.q[0],y+t.q[1]+i.q[1]+j.q[1],r+t.q[2]+i.q[2]+j.q[2]);if(!m||s<m.s-1e-9)m={s,A:u,Z:v,O:t,F:i,G:j,xl,xr,xw}}}}}
+  return m},veloQ=m=>{let v=0;for(const o of[m.A,m.Z,m.O,m.F,m.G])if(o)v+=o.q[0]+2*(o.q[1]+o.q[2]);return v},nbQ=m=>{let v=0;for(const o of[m.A,m.Z,m.O,m.F,m.G])if(o)v+=o.q[0]+o.q[1]+o.q[2];return v};
+ const LA=NIV.rdc.B.A.L,C0=[];for(let c=W[0]+MUR;c<=(L?LA-W[0]-NOYAU-MUR:(LA-NOYAU)/2+.01);c+=L?.6:.3)C0.push(Math.round(c*100)/100);if(!C0.length)C0.push(Math.max(.5,(LA-NOYAU)/2));
+ let K=C0.map(c=>{const o={c,s:0,ve:0,n:0};for(const t of[...(up>0?['etage']:[]),...(e.c?['comb']:[])]){const q=NIV[t],m=compose(q,c-q.i-MUR,LA-c-NOYAU-MUR-q.i),f=t==='etage'?up:1;o[t]=m;o.s+=m.s*f;o.ve+=veloQ(m)*f;o.n+=nbQ(m)*f}return o}).sort((a,b)=>a.s-b.s);
+ // rez-de-chaussée : hall contre le noyau, locaux à la suite, d'un côté ou des deux
+ let best=null;const q0=NIV.rdc;for(const o of K.slice(0,up>0||e.c?6:60)){let fait=null;for(let dv=L?8:5;dv<=(L?20:13);dv++){const ve=o.ve+dv,lv=Math.max(2.5,ve*M2V*(1+DEG)/p),lp=Math.max(2,pouM2(o.n+nbQ(fait?.m||{A:{q:[0,8,0]}}))/p);let b=null;
+    for(const hs of[0,1])for(const vs of[0,1])for(const bs of[0,1]){const pris=[0,0];pris[hs]+=HALL+MUR;pris[vs]+=lv+MUR;pris[bs]+=lp+MUR;const lg=o.c-MUR-pris[0],ld=LA-o.c-NOYAU-MUR-pris[1];if(lg<-1e-6||ld<-1e-6)continue;const m=compose(q0,lg,ld,1);if(m&&(!b||m.s<b.m.s))b={m,hs,vs,bs,lv,lp,ve}}
+    if(!b)break;if(veloQ(b.m)<=dv&&(!fait||b.m.s<fait.m.s))fait=b}
+   if(!fait)continue;const s=(o.s+fait.m.s)/(up+1+(e.c?1:0));if(!best||s<best.s)best={...o,s,r:fait}}
+ if(!best){const o=K[0];best={...o,s:o.s+3,r:null}}
  // mise en place
- const{S,O,CB,R}=best,niv=[],mis=(k,b,a,z)=>{let q=b.at(a,z);if(sg<0)q=[-q[2],q[1],-q[0],q[3]];return{k,r:q,m:(q[2]-q[0])*(q[3]-q[1])}},rect=(k,q)=>{if(sg<0)q=[-q[2],q[1],-q[0],q[3]];return{k,r:q,m:(q[2]-q[0])*(q[3]-q[1])}};
- // noyau : le jeu de la travée lui revient jusqu'à 2,40 m, le reste élargit les logements
- const jn=S[0].j,nn=S[0].n,cn=nn?Math.min(jn,3):jn,LN=NOYAU+cn,sup=nn?(jn-cn)/nn:0,hl=Math.min(3,HALL+cn/2);let uH=0;
- const etage=t=>{const C=[];B.forEach((b,i)=>{const o=O[i],x=b.noy?sup:S[i].n?S[i].j/S[i].n:0,cel=(k,l)=>({k,w:som(l)+x*l.length}),un=l=>l.map(j=>cel(T(j),[j]));
-   if(!b.noy){const l=[...o.G,...[...o.D].reverse()],q=t==='comb'?CB[i][0].map(g=>cel(g.k,g.l)):un(l);let a=0;if(!q.length&&b.L>.5)C.push(mis('cel',b,0,b.L));for(const c of q){C.push(mis(c.k,b,a,a+c.w));a+=c.w+MUR}return}
-   let g,z;if(t==='comb'){g=CB[0][0].map(q=>cel(q.k,q.l));z=CB[0][1].map(q=>cel(q.k,q.l)).reverse()}else{g=un(o.G);z=un([...o.D].reverse());
-    if(t==='rdc'){const loc=(l,k)=>l.length?l.reduce((s,c)=>s+c.w,0)+MUR*(l.length-1):0,pg=g.splice(g.length-R.a,R.a),pz=z.splice(0,R.z),X=loc(pg),Y=loc(pz),deb=(m,l0,k,suite)=>{const r=m-l0-MUR;return r<1?[{k,w:m}]:[{k,w:l0},...suite(r)]},T2=r=>[{k:'T2',w:r}],velo=(m,ex)=>ex?deb(m,R.lv,'velo',T2):[{k:'velo',w:m}],bac=(m,ex)=>deb(m,R.lp,'bac',r=>ex?T2(r):[{k:'tec',w:r}]);let G2=[],D2=[];if(X&&Y){const ve=m=>velo(m,R.xe==='v'),ba=m=>bac(m,R.xe==='b'),vg=R.pl!=='pv';G2=vg?ve(X):ba(X);D2=vg?ba(Y):ve(Y)}else if(X||Y){const l=deb(X||Y,R.lp,'bac',r=>velo(r,R.ex));X?G2=l:D2=l}g.push(...G2.reverse());z.unshift(...D2)}}
-   let a=0;for(const c of g){C.push(mis(c.k,b,a,a+c.w));a+=c.w+MUR}
-   C.push(mis(t==='rdc'?'hall':'pal',b,a,a+hl),mis('esc',b,a+hl+MUR,a+LN));uH=sg*(-w/2+MUR+a+hl/2);a+=LN+MUR;for(const c of z){C.push(mis(c.k,b,a,a+c.w));a+=c.w+MUR}});
-  if(simple)C.push(rect('circ',[-w/2+MUR,-d/2+MUR,w/2-MUR,-d/2+MUR+COUL]));else C.push(rect('circ',[-w/2+MUR,-COUL/2,w/2-MUR,COUL/2]));
-  if(L)C.push(rect('circ',[w/2-d/2-COUL/2,d/2-e.b+MUR,w/2-d/2+COUL/2,-COUL/2]),rect('cel',[w/2-d+MUR,-d/2+MUR,w/2-d+MUR+p,-COUL/2-MUR]));
-  // attique : tout le niveau est ramené en retrait des façades
-  if(t==='comb'&&AT){const m=MUR+RETRAIT,K=rect('',[-w/2+m,-d/2+m,w/2-m,d/2-m]).r,A=L?rect('',[w/2-d+m,d/2-e.b+m,w/2-m,d/2-m]).r:null;for(const c of C){const q=A&&(c.r[1]<-d/2+MUR-.01||c.k==='cel'&&c.r[0]*sg>w/2-d-1&&c.r[1]<0)?A:K;c.r=[Math.max(c.r[0],q[0]),Math.max(c.r[1],q[1]),Math.min(c.r[2],q[2]),Math.min(c.r[3],q[3])];c.m=Math.max(0,c.r[2]-c.r[0])*Math.max(0,c.r[3]-c.r[1])}for(let i=C.length-1;i>=0;i--)if(C[i].m<1)C.splice(i,1)}
-  // bout de couloir : il s'arrête avant le pignon ; la surface au-delà revient aux logements d'angle
-  for(const q of C.filter(c=>c.k==='circ')){const r=q.r,i=r[2]-r[0]>r[3]-r[1]?0:1,j=1-i,pr=(a,b)=>Math.abs(a-b)<.02;for(const s of[1,-1]){const E=s>0?r[i+2]:r[i],V=[1,-1].map(t=>C.find(c=>c.k!=='circ'&&pr(t>0?c.r[j]:c.r[j+2],t>0?r[j+2]+MUR:r[j]-MUR)&&pr(s>0?c.r[i+2]:c.r[i],E)));if(!V.some(c=>c&&c.k[0]==='T'))continue;
-    const x=Math.min(...V.filter(Boolean).map(c=>c.r[i+2]-c.r[i]))-PORTES;if(x<1)continue;const loge=V.map(c=>c&&c.k[0]==='T'),m=(r[j]+r[j+2])/2,bout=E-s*(x-MUR);
-    V.forEach((c,n)=>{if(!c)return;const t=n?-1:1;c.po={i,t,x:E-s*(x+PORTES/2)};if(!loge[n])return;const y0=t>0?c.r[j]:c.r[j+2],y1=loge[1-n]?m+t*MUR/2:t>0?r[j]:r[j+2],e=[0,0,0,0];e[i]=Math.min(E,bout);e[i+2]=Math.max(E,bout);e[j]=Math.min(y0,y1);e[j+2]=Math.max(y0,y1);(c.ext=c.ext||[]).push(e)});
-    if(s>0)r[i+2]=E-x;else r[i]=E+x}q.m=(r[2]-r[0])*(r[3]-r[1])}
-  for(const c of C)if(c.k[0]==='T'){const x=(c.ext||[]).reduce((s,e)=>s+(e[2]-e[0])*(e[3]-e[1]),0);c.sh=(c.m*(t==='comb'?kc:1)+x)*CLOI;c.m+=x}return C};
+ const niv=[],mir=q=>sg<0?[-q[2],q[1],-q[0],q[3]]:q,piece=(k,r)=>{r=mir(r);return{k,r,m:(r[2]-r[0])*(r[3]-r[1])}},CN=best.c;let uH=0,hl=HALL,hors=0;
+ const poses=(C,b,o,a0,ho)=>{// largeurs réparties entre leurs bornes ; renvoie les logements posés
+  const l=[];if(!o||!o.k.length)return l;const lo=o.b.reduce((s,v)=>s+v[0],0),hi=o.b.reduce((s,v)=>s+v[1],0),t=hi-lo>1e-9?Math.max(0,Math.min(1,(o.g-lo)/(hi-lo))):0;let a=a0;const pl=o.ho/o.k.length;if(o.ho)hors+=o.k.length*ho;for(let i=0;i<o.k.length;i++){const z=a+o.b[i][0]+(o.b[i][1]-o.b[i][0])*t+pl,c=piece('T'+(o.k[i]+2),b.at(a,z));C.push(c);l.push(c);a=z+MUR}return l};
+ const etage=t=>{const q=NIV[t],m=t==='rdc'?best.r?.m:best[t],C=[],B=q.B,ho=t==='etage'?up:1,i=q.i,c=CN-i;if(!m)return C;let A=[],Z=[];
+  const vide=(b,o,a,z)=>{if(o&&!o.k.length&&z-a>.5)C.push(piece('cel',b.at(a,z)))};
+  if(t==='rdc'){const r=best.r,cote=s=>{const o=s?m.Z:m.A;let hw=r.hs===s?HALL:0,vw=r.vs===s?r.lv:0,re=o.re;if(hw){const x=Math.min(re,3-HALL);hw+=x;re-=x}const l=[];if(hw){hl=hw;l.push(['hall',hw])}if(vw)l.push(['velo',vw+(re<1.7?re:0)]);if(r.bs===s)l.push(['bac',r.lp+(!vw&&re<1.7?re:0)]);if(re>=1.7)l.push(['tec',re-MUR]);else if(re>0&&!vw&&r.bs!==s&&hw){l[0][1]+=re;hl=l[0][1]}return l};
+   let a=c-MUR;for(const[k,x]of cote(0)){C.push(piece(k,B.A.at(a-x,a)));if(k==='hall')uH=sg*(-w/2+MUR+a-x/2);a-=x+MUR}A=poses(C,B.A,m.A,0,ho);a=c+NOYAU+MUR;for(const[k,x]of cote(1)){C.push(piece(k,B.A.at(a,a+x)));if(k==='hall')uH=sg*(-w/2+MUR+a+x/2);a+=x+MUR}Z=poses(C,B.A,m.Z,a,ho)}
+  else{A=poses(C,B.A,m.A,0,ho);Z=poses(C,B.A,m.Z,c+NOYAU+MUR,ho);vide(B.A,m.A,0,c-MUR);vide(B.A,m.Z,c+NOYAU+MUR,B.A.L)}
+  C.push(piece('esc',B.A.at(c,c+NOYAU)));const O=poses(C,B.O,m.O,0,ho),F=poses(C,B.F,m.F,0,ho),G=poses(C,B.G,m.G,0,ho);if(B.O)vide(B.O,m.O,0,B.O.L);if(L){vide(B.F,m.F,0,B.F.L);vide(B.G,m.G,0,B.G.L)}
+  // couloir : il s'arrête avant le pignon ; la surface au-delà revient aux logements d'angle
+  const yb=simple?-d/2+MUR:-COUL/2,yh=yb+COUL,fin=l=>l[l.length-1],ux=w/2-d/2,xl=m.xl,xr=m.xr,G0=-w/2+MUR+i,G1=w/2-MUR-i;
+  const r0=[G0+(xl?xl+MUR:0),yb,G1-(xr?xr+MUR:0),yh],ang=(c,axe,t,x,E,s,e)=>{if(!c)return;const M=axe||sg>0?1:-1;c.po={i:axe,t,x:M*(E-s*((x?x+MUR:0)+PORTES/2))};if(x){const r=mir(e);(c.ext=c.ext||[]).push(r)}};
+  const ym=(yb+yh)/2,bas=simple?yb:ym+MUR/2;
+  ang(A[0],0,1,xl,G0,-1,[G0,bas,G0+xl,yh+MUR]);ang(O[0],0,-1,xl,G0,-1,[G0,yb-MUR,G0+xl,ym-MUR/2]);ang(fin(Z),0,1,xr,G1,1,[G1-xr,bas,G1,yh+MUR]);ang(L?F[0]:fin(O),0,-1,xr,G1,1,[G1-xr,yb-MUR,G1,ym-MUR/2]);
+  C.push(piece('circ',r0));if(L){const xw=m.xw,E=d/2-e.b+MUR+i,ua=ux-COUL/2,ub=ux+COUL/2;const ex=(c,t,r)=>{if(!c)return;const tt=sg<0?-t:t;c.po={i:1,t:tt,x:E+(xw?xw+MUR:0)+PORTES/2};if(xw)(c.ext=c.ext||[]).push(mir(r))};ex(fin(F),1,[ux+MUR/2,E,ub+MUR,E+xw]);ex(fin(G),-1,[ua-MUR,E,ux-MUR/2,E+xw]);C.push(piece('circ',[ua,E+(xw?xw+MUR:0),ub,-COUL/2]),piece('cel',[w/2-d+MUR+i,-d/2+MUR,w/2-d+MUR+p,-COUL/2-MUR]))}
+  for(const c of C)if(c.k[0]==='T'&&c.k!=='tec'){const x=(c.ext||[]).reduce((s,e)=>s+(e[2]-e[0])*(e[3]-e[1]),0);c.sh=(c.m*q.k+x)*CLOI;c.m+=x}return C};
  niv.push({k:'rdc',nb:1,C:etage('rdc')});if(up>0)niv.push({k:'etage',nb:up,C:etage('etage')});if(e.c)niv.push({k:'comb',att:AT,nb:1,C:etage('comb')});
- const ty=[0,0,0,0,0];let shab=0,n=0;for(const q of niv)for(const c of q.C)if(c.sh){ty[+c.k[1]-1]+=q.nb;shab+=c.sh*q.nb;n+=q.nb}
- const m2=k=>niv[0].C.filter(c=>c.k===k).reduce((s,c)=>s+c.m,0),ve=ty[0]+ty[1]+2*(ty[2]+ty[3]+ty[4]),o={niv,n,ty,shab,u:uH,hall:hl,ve,vm:m2('velo'),vp:Math.floor(m2('velo')/(M2V*(1+DEG))+1e-6),bac:m2('bac'),kc,ok:m2('velo')>=ve*M2V*(1+DEG)-.01&&m2('bac')>0,p,sc:best.sc};
- if(memE.size>4000)memE.clear();memE.set(cle,o);return o}
+ const ty=[0,0,0,0,0];let shab=0,n=0,hs=0;for(const q of niv)for(const c of q.C)if(c.sh){const i=+c.k[1]-1;ty[i]+=q.nb;shab+=c.sh*q.nb;n+=q.nb;if(c.sh<SU[i-1][0]-.05||c.sh>SU[i-1][1]+.05){hs+=q.nb;c.hs=1}}
+ const m2=k=>niv[0].C.filter(c=>c.k===k).reduce((s,c)=>s+c.m,0),ve=ty[0]+ty[1]+2*(ty[2]+ty[3]+ty[4]),o={niv,n,ty,shab,u:uH,hall:hl,ve,hs,vm:m2('velo'),vp:Math.floor(m2('velo')/(M2V*(1+DEG))+1e-6),bac:m2('bac'),kc,ok:m2('velo')>=ve*M2V*(1+DEG)-.01&&m2('bac')>0,p,sc:best.s};
+ if(memE.size>6000)memE.clear();memE.set(cle,o);return o}
 const logE=(e,h)=>e.t==='ind'?1:etages(e,h).n;
 const plPk=e=>Math.floor(e.w/PL_W+1e-6)*e.r;
 const PMR=3.3; // largeur d'une place adaptée
@@ -418,7 +429,7 @@ function placeL(g,m,ep,Lx,capA,eo){const ok=somme(g,m),{st}=g,e=Math.ceil(ep/st-
    if(!best||sc>best.sc)best={sc,A,w,b,u:g.x+(i+W/2)*st,v:g.y+(j1+e/2)*st,a:haut?0:Math.PI,s:haut?s:-s}}}
  return best}
 // variante en L : le premier immeuble posé autour de la voie est en L, les suivants sont des barres
-const poseL=(g,m,ep,reste,b,h,eo)=>{const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,eo);if(!q)return null;const p=g.G([q.u,q.v]);return{t:'col',x:p[0],y:p[1],a:g.th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c}};
+const poseL=(g,m,ep,reste,b,h,eo)=>{const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,eo);if(!q)return null;const p=g.G([q.u,q.v]);return caleL({t:'col',x:p[0],y:p[1],a:g.th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c},h)};
 // voie droite depuis la voie publique, bordée de places des deux côtés et terminée par une aire de retournement
 function mails(T,g,els,h){const{nx,ny,st}=g,ok=somme(g,mask(g,k=>g.reg[k]&&g.dl[k]>=1&&g.dv[k]>=1.5,els,e=>e.t==='old'?1:e.t==='col'?AI:3)),out=[],hr=Math.ceil(RET/st-1e-6);
  for(const rg of[2,1]){const D=rg*PL_L+ALLEE,q=Math.ceil(D/st-1e-6);
@@ -537,7 +548,7 @@ function genCol1(T,R,h,o){const base=o.base||[],b=bati('col',R,h),H=b.n*val(h.he
   const deja=base.some(e=>e.t==='vo');for(const ac of deja?[1,5.5+val(h.vw,5)/2]:[null,...acces(T,val(h.vw,5))]){const seen=new Set;for(const f of[1,.9,.8,.7,.62,.54,.46,.38,.3,.22,.14]){const els=[...base];let emp=0,nb=0,l=0;
    for(let i=0;i<val(h.nb,4);i++){let reste=cap*f-emp;if(obj!=null){const r=obj-els.filter(e=>e.t==='col').reduce((s,e)=>s+logE(e,h),0);if(r<=0)break;reste=Math.min(reste,Math.ceil(r*moy(h)/kk*1.001))}
     const m=mask(g,k=>g.reg[k]&&g.dv[k]>=rv&&g.dl[k]>=rl,ac&&!deja?[...els,ac]:els,e=>e.t==='vo'?(deja?Math.max(ac,AI):AI-.5):e.t==='rt'?AI:e.t==='pk'?AK(e):e.t==='ind'?val(h.dm,8):val(h.db,16));let e=null;
-    if(l<nL){const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,o.eo);if(q){const p=g.G([q.u,q.v]);e={t:'col',x:p[0],y:p[1],a:th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c};l++}}
+    if(l<nL){const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,o.eo);if(q){const p=g.G([q.u,q.v]);e=caleL({t:'col',x:p[0],y:p[1],a:th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c},h);l++}}
     if(!e&&nL!==9){const Lx=Math.min(val(h.lx,35),reste/ep);if(Lx<val(h.ln,16))break;const q=bande(g,m,ep,val(h.ln,16),Lx,(l,k)=>l-g.dv[k]*.12);if(q){const p=g.G([q.u,q.v]);e={t:'col',x:p[0],y:p[1],a:th,w:Math.floor(q.L*100+1e-6)/100,d:ep,n:b.n,c:b.c}}}
     if(!e||!cale(e,h,obj!=null?obj-els.filter(x=>x.t==='col').reduce((s,x)=>s+logE(x,h),0):1/0)||petitI([...els.filter(x=>x.t==='col'),e],h))break;els.push(e);emp+=empE(e);nb++}
    if(nL&&!l)continue;const B=els.filter(e=>e.t==='col'),key=B.map(e=>[e.x,e.y,e.w,e.b||0].map(v=>v.toFixed(1))).join();if(!B.length||seen.has(key))continue;seen.add(key);
@@ -747,6 +758,7 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  const hyp=(nC&&stHyp('col',R,h))||(nI&&stHyp('ind',R,h));const N1=[...V,...K,...Z],ds=desserte(T,els);if(ds.txt)ck.push({k:'ds',n:'Voie de desserte',rule:'boucle, T ou aire 18 x 18 m',v:ds.txt,ok:!ds.ko});
  if(V.length&&ds.txt)ck.push({k:'gi',n:'Rayons de giration',rule:nf1(GIR)+' m intérieur',v:am.gir.some(c=>!c.ok)?'Gênés':'Dégagés',ok:!am.gir.some(c=>!c.ok)});
  if(C.length&&V.length+Z.length){const d=Math.min(...C.flatMap(e=>[...V,...Z,...K.filter(seule)].map(n=>dVoirie(e,n))));ck.push({k:'ai',n:'Immeubles / voirie',rule:nf1(AI)+' m à prévoir',v:nf1(d)+' m',ok:d>=AI-.3||null})}
+ if(C.length){const x=sum(C,e=>etages(e,h).hs),S=surfT(h);ck.push({k:'sl',n:'Surfaces des T2 et T3',rule:`T2 ${nf1(S[0][0])} à ${nf1(S[0][1])} m², T3 ${nf1(S[1][0])} à ${nf1(S[1][1])} m²`,v:x?x+' logement'+(x>1?'s':'')+' hors limites':'Respectées',ok:x?null:true})}
  if(C.length&&K.length)ck.push({k:'pi',n:'Chemins vers les halls',rule:'à prévoir',v:am.sans.length?am.sans.length+' hall(s) non relié(s)':'Reliés',ok:!am.sans.length||null});
  if(h.or==='eo'&&has){const x=I.filter(e=>nordJ(e.a)).length,y=sum(C,e=>nordC(e,h));ck.push({k:'or',n:'Orientation des séjours',rule:'jamais au nord',v:x+y?(x+y)+' logement'+(x+y>1?'s':'')+' au nord':'Aucun au nord',ok:x?false:y?null:true})}
  const na=nbAcces(T,V)+I.filter(e=>surVoieP(T,e,V)).length;if(na)ck.push({k:'ac',n:'Accès voie publique',rule:'un seul',v:String(na),ok:na<2&&!I.some(e=>surVoieP(T,e,V))});

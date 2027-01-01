@@ -1517,7 +1517,7 @@ function makeDxf(cc) {
 </script><script>const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 19,
+  ver: 20,
   or: "eo",
   mv: 15,
   he: 2.72,
@@ -1546,7 +1546,7 @@ const DEF = {
   ss: 0,
   ms: 30,
   stc: "",
-  ty: [[0, 0], [6.4, 40], [8.9, 40], [11.4, 20], [0, 0]],
+  ty: [[0, 0], [6.4, 40, 38, 42], [8.9, 40, 57, 63], [11.4, 20, 70, 90], [0, 0]],
   ni: 2,
   gm: 2,
   gr: 3,
@@ -1745,11 +1745,14 @@ const r1Ko = (R, h) => {
 const nvU = (e, h) => e.n + (e.c ? fracT(e, h) : 0);
 const shabE = (e, h) => e.t === "col" ? etages(e, h).shab : e.sh ? e.sh * nvU(e, h) : sdpE(e, h) * val(e.t === "col" ? h.ks : h.ksi, 92) / 100;
 const sdpE = (e, h) => e.sh ? e.sh * nvU(e, h) / (val(h.ksi, 93) / 100) : empE(e) * nvU(e, h) * val(e.t === "col" ? h.kp : h.kpi, 85) / 100;
-const MUR = 0.2, COUL = 1.6, NOYAU = 5, HALL = 2.2, CLOI = 0.95, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
-const typeC = (m) => m < 30 ? "cel" : m < 50 ? "T2" : m < 66 ? "T3" : "T4";
-const LT = [0, 6.4, 8.9, 11.4], larg = (h) => [1, 2, 3].map((i) => {
+const MUR = 0.2, COUL = 1.6, NOYAU = 2.8, HALL = 2.2, CLOI = 0.95, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
+const LT = [[], [6.4, 40, 38, 42], [8.9, 40, 57, 63], [11.4, 20, 70, 90]], larg = (h) => [1, 2, 3].map((i) => {
   var _a;
-  return Math.max(3, val((_a = h.ty[i]) == null ? void 0 : _a[0], LT[i]) || LT[i]);
+  return Math.max(3, val((_a = h.ty[i]) == null ? void 0 : _a[0], LT[i][0]) || LT[i][0]);
+}), surfT = (h) => [1, 2, 3].map((i) => {
+  var _a, _b;
+  const a = val((_a = h.ty[i]) == null ? void 0 : _a[2], LT[i][2]) || LT[i][2], b = val((_b = h.ty[i]) == null ? void 0 : _b[3], LT[i][3]) || LT[i][3];
+  return [a, Math.max(a, b)];
 }), pars = (h) => {
   const p = [1, 2, 3].map((i) => {
     var _a;
@@ -1758,43 +1761,20 @@ const LT = [0, 6.4, 8.9, 11.4], larg = (h) => [1, 2, 3].map((i) => {
   return p.some((v) => v) ? p : [1, 1, 1];
 };
 const moy = (h) => {
-  const L = larg(h), p = pars(h), t = p[0] + p[1] + p[2];
-  return L.reduce((a, l, i) => a + l * p[i], 0) / t * 6.8 * CLOI;
+  const S = surfT(h), p = pars(h), t = p[0] + p[1] + p[2];
+  return S.reduce((a, s, i) => a + (s[0] + s[1]) / 2 * p[i], 0) / t;
 };
-function suites(L, h, k = 1) {
-  const W = larg(h), p = pars(h), o = [], mi = Math.min(...W.filter((_, i) => p[i] > 0));
-  for (let a = 0; a < (p[0] ? 12 : 1); a++) for (let b = 0; b < (p[1] ? 12 : 1); b++) for (let c = 0; c < (p[2] ? 12 : 1); c++) {
-    const n = a + b + c, l = a * W[0] + b * W[1] + c * W[2] + MUR * (k ? Math.max(0, n - 1) : n);
-    if (n && l <= L + 1e-6 && L - l < mi + MUR) o.push({ q: [a, b, c], n, j: L - l });
-  }
-  return o.length ? o : [{ q: [0, 0, 0], n: 0, j: Math.max(0, L) }];
-}
-const memL = /* @__PURE__ */ new Map();
-function longueurs(h) {
-  const k = JSON.stringify([h.ty]);
-  if (memL.has(k)) return memL.get(k);
-  const W = larg(h), p = pars(h), S = /* @__PURE__ */ new Set();
-  for (let a = 0; a < (p[0] ? 9 : 1); a++) for (let b = 0; b < (p[1] ? 9 : 1); b++) for (let c = 0; c < (p[2] ? 9 : 1); c++) {
-    const n = a + b + c;
-    if (n > 1) S.add(Math.round((a * W[0] + b * W[1] + c * W[2] + MUR * (n + 1)) * 100) / 100);
-  }
-  const l = [...S].sort((a, b) => b - a);
-  memL.set(k, l);
-  return l;
-}
 function cale(e, h, q = 1 / 0) {
   if (enL(e)) return logE(e, h) <= q ? e : null;
   const w0 = e.w;
-  let vu = 0, b = null, l0 = 0;
-  for (const l of longueurs(h)) {
-    if (l > w0 + 1e-6 || l < 15) continue;
-    vu = 1;
+  let b = null, l0 = 0;
+  for (let l = Math.floor(w0 * 10 + 1e-6) / 10; l >= 15; l = Math.round((l - 0.3) * 10) / 10) {
     if (l0 && l0 - l > 2.6) break;
     e.w = l;
     const E = etages(e, h);
     if (E.n > q) continue;
     l0 = l0 || l;
-    const s = E.sc + (w0 - l) * 0.03;
+    const s = E.sc + (w0 - l) * 0.04;
     if (!b || s < b.s - 1e-9) b = { s, l };
   }
   if (b) {
@@ -1802,212 +1782,306 @@ function cale(e, h, q = 1 / 0) {
     return e;
   }
   e.w = w0;
-  return !vu && logE(e, h) <= q ? e : null;
+  return w0 < 15 && logE(e, h) <= q ? e : null;
+}
+const memCL = /* @__PURE__ */ new Map();
+function caleL(e, h) {
+  const k = JSON.stringify([e.w, e.b, e.d, e.n, !!e.c, h.ty, h.kc, h.toc, e.c ? penteE(e, h).toFixed(2) : 0]);
+  let r = memCL.get(k);
+  if (!r) {
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+      const w = Math.round((e.w - i * 0.4) * 10) / 10, b = Math.round((e.b - j * 0.4) * 10) / 10, s = etages({ ...e, w, b, s: 1 }, h).sc + (i + j) * 0.4 * 0.04;
+      if (!r || s < r.sc - 1e-9) r = { sc: s, w, b };
+    }
+    memCL.set(k, r);
+  }
+  const p = glo(e, (e.s || 1) * (e.w - r.w) / 2, 0);
+  return { ...e, x: p[0], y: p[1], w: r.w, b: r.b };
 }
 const velosT = (t) => t === "T2" ? 1 : 2, pouM2 = (n) => Math.max(8, 4 + n * 0.5);
 const memE = /* @__PURE__ */ new Map();
 function etages(e, h) {
   const L = enL(e), AT = plat(e, h) && !!e.c, cle = JSON.stringify([e.w, e.d, L ? e.b : 0, L ? e.s || 1 : 1, e.n, !!e.c, h.ty, h.kc, AT, e.c && !AT ? penteE(e, h).toFixed(2) : 0]);
   if (memE.has(cle)) return memE.get(cle);
-  const { w, d } = e, sg = L ? e.s || 1 : 1, W = larg(h), pa = pars(h), pt = pa[0] + pa[1] + pa[2], p2 = (d - 2 * MUR - 2 * MUR - COUL) / 2, simple = !L && p2 < 4.6, p = Math.max(2, simple ? d - 3 * MUR - COUL : p2), up = e.n - 1, kc = AT ? 1 : isN(h.kc) ? +h.kc / 100 : Math.max(0, Math.min(1, (p - perduT(e, h) + MUR) / p));
-  const B = [{ noy: 1, L: w - 2 * MUR, at: (a, b) => [-w / 2 + MUR + a, d / 2 - MUR - p, -w / 2 + MUR + b, d / 2 - MUR] }];
-  if (!simple) B.push({ L: L ? w - d - MUR : w - 2 * MUR, at: (a, b) => [-w / 2 + MUR + a, -d / 2 + MUR, -w / 2 + MUR + b, -d / 2 + MUR + p] });
-  if (L) {
-    const v0 = -COUL / 2 - MUR;
-    B.push({ fin: 1, L: e.b - d / 2 - COUL / 2 - 2 * MUR, at: (a, b) => [w / 2 - MUR - p, v0 - b, w / 2 - MUR, v0 - a] }, { fin: 1, L: e.b - d - MUR, at: (a, b) => [w / 2 - d + MUR, -d / 2 - b, w / 2 - d + MUR + p, -d / 2 - a] });
+  const { w, d } = e, sg = L ? e.s || 1 : 1, W = larg(h), SU = surfT(h), pa = pars(h), pt = pa[0] + pa[1] + pa[2], p2 = (d - 4 * MUR - COUL) / 2, simple = !L && p2 < 4.6, p = Math.max(2, simple ? d - 3 * MUR - COUL : p2), up = e.n - 1, kc = AT ? 1 : isN(h.kc) ? +h.kc / 100 : Math.max(0, Math.min(1, (p - perduT(e, h) + MUR) / p)), HE = simple ? COUL + MUR : COUL / 2 + MUR / 2;
+  const trav = (i) => {
+    const B = { A: { L: w - 2 * MUR - 2 * i, at: (a, b) => [-w / 2 + MUR + i + a, d / 2 - MUR - p, -w / 2 + MUR + i + b, d / 2 - MUR - i] } };
+    if (!simple) B.O = { L: L ? w - d - MUR - i : w - 2 * MUR - 2 * i, at: (a, b) => [-w / 2 + MUR + i + a, -d / 2 + MUR + i, -w / 2 + MUR + i + b, -d / 2 + MUR + p] };
+    if (L) {
+      const v0 = -COUL / 2 - MUR;
+      B.F = { L: e.b - d / 2 - COUL / 2 - 2 * MUR - i, at: (a, b) => [w / 2 - MUR - p, v0 - b, w / 2 - MUR - i, v0 - a] };
+      B.G = { L: e.b - d - MUR - i, at: (a, b) => [w / 2 - d + MUR + i, -d / 2 - b, w / 2 - d + MUR + p, -d / 2 - a] };
+    }
+    return B;
+  };
+  const NIV = { etage: { i: 0, k: 1 }, rdc: { i: 0, k: 1 }, comb: { i: AT ? RETRAIT : 0, k: kc } };
+  for (const t in NIV) {
+    const q = NIV[t];
+    q.B = trav(q.i);
+    q.p = p - q.i;
+    q.pk = Math.max(0.5, q.p * q.k);
+    q.mem = /* @__PURE__ */ new Map();
+    const X = [0];
+    for (const i of [0, 1, 2]) for (const a of [SU[i][0], SU[i][1]]) {
+      const l = Math.max(W[i], (a / CLOI + HE * (MUR + PORTES)) / (q.pk + HE));
+      if ((l * q.pk + (l - MUR - PORTES) * HE) * CLOI <= SU[i][1] + 0.01) X.push(l - MUR - PORTES);
+      const y = (SU[i][1] / CLOI - W[i] * q.pk) / HE;
+      if (y >= 1.5 && y < W[i] - MUR - PORTES) X.push(y - 0.01);
+    }
+    X.sort((a, b) => a - b);
+    q.X = X.filter((x, i) => !i || x - X[i - 1] > 0.5).slice(0, L ? 5 : 7);
   }
-  const ch = B.map((b) => {
-    let l = b.noy ? suites(b.L - NOYAU, h, 0) : suites(b.L, h);
-    return L ? l.sort((x, y) => x.j - y.j).slice(0, 5) : l;
-  });
-  const range = (b, c) => {
-    const l = [];
-    c.q.forEach((n2, i) => {
-      for (let k = 0; k < n2; k++) l.unshift(i);
-    });
-    const G = [], D = [];
-    let a = 0, z = 0;
-    if (b.fin) return { G: l.reverse(), D: [] };
-    for (const i of l) {
-      if (a <= z) {
-        G.push(i);
-        a += W[i];
-      } else {
-        D.push(i);
-        z += W[i];
+  const FX = (x) => x ? -0.03 * x : 1.2;
+  const rempli = (q, len, a, z, jeu, nb) => {
+    const c = [len.toFixed(2), a && a.x.toFixed(2), a && a.l, z && z.x.toFixed(2), z && z.l, jeu].join("|");
+    if (q.mem.has(c)) return q.mem.get(c);
+    const R = /* @__PURE__ */ new Map(), bo = (i, A, Z) => {
+      const s = ((A ? A.x : 0) + (Z ? Z.x : 0)) * HE;
+      return [Math.max(W[i], A && A.l && A.x ? A.x + MUR + PORTES : 0, Z && Z.l && Z.x ? Z.x + MUR + PORTES : 0, (SU[i][0] / CLOI - s) / q.pk), (SU[i][1] / CLOI - s) / q.pk];
+    };
+    const note = (k, lo, hi, A) => {
+      const n2 = k.length, g = len - MUR * (n2 - 1), ho = g < lo - 1e-6 ? 1 / 0 : g > hi + 1e-6 && !jeu ? g - hi : 0;
+      if (ho === 1 / 0) return;
+      const re = jeu ? Math.max(0, g - hi) : 0, s = ho * 3 + re * 0.1, cl = [0, 0, 0];
+      for (const i of k) cl[i]++;
+      const K2 = cl.join();
+      if (!R.has(K2) || R.get(K2).s > s) R.set(K2, { q: cl, k, s, ho, re, b: A, g: g - re - ho });
+    };
+    for (let x = 0; x < 7; x++) for (let y = 0; y < 5; y++) for (let t = 0; t < 4; t++) {
+      const n2 = x + y + t, nb2 = [x, y, t];
+      if (!n2 || x * W[0] + y * W[1] + t * W[2] + MUR * (n2 - 1) > len + 1e-6 || nb2.some((v, i) => v && !pa[i])) continue;
+      for (const i of [0, 1, 2]) {
+        if (!nb2[i]) continue;
+        if (n2 === 1) {
+          const b = bo(i, a, z);
+          if (b[0] <= b[1] + 1e-6) note([i], b[0], b[1], [b]);
+          continue;
+        }
+        for (const j of z ? [0, 1, 2] : [-1]) {
+          const r = [...nb2];
+          r[i]--;
+          if (j >= 0) {
+            if (!r[j]) continue;
+            r[j]--;
+          }
+          const k = [i], b = [bo(i, a, null)];
+          for (const m of [2, 1, 0]) for (let v = 0; v < r[m]; v++) {
+            k.push(m);
+            b.push(bo(m));
+          }
+          if (j >= 0) {
+            k.push(j);
+            b.push(bo(j, null, z));
+          }
+          if (b.some((v) => v[0] > v[1] + 1e-6)) continue;
+          note(k, b.reduce((s, v) => s + v[0], 0), b.reduce((s, v) => s + v[1], 0), b);
+        }
       }
     }
-    return { G, D };
+    let l = [...R.values()].sort((u, v) => u.s - v.s);
+    if (l.some((o2) => !o2.ho)) l = l.filter((o2) => !o2.ho);
+    l = l.slice(0, L ? 3 : 6);
+    if (jeu && !(a && a.x) && !(z && z.x)) l.push({ q: [0, 0, 0], k: [], b: [], s: Math.max(0, len) * 0.12, ho: 0, re: Math.max(0, len), g: 0 });
+    if (!l.length) l = [{ q: [0, 0, 0], k: [], b: [], s: 4 + Math.max(0, len) * 0.5, ho: 0, re: Math.max(0, len), g: 0, vide: 1 }];
+    q.mem.set(c, l);
+    return l;
   };
-  const T = (i) => "T" + (i + 2), som = (l) => l.reduce((s, i) => s + W[i], 0) + MUR * Math.max(0, l.length - 1);
-  const combles = (l, a, z) => {
-    const g = [];
-    let c = [];
-    const m = (x) => (som(x.map((i) => i[0])) - (AT ? RETRAIT * x.reduce((s, i) => s + i[1], 0) : 0)) * (p - (AT ? RETRAIT : 0)) * CLOI * kc;
-    l.forEach((i, k) => {
-      c.push([i, (a && !k ? 1 : 0) + (z && k === l.length - 1 ? 1 : 0)]);
-      if (m(c) >= 34) {
-        g.push(c);
-        c = [];
-      }
-    });
-    if (c.length) {
-      if (g.length) g[g.length - 1].push(...c);
-      else g.push(c);
+  const memN = /* @__PURE__ */ new Map(), notN = (x, y, z) => {
+    const k = x * 400 + y * 20 + z;
+    let v = memN.get(k);
+    if (v == null) {
+      const n2 = x + y + z;
+      v = n2 ? 0.5 * (Math.abs(x / n2 - pa[0] / pt) + Math.abs(y / n2 - pa[1] / pt) + Math.abs(z / n2 - pa[2] / pt)) - 0.12 * n2 : 2;
+      memN.set(k, v);
     }
-    return g.map((x) => ({ l: x.map((i) => i[0]), k: typeC(m(x)) }));
+    return v;
   };
+  const bout = (x, l = 1) => ({ x, l }), compose = (q, lg, ld, jeu) => {
+    let m = null;
+    const X = q.X, ok = (x) => !x || q.p >= x + MUR + PORTES;
+    for (const xl of X) for (const xr of X) {
+      if (L && !ok(xr)) continue;
+      const a = rempli(q, lg, bout(xl), null, jeu), z = rempli(q, ld, null, bout(xr), jeu);
+      if (!L) {
+        const o2 = simple ? [{ q: [0, 0, 0], s: 0 }] : rempli(q, q.B.O.L, bout(xl), bout(xr));
+        for (const u of a) for (const v of z) for (const t of o2) {
+          const s = u.s + v.s + t.s + FX(xl) + FX(xr) + notN(u.q[0] + v.q[0] + t.q[0], u.q[1] + v.q[1] + t.q[1], u.q[2] + v.q[2] + t.q[2]);
+          if (!m || s < m.s - 1e-9) m = { s, A: u, Z: v, O: simple ? null : t, xl, xr };
+        }
+      } else for (const xw of X) {
+        const o2 = rempli(q, q.B.O.L, bout(xl), null), f = rempli(q, q.B.F.L, bout(xr, 0), bout(xw)), g = rempli(q, q.B.G.L, null, bout(xw));
+        for (const u of a) for (const v of z) {
+          const x = u.q[0] + v.q[0], y = u.q[1] + v.q[1], r = u.q[2] + v.q[2], s0 = u.s + v.s + FX(xl) + FX(xr) + FX(xw);
+          if (m && s0 - 2 > m.s) continue;
+          for (const t of o2) for (const i of f) for (const j of g) {
+            const s = s0 + t.s + i.s + j.s + notN(x + t.q[0] + i.q[0] + j.q[0], y + t.q[1] + i.q[1] + j.q[1], r + t.q[2] + i.q[2] + j.q[2]);
+            if (!m || s < m.s - 1e-9) m = { s, A: u, Z: v, O: t, F: i, G: j, xl, xr, xw };
+          }
+        }
+      }
+    }
+    return m;
+  }, veloQ = (m) => {
+    let v = 0;
+    for (const o2 of [m.A, m.Z, m.O, m.F, m.G]) if (o2) v += o2.q[0] + 2 * (o2.q[1] + o2.q[2]);
+    return v;
+  }, nbQ = (m) => {
+    let v = 0;
+    for (const o2 of [m.A, m.Z, m.O, m.F, m.G]) if (o2) v += o2.q[0] + o2.q[1] + o2.q[2];
+    return v;
+  };
+  const LA = NIV.rdc.B.A.L, C0 = [];
+  for (let c = W[0] + MUR; c <= (L ? LA - W[0] - NOYAU - MUR : (LA - NOYAU) / 2 + 0.01); c += L ? 0.6 : 0.3) C0.push(Math.round(c * 100) / 100);
+  if (!C0.length) C0.push(Math.max(0.5, (LA - NOYAU) / 2));
+  let K = C0.map((c) => {
+    const o2 = { c, s: 0, ve: 0, n: 0 };
+    for (const t of [...up > 0 ? ["etage"] : [], ...e.c ? ["comb"] : []]) {
+      const q = NIV[t], m = compose(q, c - q.i - MUR, LA - c - NOYAU - MUR - q.i), f = t === "etage" ? up : 1;
+      o2[t] = m;
+      o2.s += m.s * f;
+      o2.ve += veloQ(m) * f;
+      o2.n += nbQ(m) * f;
+    }
+    return o2;
+  }).sort((a, b) => a.s - b.s);
   let best = null;
-  const essai = (S2) => {
-    const O2 = S2.map((c, i) => range(B[i], c)), nb = [0, 0, 0], add = (k, n3 = 1) => {
-      if (k !== "cel") nb[+k[1] - 2] += n3;
-    }, cote = O2.map((o2) => [o2.G, o2.D]);
-    S2.forEach((c) => c.q.forEach((n3, i) => nb[i] += n3 * e.n));
-    let CB2 = null;
-    if (e.c) {
-      CB2 = O2.map((o2, i) => B[i].noy ? [combles(o2.G, 1, 0), combles(o2.D, 1, 0)] : [combles([...o2.G, ...[...o2.D].reverse()], !B[i].fin, !L || B[i].fin), []]);
-      for (const c of CB2) for (const l of c) for (const g of l) add(g.k);
-    }
-    const G = [...O2[0].G].reverse(), D = [...O2[0].D].reverse();
-    let R2 = null;
-    for (let a = 0; a <= G.length; a++) for (let z = 0; z <= D.length; z++) {
-      if (!a && !z) continue;
-      for (const ex of pa[0] ? [1, 0] : [0]) {
-        const q = [...nb];
-        q[0] += ex;
-        for (const i of [...G.slice(0, a), ...D.slice(0, z)]) q[i]--;
-        const n3 = q[0] + q[1] + q[2], ve2 = q[0] + 2 * (q[1] + q[2]), V = ve2 * M2V * (1 + DEG), lp = Math.max(2, pouM2(n3) / p), x = som(G.slice(0, a)), y = som(D.slice(0, z));
-        let pl = null, xe = "";
-        const lv = Math.max(2.5, V / p), W0 = W[0] + MUR;
-        if (!a || !z) {
-          if (x + y - lp - MUR >= lv + (ex ? W0 : 0) - 1e-6) pl = a ? "g" : "d";
-        } else for (const [k, A, Z] of [["vp", x, y], ["pv", y, x]]) if (!pl && A >= lv - 1e-6 && Z >= lp - 1e-6) {
-          if (!ex) pl = k;
-          else if (Z - lp >= W0) {
-            pl = k;
-            xe = "b";
-          } else if (A - lv >= W0) {
-            pl = k;
-            xe = "v";
-          }
-        }
-        if (ex && !pl) continue;
-        const o2 = { a, z, q, n: n3, ve: ve2, lp, pl, ex, xe, lv, m: x + y };
-        if (!R2 || !!o2.pl > !!R2.pl || !!o2.pl === !!R2.pl && (o2.pl ? o2.n > R2.n || o2.n === R2.n && o2.m < R2.m : o2.m > R2.m)) R2 = o2;
+  const q0 = NIV.rdc;
+  for (const o2 of K.slice(0, up > 0 || e.c ? 6 : 60)) {
+    let fait = null;
+    for (let dv = L ? 8 : 5; dv <= (L ? 20 : 13); dv++) {
+      const ve2 = o2.ve + dv, lv = Math.max(2.5, ve2 * M2V * (1 + DEG) / p), lp = Math.max(2, pouM2(o2.n + nbQ((fait == null ? void 0 : fait.m) || { A: { q: [0, 8, 0] } })) / p);
+      let b = null;
+      for (const hs2 of [0, 1]) for (const vs of [0, 1]) for (const bs of [0, 1]) {
+        const pris = [0, 0];
+        pris[hs2] += HALL + MUR;
+        pris[vs] += lv + MUR;
+        pris[bs] += lp + MUR;
+        const lg = o2.c - MUR - pris[0], ld = LA - o2.c - NOYAU - MUR - pris[1];
+        if (lg < -1e-6 || ld < -1e-6) continue;
+        const m = compose(q0, lg, ld, 1);
+        if (m && (!b || m.s < b.m.s)) b = { m, hs: hs2, vs, bs, lv, lp, ve: ve2 };
       }
+      if (!b) break;
+      if (veloQ(b.m) <= dv && (!fait || b.m.s < fait.m.s)) fait = b;
     }
-    if (!R2) R2 = { a: 0, z: 0, q: nb, n: nb[0] + nb[1] + nb[2], ve: nb[0] + 2 * (nb[1] + nb[2]), lp: 2, pl: null, m: 0 };
-    const n2 = R2.n, dev = n2 ? R2.q.reduce((s, v, i) => s + Math.abs(v / n2 - pa[i] / pt), 0) : 3, per = S2.reduce((s, c, i) => s + (B[i].noy ? Math.max(0, c.j - 3) + Math.max(0, c.j) * 0.15 : c.j), 0) / B.reduce((s, b) => s + b.L, 0), sc = dev + 12 * per + (R2.pl ? 0 : 2) - n2 * 4e-3;
-    if (!best || sc < best.sc - 1e-9) best = { sc, S: S2, O: O2, CB: CB2, R: R2 };
+    if (!fait) continue;
+    const s = (o2.s + fait.m.s) / (up + 1 + (e.c ? 1 : 0));
+    if (!best || s < best.s) best = { ...o2, s, r: fait };
+  }
+  if (!best) {
+    const o2 = K[0];
+    best = { ...o2, s: o2.s + 3, r: null };
+  }
+  const niv = [], mir = (q) => sg < 0 ? [-q[2], q[1], -q[0], q[3]] : q, piece = (k, r) => {
+    r = mir(r);
+    return { k, r, m: (r[2] - r[0]) * (r[3] - r[1]) };
+  }, CN = best.c;
+  let uH = 0, hl = HALL, hors = 0;
+  const poses = (C, b, o2, a0, ho) => {
+    const l = [];
+    if (!o2 || !o2.k.length) return l;
+    const lo = o2.b.reduce((s, v) => s + v[0], 0), hi = o2.b.reduce((s, v) => s + v[1], 0), t = hi - lo > 1e-9 ? Math.max(0, Math.min(1, (o2.g - lo) / (hi - lo))) : 0;
+    let a = a0;
+    const pl = o2.ho / o2.k.length;
+    if (o2.ho) hors += o2.k.length * ho;
+    for (let i = 0; i < o2.k.length; i++) {
+      const z = a + o2.b[i][0] + (o2.b[i][1] - o2.b[i][0]) * t + pl, c = piece("T" + (o2.k[i] + 2), b.at(a, z));
+      C.push(c);
+      l.push(c);
+      a = z + MUR;
+    }
+    return l;
   };
-  const boucle2 = (i, S2) => {
-    if (i === ch.length) return essai(S2);
-    for (const c of ch[i]) boucle2(i + 1, [...S2, c]);
-  };
-  boucle2(0, []);
-  const { S, O, CB, R } = best, niv = [], mis = (k, b, a, z) => {
-    let q = b.at(a, z);
-    if (sg < 0) q = [-q[2], q[1], -q[0], q[3]];
-    return { k, r: q, m: (q[2] - q[0]) * (q[3] - q[1]) };
-  }, rect = (k, q) => {
-    if (sg < 0) q = [-q[2], q[1], -q[0], q[3]];
-    return { k, r: q, m: (q[2] - q[0]) * (q[3] - q[1]) };
-  };
-  const jn = S[0].j, nn = S[0].n, cn = nn ? Math.min(jn, 3) : jn, LN = NOYAU + cn, sup = nn ? (jn - cn) / nn : 0, hl = Math.min(3, HALL + cn / 2);
-  let uH = 0;
   const etage = (t) => {
-    const C = [];
-    B.forEach((b, i) => {
-      const o2 = O[i], x = b.noy ? sup : S[i].n ? S[i].j / S[i].n : 0, cel = (k, l) => ({ k, w: som(l) + x * l.length }), un = (l) => l.map((j) => cel(T(j), [j]));
-      if (!b.noy) {
-        const l = [...o2.G, ...[...o2.D].reverse()], q = t === "comb" ? CB[i][0].map((g2) => cel(g2.k, g2.l)) : un(l);
-        let a2 = 0;
-        if (!q.length && b.L > 0.5) C.push(mis("cel", b, 0, b.L));
-        for (const c of q) {
-          C.push(mis(c.k, b, a2, a2 + c.w));
-          a2 += c.w + MUR;
+    var _a;
+    const q = NIV[t], m = t === "rdc" ? (_a = best.r) == null ? void 0 : _a.m : best[t], C = [], B = q.B, ho = t === "etage" ? up : 1, i = q.i, c = CN - i;
+    if (!m) return C;
+    let A = [], Z = [];
+    const vide = (b, o2, a, z) => {
+      if (o2 && !o2.k.length && z - a > 0.5) C.push(piece("cel", b.at(a, z)));
+    };
+    if (t === "rdc") {
+      const r = best.r, cote = (s) => {
+        const o2 = s ? m.Z : m.A;
+        let hw = r.hs === s ? HALL : 0, vw = r.vs === s ? r.lv : 0, re = o2.re;
+        if (hw) {
+          const x = Math.min(re, 3 - HALL);
+          hw += x;
+          re -= x;
         }
-        return;
-      }
-      let g, z;
-      if (t === "comb") {
-        g = CB[0][0].map((q) => cel(q.k, q.l));
-        z = CB[0][1].map((q) => cel(q.k, q.l)).reverse();
-      } else {
-        g = un(o2.G);
-        z = un([...o2.D].reverse());
-        if (t === "rdc") {
-          const loc2 = (l, k) => l.length ? l.reduce((s, c) => s + c.w, 0) + MUR * (l.length - 1) : 0, pg = g.splice(g.length - R.a, R.a), pz = z.splice(0, R.z), X = loc2(pg), Y = loc2(pz), deb = (m, l0, k, suite) => {
-            const r = m - l0 - MUR;
-            return r < 1 ? [{ k, w: m }] : [{ k, w: l0 }, ...suite(r)];
-          }, T2 = (r) => [{ k: "T2", w: r }], velo = (m, ex) => ex ? deb(m, R.lv, "velo", T2) : [{ k: "velo", w: m }], bac = (m, ex) => deb(m, R.lp, "bac", (r) => ex ? T2(r) : [{ k: "tec", w: r }]);
-          let G2 = [], D2 = [];
-          if (X && Y) {
-            const ve2 = (m) => velo(m, R.xe === "v"), ba = (m) => bac(m, R.xe === "b"), vg = R.pl !== "pv";
-            G2 = vg ? ve2(X) : ba(X);
-            D2 = vg ? ba(Y) : ve2(Y);
-          } else if (X || Y) {
-            const l = deb(X || Y, R.lp, "bac", (r) => velo(r, R.ex));
-            X ? G2 = l : D2 = l;
-          }
-          g.push(...G2.reverse());
-          z.unshift(...D2);
+        const l = [];
+        if (hw) {
+          hl = hw;
+          l.push(["hall", hw]);
         }
+        if (vw) l.push(["velo", vw + (re < 1.7 ? re : 0)]);
+        if (r.bs === s) l.push(["bac", r.lp + (!vw && re < 1.7 ? re : 0)]);
+        if (re >= 1.7) l.push(["tec", re - MUR]);
+        else if (re > 0 && !vw && r.bs !== s && hw) {
+          l[0][1] += re;
+          hl = l[0][1];
+        }
+        return l;
+      };
+      let a = c - MUR;
+      for (const [k, x] of cote(0)) {
+        C.push(piece(k, B.A.at(a - x, a)));
+        if (k === "hall") uH = sg * (-w / 2 + MUR + a - x / 2);
+        a -= x + MUR;
       }
-      let a = 0;
-      for (const c of g) {
-        C.push(mis(c.k, b, a, a + c.w));
-        a += c.w + MUR;
+      A = poses(C, B.A, m.A, 0, ho);
+      a = c + NOYAU + MUR;
+      for (const [k, x] of cote(1)) {
+        C.push(piece(k, B.A.at(a, a + x)));
+        if (k === "hall") uH = sg * (-w / 2 + MUR + a + x / 2);
+        a += x + MUR;
       }
-      C.push(mis(t === "rdc" ? "hall" : "pal", b, a, a + hl), mis("esc", b, a + hl + MUR, a + LN));
-      uH = sg * (-w / 2 + MUR + a + hl / 2);
-      a += LN + MUR;
-      for (const c of z) {
-        C.push(mis(c.k, b, a, a + c.w));
-        a += c.w + MUR;
-      }
-    });
-    if (simple) C.push(rect("circ", [-w / 2 + MUR, -d / 2 + MUR, w / 2 - MUR, -d / 2 + MUR + COUL]));
-    else C.push(rect("circ", [-w / 2 + MUR, -COUL / 2, w / 2 - MUR, COUL / 2]));
-    if (L) C.push(rect("circ", [w / 2 - d / 2 - COUL / 2, d / 2 - e.b + MUR, w / 2 - d / 2 + COUL / 2, -COUL / 2]), rect("cel", [w / 2 - d + MUR, -d / 2 + MUR, w / 2 - d + MUR + p, -COUL / 2 - MUR]));
-    if (t === "comb" && AT) {
-      const m = MUR + RETRAIT, K = rect("", [-w / 2 + m, -d / 2 + m, w / 2 - m, d / 2 - m]).r, A = L ? rect("", [w / 2 - d + m, d / 2 - e.b + m, w / 2 - m, d / 2 - m]).r : null;
-      for (const c of C) {
-        const q = A && (c.r[1] < -d / 2 + MUR - 0.01 || c.k === "cel" && c.r[0] * sg > w / 2 - d - 1 && c.r[1] < 0) ? A : K;
-        c.r = [Math.max(c.r[0], q[0]), Math.max(c.r[1], q[1]), Math.min(c.r[2], q[2]), Math.min(c.r[3], q[3])];
-        c.m = Math.max(0, c.r[2] - c.r[0]) * Math.max(0, c.r[3] - c.r[1]);
-      }
-      for (let i = C.length - 1; i >= 0; i--) if (C[i].m < 1) C.splice(i, 1);
+      Z = poses(C, B.A, m.Z, a, ho);
+    } else {
+      A = poses(C, B.A, m.A, 0, ho);
+      Z = poses(C, B.A, m.Z, c + NOYAU + MUR, ho);
+      vide(B.A, m.A, 0, c - MUR);
+      vide(B.A, m.Z, c + NOYAU + MUR, B.A.L);
     }
-    for (const q of C.filter((c) => c.k === "circ")) {
-      const r = q.r, i = r[2] - r[0] > r[3] - r[1] ? 0 : 1, j = 1 - i, pr = (a, b) => Math.abs(a - b) < 0.02;
-      for (const s of [1, -1]) {
-        const E = s > 0 ? r[i + 2] : r[i], V = [1, -1].map((t2) => C.find((c) => c.k !== "circ" && pr(t2 > 0 ? c.r[j] : c.r[j + 2], t2 > 0 ? r[j + 2] + MUR : r[j] - MUR) && pr(s > 0 ? c.r[i + 2] : c.r[i], E)));
-        if (!V.some((c) => c && c.k[0] === "T")) continue;
-        const x = Math.min(...V.filter(Boolean).map((c) => c.r[i + 2] - c.r[i])) - PORTES;
-        if (x < 1) continue;
-        const loge = V.map((c) => c && c.k[0] === "T"), m = (r[j] + r[j + 2]) / 2, bout = E - s * (x - MUR);
-        V.forEach((c, n2) => {
-          if (!c) return;
-          const t2 = n2 ? -1 : 1;
-          c.po = { i, t: t2, x: E - s * (x + PORTES / 2) };
-          if (!loge[n2]) return;
-          const y0 = t2 > 0 ? c.r[j] : c.r[j + 2], y1 = loge[1 - n2] ? m + t2 * MUR / 2 : t2 > 0 ? r[j] : r[j + 2], e2 = [0, 0, 0, 0];
-          e2[i] = Math.min(E, bout);
-          e2[i + 2] = Math.max(E, bout);
-          e2[j] = Math.min(y0, y1);
-          e2[j + 2] = Math.max(y0, y1);
-          (c.ext = c.ext || []).push(e2);
-        });
-        if (s > 0) r[i + 2] = E - x;
-        else r[i] = E + x;
-      }
-      q.m = (r[2] - r[0]) * (r[3] - r[1]);
+    C.push(piece("esc", B.A.at(c, c + NOYAU)));
+    const O = poses(C, B.O, m.O, 0, ho), F = poses(C, B.F, m.F, 0, ho), G = poses(C, B.G, m.G, 0, ho);
+    if (B.O) vide(B.O, m.O, 0, B.O.L);
+    if (L) {
+      vide(B.F, m.F, 0, B.F.L);
+      vide(B.G, m.G, 0, B.G.L);
     }
-    for (const c of C) if (c.k[0] === "T") {
-      const x = (c.ext || []).reduce((s, e2) => s + (e2[2] - e2[0]) * (e2[3] - e2[1]), 0);
-      c.sh = (c.m * (t === "comb" ? kc : 1) + x) * CLOI;
-      c.m += x;
+    const yb = simple ? -d / 2 + MUR : -COUL / 2, yh = yb + COUL, fin = (l) => l[l.length - 1], ux = w / 2 - d / 2, xl = m.xl, xr = m.xr, G0 = -w / 2 + MUR + i, G1 = w / 2 - MUR - i;
+    const r0 = [G0 + (xl ? xl + MUR : 0), yb, G1 - (xr ? xr + MUR : 0), yh], ang = (c2, axe, t2, x, E, s, e2) => {
+      if (!c2) return;
+      const M = axe || sg > 0 ? 1 : -1;
+      c2.po = { i: axe, t: t2, x: M * (E - s * ((x ? x + MUR : 0) + PORTES / 2)) };
+      if (x) {
+        const r = mir(e2);
+        (c2.ext = c2.ext || []).push(r);
+      }
+    };
+    const ym = (yb + yh) / 2, bas = simple ? yb : ym + MUR / 2;
+    ang(A[0], 0, 1, xl, G0, -1, [G0, bas, G0 + xl, yh + MUR]);
+    ang(O[0], 0, -1, xl, G0, -1, [G0, yb - MUR, G0 + xl, ym - MUR / 2]);
+    ang(fin(Z), 0, 1, xr, G1, 1, [G1 - xr, bas, G1, yh + MUR]);
+    ang(L ? F[0] : fin(O), 0, -1, xr, G1, 1, [G1 - xr, yb - MUR, G1, ym - MUR / 2]);
+    C.push(piece("circ", r0));
+    if (L) {
+      const xw = m.xw, E = d / 2 - e.b + MUR + i, ua = ux - COUL / 2, ub = ux + COUL / 2;
+      const ex = (c2, t2, r) => {
+        if (!c2) return;
+        const tt = sg < 0 ? -t2 : t2;
+        c2.po = { i: 1, t: tt, x: E + (xw ? xw + MUR : 0) + PORTES / 2 };
+        if (xw) (c2.ext = c2.ext || []).push(mir(r));
+      };
+      ex(fin(F), 1, [ux + MUR / 2, E, ub + MUR, E + xw]);
+      ex(fin(G), -1, [ua - MUR, E, ux - MUR / 2, E + xw]);
+      C.push(piece("circ", [ua, E + (xw ? xw + MUR : 0), ub, -COUL / 2]), piece("cel", [w / 2 - d + MUR + i, -d / 2 + MUR, w / 2 - d + MUR + p, -COUL / 2 - MUR]));
+    }
+    for (const c2 of C) if (c2.k[0] === "T" && c2.k !== "tec") {
+      const x = (c2.ext || []).reduce((s, e2) => s + (e2[2] - e2[0]) * (e2[3] - e2[1]), 0);
+      c2.sh = (c2.m * q.k + x) * CLOI;
+      c2.m += x;
     }
     return C;
   };
@@ -2015,14 +2089,19 @@ function etages(e, h) {
   if (up > 0) niv.push({ k: "etage", nb: up, C: etage("etage") });
   if (e.c) niv.push({ k: "comb", att: AT, nb: 1, C: etage("comb") });
   const ty = [0, 0, 0, 0, 0];
-  let shab = 0, n = 0;
+  let shab = 0, n = 0, hs = 0;
   for (const q of niv) for (const c of q.C) if (c.sh) {
-    ty[+c.k[1] - 1] += q.nb;
+    const i = +c.k[1] - 1;
+    ty[i] += q.nb;
     shab += c.sh * q.nb;
     n += q.nb;
+    if (c.sh < SU[i - 1][0] - 0.05 || c.sh > SU[i - 1][1] + 0.05) {
+      hs += q.nb;
+      c.hs = 1;
+    }
   }
-  const m2 = (k) => niv[0].C.filter((c) => c.k === k).reduce((s, c) => s + c.m, 0), ve = ty[0] + ty[1] + 2 * (ty[2] + ty[3] + ty[4]), o = { niv, n, ty, shab, u: uH, hall: hl, ve, vm: m2("velo"), vp: Math.floor(m2("velo") / (M2V * (1 + DEG)) + 1e-6), bac: m2("bac"), kc, ok: m2("velo") >= ve * M2V * (1 + DEG) - 0.01 && m2("bac") > 0, p, sc: best.sc };
-  if (memE.size > 4e3) memE.clear();
+  const m2 = (k) => niv[0].C.filter((c) => c.k === k).reduce((s, c) => s + c.m, 0), ve = ty[0] + ty[1] + 2 * (ty[2] + ty[3] + ty[4]), o = { niv, n, ty, shab, u: uH, hall: hl, ve, hs, vm: m2("velo"), vp: Math.floor(m2("velo") / (M2V * (1 + DEG)) + 1e-6), bac: m2("bac"), kc, ok: m2("velo") >= ve * M2V * (1 + DEG) - 0.01 && m2("bac") > 0, p, sc: best.s };
+  if (memE.size > 6e3) memE.clear();
   memE.set(cle, o);
   return o;
 }
@@ -3009,7 +3088,7 @@ const poseL = (g, m, ep, reste, b, h, eo) => {
   const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, eo);
   if (!q) return null;
   const p = g.G([q.u, q.v]);
-  return { t: "col", x: p[0], y: p[1], a: g.th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c };
+  return caleL({ t: "col", x: p[0], y: p[1], a: g.th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
 };
 function mails(T, g, els, h) {
   const { nx, ny, st } = g, ok = somme(g, mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1.5, els, (e) => e.t === "old" ? 1 : e.t === "col" ? AI : 3)), out = [], hr = Math.ceil(RET / st - 1e-6);
@@ -3521,7 +3600,7 @@ function genCol1(T, R, h, o) {
             const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo);
             if (q) {
               const p = g.G([q.u, q.v]);
-              e = { t: "col", x: p[0], y: p[1], a: th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c };
+              e = caleL({ t: "col", x: p[0], y: p[1], a: th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
               l++;
             }
           }
@@ -4364,6 +4443,10 @@ function bilan(T, R, h, els) {
   if (C.length && V.length + Z.length) {
     const d = Math.min(...C.flatMap((e) => [...V, ...Z, ...K.filter(seule)].map((n2) => dVoirie(e, n2))));
     ck.push({ k: "ai", n: "Immeubles / voirie", rule: nf1(AI) + " m à prévoir", v: nf1(d) + " m", ok: d >= AI - 0.3 || null });
+  }
+  if (C.length) {
+    const x = sum(C, (e) => etages(e, h).hs), S = surfT(h);
+    ck.push({ k: "sl", n: "Surfaces des T2 et T3", rule: `T2 ${nf1(S[0][0])} à ${nf1(S[0][1])} m², T3 ${nf1(S[1][0])} à ${nf1(S[1][1])} m²`, v: x ? x + " logement" + (x > 1 ? "s" : "") + " hors limites" : "Respectées", ok: x ? null : true });
   }
   if (C.length && K.length) ck.push({ k: "pi", n: "Chemins vers les halls", rule: "à prévoir", v: am.sans.length ? am.sans.length + " hall(s) non relié(s)" : "Reliés", ok: !am.sans.length || null });
   if (h.or === "eo" && has) {
@@ -4618,7 +4701,7 @@ function dxf(ents, layers) {
 const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 19,
+  ver: 20,
   or: "eo",
   mv: 15,
   he: 2.72,
@@ -4647,7 +4730,7 @@ const DEF = {
   ss: 0,
   ms: 30,
   stc: "",
-  ty: [[0, 0], [6.4, 40], [8.9, 40], [11.4, 20], [0, 0]],
+  ty: [[0, 0], [6.4, 40, 38, 42], [8.9, 40, 57, 63], [11.4, 20, 70, 90], [0, 0]],
   ni: 2,
   gm: 2,
   gr: 3,
@@ -4846,11 +4929,14 @@ const r1Ko = (R, h) => {
 const nvU = (e, h) => e.n + (e.c ? fracT(e, h) : 0);
 const shabE = (e, h) => e.t === "col" ? etages(e, h).shab : e.sh ? e.sh * nvU(e, h) : sdpE(e, h) * val(e.t === "col" ? h.ks : h.ksi, 92) / 100;
 const sdpE = (e, h) => e.sh ? e.sh * nvU(e, h) / (val(h.ksi, 93) / 100) : empE(e) * nvU(e, h) * val(e.t === "col" ? h.kp : h.kpi, 85) / 100;
-const MUR = 0.2, COUL = 1.6, NOYAU = 5, HALL = 2.2, CLOI = 0.95, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
-const typeC = (m) => m < 30 ? "cel" : m < 50 ? "T2" : m < 66 ? "T3" : "T4";
-const LT = [0, 6.4, 8.9, 11.4], larg = (h) => [1, 2, 3].map((i) => {
+const MUR = 0.2, COUL = 1.6, NOYAU = 2.8, HALL = 2.2, CLOI = 0.95, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
+const LT = [[], [6.4, 40, 38, 42], [8.9, 40, 57, 63], [11.4, 20, 70, 90]], larg = (h) => [1, 2, 3].map((i) => {
   var _a;
-  return Math.max(3, val((_a = h.ty[i]) == null ? void 0 : _a[0], LT[i]) || LT[i]);
+  return Math.max(3, val((_a = h.ty[i]) == null ? void 0 : _a[0], LT[i][0]) || LT[i][0]);
+}), surfT = (h) => [1, 2, 3].map((i) => {
+  var _a, _b;
+  const a = val((_a = h.ty[i]) == null ? void 0 : _a[2], LT[i][2]) || LT[i][2], b = val((_b = h.ty[i]) == null ? void 0 : _b[3], LT[i][3]) || LT[i][3];
+  return [a, Math.max(a, b)];
 }), pars = (h) => {
   const p = [1, 2, 3].map((i) => {
     var _a;
@@ -4859,43 +4945,20 @@ const LT = [0, 6.4, 8.9, 11.4], larg = (h) => [1, 2, 3].map((i) => {
   return p.some((v) => v) ? p : [1, 1, 1];
 };
 const moy = (h) => {
-  const L = larg(h), p = pars(h), t = p[0] + p[1] + p[2];
-  return L.reduce((a, l, i) => a + l * p[i], 0) / t * 6.8 * CLOI;
+  const S = surfT(h), p = pars(h), t = p[0] + p[1] + p[2];
+  return S.reduce((a, s, i) => a + (s[0] + s[1]) / 2 * p[i], 0) / t;
 };
-function suites(L, h, k = 1) {
-  const W = larg(h), p = pars(h), o = [], mi = Math.min(...W.filter((_, i) => p[i] > 0));
-  for (let a = 0; a < (p[0] ? 12 : 1); a++) for (let b = 0; b < (p[1] ? 12 : 1); b++) for (let c = 0; c < (p[2] ? 12 : 1); c++) {
-    const n = a + b + c, l = a * W[0] + b * W[1] + c * W[2] + MUR * (k ? Math.max(0, n - 1) : n);
-    if (n && l <= L + 1e-6 && L - l < mi + MUR) o.push({ q: [a, b, c], n, j: L - l });
-  }
-  return o.length ? o : [{ q: [0, 0, 0], n: 0, j: Math.max(0, L) }];
-}
-const memL = /* @__PURE__ */ new Map();
-function longueurs(h) {
-  const k = JSON.stringify([h.ty]);
-  if (memL.has(k)) return memL.get(k);
-  const W = larg(h), p = pars(h), S = /* @__PURE__ */ new Set();
-  for (let a = 0; a < (p[0] ? 9 : 1); a++) for (let b = 0; b < (p[1] ? 9 : 1); b++) for (let c = 0; c < (p[2] ? 9 : 1); c++) {
-    const n = a + b + c;
-    if (n > 1) S.add(Math.round((a * W[0] + b * W[1] + c * W[2] + MUR * (n + 1)) * 100) / 100);
-  }
-  const l = [...S].sort((a, b) => b - a);
-  memL.set(k, l);
-  return l;
-}
 function cale(e, h, q = 1 / 0) {
   if (enL(e)) return logE(e, h) <= q ? e : null;
   const w0 = e.w;
-  let vu = 0, b = null, l0 = 0;
-  for (const l of longueurs(h)) {
-    if (l > w0 + 1e-6 || l < 15) continue;
-    vu = 1;
+  let b = null, l0 = 0;
+  for (let l = Math.floor(w0 * 10 + 1e-6) / 10; l >= 15; l = Math.round((l - 0.3) * 10) / 10) {
     if (l0 && l0 - l > 2.6) break;
     e.w = l;
     const E = etages(e, h);
     if (E.n > q) continue;
     l0 = l0 || l;
-    const s = E.sc + (w0 - l) * 0.03;
+    const s = E.sc + (w0 - l) * 0.04;
     if (!b || s < b.s - 1e-9) b = { s, l };
   }
   if (b) {
@@ -4903,212 +4966,306 @@ function cale(e, h, q = 1 / 0) {
     return e;
   }
   e.w = w0;
-  return !vu && logE(e, h) <= q ? e : null;
+  return w0 < 15 && logE(e, h) <= q ? e : null;
+}
+const memCL = /* @__PURE__ */ new Map();
+function caleL(e, h) {
+  const k = JSON.stringify([e.w, e.b, e.d, e.n, !!e.c, h.ty, h.kc, h.toc, e.c ? penteE(e, h).toFixed(2) : 0]);
+  let r = memCL.get(k);
+  if (!r) {
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+      const w = Math.round((e.w - i * 0.4) * 10) / 10, b = Math.round((e.b - j * 0.4) * 10) / 10, s = etages({ ...e, w, b, s: 1 }, h).sc + (i + j) * 0.4 * 0.04;
+      if (!r || s < r.sc - 1e-9) r = { sc: s, w, b };
+    }
+    memCL.set(k, r);
+  }
+  const p = glo(e, (e.s || 1) * (e.w - r.w) / 2, 0);
+  return { ...e, x: p[0], y: p[1], w: r.w, b: r.b };
 }
 const velosT = (t) => t === "T2" ? 1 : 2, pouM2 = (n) => Math.max(8, 4 + n * 0.5);
 const memE = /* @__PURE__ */ new Map();
 function etages(e, h) {
   const L = enL(e), AT = plat(e, h) && !!e.c, cle = JSON.stringify([e.w, e.d, L ? e.b : 0, L ? e.s || 1 : 1, e.n, !!e.c, h.ty, h.kc, AT, e.c && !AT ? penteE(e, h).toFixed(2) : 0]);
   if (memE.has(cle)) return memE.get(cle);
-  const { w, d } = e, sg = L ? e.s || 1 : 1, W = larg(h), pa = pars(h), pt = pa[0] + pa[1] + pa[2], p2 = (d - 2 * MUR - 2 * MUR - COUL) / 2, simple = !L && p2 < 4.6, p = Math.max(2, simple ? d - 3 * MUR - COUL : p2), up = e.n - 1, kc = AT ? 1 : isN(h.kc) ? +h.kc / 100 : Math.max(0, Math.min(1, (p - perduT(e, h) + MUR) / p));
-  const B = [{ noy: 1, L: w - 2 * MUR, at: (a, b) => [-w / 2 + MUR + a, d / 2 - MUR - p, -w / 2 + MUR + b, d / 2 - MUR] }];
-  if (!simple) B.push({ L: L ? w - d - MUR : w - 2 * MUR, at: (a, b) => [-w / 2 + MUR + a, -d / 2 + MUR, -w / 2 + MUR + b, -d / 2 + MUR + p] });
-  if (L) {
-    const v0 = -COUL / 2 - MUR;
-    B.push({ fin: 1, L: e.b - d / 2 - COUL / 2 - 2 * MUR, at: (a, b) => [w / 2 - MUR - p, v0 - b, w / 2 - MUR, v0 - a] }, { fin: 1, L: e.b - d - MUR, at: (a, b) => [w / 2 - d + MUR, -d / 2 - b, w / 2 - d + MUR + p, -d / 2 - a] });
+  const { w, d } = e, sg = L ? e.s || 1 : 1, W = larg(h), SU = surfT(h), pa = pars(h), pt = pa[0] + pa[1] + pa[2], p2 = (d - 4 * MUR - COUL) / 2, simple = !L && p2 < 4.6, p = Math.max(2, simple ? d - 3 * MUR - COUL : p2), up = e.n - 1, kc = AT ? 1 : isN(h.kc) ? +h.kc / 100 : Math.max(0, Math.min(1, (p - perduT(e, h) + MUR) / p)), HE = simple ? COUL + MUR : COUL / 2 + MUR / 2;
+  const trav = (i) => {
+    const B = { A: { L: w - 2 * MUR - 2 * i, at: (a, b) => [-w / 2 + MUR + i + a, d / 2 - MUR - p, -w / 2 + MUR + i + b, d / 2 - MUR - i] } };
+    if (!simple) B.O = { L: L ? w - d - MUR - i : w - 2 * MUR - 2 * i, at: (a, b) => [-w / 2 + MUR + i + a, -d / 2 + MUR + i, -w / 2 + MUR + i + b, -d / 2 + MUR + p] };
+    if (L) {
+      const v0 = -COUL / 2 - MUR;
+      B.F = { L: e.b - d / 2 - COUL / 2 - 2 * MUR - i, at: (a, b) => [w / 2 - MUR - p, v0 - b, w / 2 - MUR - i, v0 - a] };
+      B.G = { L: e.b - d - MUR - i, at: (a, b) => [w / 2 - d + MUR + i, -d / 2 - b, w / 2 - d + MUR + p, -d / 2 - a] };
+    }
+    return B;
+  };
+  const NIV = { etage: { i: 0, k: 1 }, rdc: { i: 0, k: 1 }, comb: { i: AT ? RETRAIT : 0, k: kc } };
+  for (const t in NIV) {
+    const q = NIV[t];
+    q.B = trav(q.i);
+    q.p = p - q.i;
+    q.pk = Math.max(0.5, q.p * q.k);
+    q.mem = /* @__PURE__ */ new Map();
+    const X = [0];
+    for (const i of [0, 1, 2]) for (const a of [SU[i][0], SU[i][1]]) {
+      const l = Math.max(W[i], (a / CLOI + HE * (MUR + PORTES)) / (q.pk + HE));
+      if ((l * q.pk + (l - MUR - PORTES) * HE) * CLOI <= SU[i][1] + 0.01) X.push(l - MUR - PORTES);
+      const y = (SU[i][1] / CLOI - W[i] * q.pk) / HE;
+      if (y >= 1.5 && y < W[i] - MUR - PORTES) X.push(y - 0.01);
+    }
+    X.sort((a, b) => a - b);
+    q.X = X.filter((x, i) => !i || x - X[i - 1] > 0.5).slice(0, L ? 5 : 7);
   }
-  const ch = B.map((b) => {
-    let l = b.noy ? suites(b.L - NOYAU, h, 0) : suites(b.L, h);
-    return L ? l.sort((x, y) => x.j - y.j).slice(0, 5) : l;
-  });
-  const range = (b, c) => {
-    const l = [];
-    c.q.forEach((n2, i) => {
-      for (let k = 0; k < n2; k++) l.unshift(i);
-    });
-    const G = [], D = [];
-    let a = 0, z = 0;
-    if (b.fin) return { G: l.reverse(), D: [] };
-    for (const i of l) {
-      if (a <= z) {
-        G.push(i);
-        a += W[i];
-      } else {
-        D.push(i);
-        z += W[i];
+  const FX = (x) => x ? -0.03 * x : 1.2;
+  const rempli = (q, len, a, z, jeu, nb) => {
+    const c = [len.toFixed(2), a && a.x.toFixed(2), a && a.l, z && z.x.toFixed(2), z && z.l, jeu].join("|");
+    if (q.mem.has(c)) return q.mem.get(c);
+    const R = /* @__PURE__ */ new Map(), bo = (i, A, Z) => {
+      const s = ((A ? A.x : 0) + (Z ? Z.x : 0)) * HE;
+      return [Math.max(W[i], A && A.l && A.x ? A.x + MUR + PORTES : 0, Z && Z.l && Z.x ? Z.x + MUR + PORTES : 0, (SU[i][0] / CLOI - s) / q.pk), (SU[i][1] / CLOI - s) / q.pk];
+    };
+    const note = (k, lo, hi, A) => {
+      const n2 = k.length, g = len - MUR * (n2 - 1), ho = g < lo - 1e-6 ? 1 / 0 : g > hi + 1e-6 && !jeu ? g - hi : 0;
+      if (ho === 1 / 0) return;
+      const re = jeu ? Math.max(0, g - hi) : 0, s = ho * 3 + re * 0.1, cl = [0, 0, 0];
+      for (const i of k) cl[i]++;
+      const K2 = cl.join();
+      if (!R.has(K2) || R.get(K2).s > s) R.set(K2, { q: cl, k, s, ho, re, b: A, g: g - re - ho });
+    };
+    for (let x = 0; x < 7; x++) for (let y = 0; y < 5; y++) for (let t = 0; t < 4; t++) {
+      const n2 = x + y + t, nb2 = [x, y, t];
+      if (!n2 || x * W[0] + y * W[1] + t * W[2] + MUR * (n2 - 1) > len + 1e-6 || nb2.some((v, i) => v && !pa[i])) continue;
+      for (const i of [0, 1, 2]) {
+        if (!nb2[i]) continue;
+        if (n2 === 1) {
+          const b = bo(i, a, z);
+          if (b[0] <= b[1] + 1e-6) note([i], b[0], b[1], [b]);
+          continue;
+        }
+        for (const j of z ? [0, 1, 2] : [-1]) {
+          const r = [...nb2];
+          r[i]--;
+          if (j >= 0) {
+            if (!r[j]) continue;
+            r[j]--;
+          }
+          const k = [i], b = [bo(i, a, null)];
+          for (const m of [2, 1, 0]) for (let v = 0; v < r[m]; v++) {
+            k.push(m);
+            b.push(bo(m));
+          }
+          if (j >= 0) {
+            k.push(j);
+            b.push(bo(j, null, z));
+          }
+          if (b.some((v) => v[0] > v[1] + 1e-6)) continue;
+          note(k, b.reduce((s, v) => s + v[0], 0), b.reduce((s, v) => s + v[1], 0), b);
+        }
       }
     }
-    return { G, D };
+    let l = [...R.values()].sort((u, v) => u.s - v.s);
+    if (l.some((o2) => !o2.ho)) l = l.filter((o2) => !o2.ho);
+    l = l.slice(0, L ? 3 : 6);
+    if (jeu && !(a && a.x) && !(z && z.x)) l.push({ q: [0, 0, 0], k: [], b: [], s: Math.max(0, len) * 0.12, ho: 0, re: Math.max(0, len), g: 0 });
+    if (!l.length) l = [{ q: [0, 0, 0], k: [], b: [], s: 4 + Math.max(0, len) * 0.5, ho: 0, re: Math.max(0, len), g: 0, vide: 1 }];
+    q.mem.set(c, l);
+    return l;
   };
-  const T = (i) => "T" + (i + 2), som = (l) => l.reduce((s, i) => s + W[i], 0) + MUR * Math.max(0, l.length - 1);
-  const combles = (l, a, z) => {
-    const g = [];
-    let c = [];
-    const m = (x) => (som(x.map((i) => i[0])) - (AT ? RETRAIT * x.reduce((s, i) => s + i[1], 0) : 0)) * (p - (AT ? RETRAIT : 0)) * CLOI * kc;
-    l.forEach((i, k) => {
-      c.push([i, (a && !k ? 1 : 0) + (z && k === l.length - 1 ? 1 : 0)]);
-      if (m(c) >= 34) {
-        g.push(c);
-        c = [];
-      }
-    });
-    if (c.length) {
-      if (g.length) g[g.length - 1].push(...c);
-      else g.push(c);
+  const memN = /* @__PURE__ */ new Map(), notN = (x, y, z) => {
+    const k = x * 400 + y * 20 + z;
+    let v = memN.get(k);
+    if (v == null) {
+      const n2 = x + y + z;
+      v = n2 ? 0.5 * (Math.abs(x / n2 - pa[0] / pt) + Math.abs(y / n2 - pa[1] / pt) + Math.abs(z / n2 - pa[2] / pt)) - 0.12 * n2 : 2;
+      memN.set(k, v);
     }
-    return g.map((x) => ({ l: x.map((i) => i[0]), k: typeC(m(x)) }));
+    return v;
   };
+  const bout = (x, l = 1) => ({ x, l }), compose = (q, lg, ld, jeu) => {
+    let m = null;
+    const X = q.X, ok = (x) => !x || q.p >= x + MUR + PORTES;
+    for (const xl of X) for (const xr of X) {
+      if (L && !ok(xr)) continue;
+      const a = rempli(q, lg, bout(xl), null, jeu), z = rempli(q, ld, null, bout(xr), jeu);
+      if (!L) {
+        const o2 = simple ? [{ q: [0, 0, 0], s: 0 }] : rempli(q, q.B.O.L, bout(xl), bout(xr));
+        for (const u of a) for (const v of z) for (const t of o2) {
+          const s = u.s + v.s + t.s + FX(xl) + FX(xr) + notN(u.q[0] + v.q[0] + t.q[0], u.q[1] + v.q[1] + t.q[1], u.q[2] + v.q[2] + t.q[2]);
+          if (!m || s < m.s - 1e-9) m = { s, A: u, Z: v, O: simple ? null : t, xl, xr };
+        }
+      } else for (const xw of X) {
+        const o2 = rempli(q, q.B.O.L, bout(xl), null), f = rempli(q, q.B.F.L, bout(xr, 0), bout(xw)), g = rempli(q, q.B.G.L, null, bout(xw));
+        for (const u of a) for (const v of z) {
+          const x = u.q[0] + v.q[0], y = u.q[1] + v.q[1], r = u.q[2] + v.q[2], s0 = u.s + v.s + FX(xl) + FX(xr) + FX(xw);
+          if (m && s0 - 2 > m.s) continue;
+          for (const t of o2) for (const i of f) for (const j of g) {
+            const s = s0 + t.s + i.s + j.s + notN(x + t.q[0] + i.q[0] + j.q[0], y + t.q[1] + i.q[1] + j.q[1], r + t.q[2] + i.q[2] + j.q[2]);
+            if (!m || s < m.s - 1e-9) m = { s, A: u, Z: v, O: t, F: i, G: j, xl, xr, xw };
+          }
+        }
+      }
+    }
+    return m;
+  }, veloQ = (m) => {
+    let v = 0;
+    for (const o2 of [m.A, m.Z, m.O, m.F, m.G]) if (o2) v += o2.q[0] + 2 * (o2.q[1] + o2.q[2]);
+    return v;
+  }, nbQ = (m) => {
+    let v = 0;
+    for (const o2 of [m.A, m.Z, m.O, m.F, m.G]) if (o2) v += o2.q[0] + o2.q[1] + o2.q[2];
+    return v;
+  };
+  const LA = NIV.rdc.B.A.L, C0 = [];
+  for (let c = W[0] + MUR; c <= (L ? LA - W[0] - NOYAU - MUR : (LA - NOYAU) / 2 + 0.01); c += L ? 0.6 : 0.3) C0.push(Math.round(c * 100) / 100);
+  if (!C0.length) C0.push(Math.max(0.5, (LA - NOYAU) / 2));
+  let K = C0.map((c) => {
+    const o2 = { c, s: 0, ve: 0, n: 0 };
+    for (const t of [...up > 0 ? ["etage"] : [], ...e.c ? ["comb"] : []]) {
+      const q = NIV[t], m = compose(q, c - q.i - MUR, LA - c - NOYAU - MUR - q.i), f = t === "etage" ? up : 1;
+      o2[t] = m;
+      o2.s += m.s * f;
+      o2.ve += veloQ(m) * f;
+      o2.n += nbQ(m) * f;
+    }
+    return o2;
+  }).sort((a, b) => a.s - b.s);
   let best = null;
-  const essai = (S2) => {
-    const O2 = S2.map((c, i) => range(B[i], c)), nb = [0, 0, 0], add = (k, n3 = 1) => {
-      if (k !== "cel") nb[+k[1] - 2] += n3;
-    }, cote = O2.map((o2) => [o2.G, o2.D]);
-    S2.forEach((c) => c.q.forEach((n3, i) => nb[i] += n3 * e.n));
-    let CB2 = null;
-    if (e.c) {
-      CB2 = O2.map((o2, i) => B[i].noy ? [combles(o2.G, 1, 0), combles(o2.D, 1, 0)] : [combles([...o2.G, ...[...o2.D].reverse()], !B[i].fin, !L || B[i].fin), []]);
-      for (const c of CB2) for (const l of c) for (const g of l) add(g.k);
-    }
-    const G = [...O2[0].G].reverse(), D = [...O2[0].D].reverse();
-    let R2 = null;
-    for (let a = 0; a <= G.length; a++) for (let z = 0; z <= D.length; z++) {
-      if (!a && !z) continue;
-      for (const ex of pa[0] ? [1, 0] : [0]) {
-        const q = [...nb];
-        q[0] += ex;
-        for (const i of [...G.slice(0, a), ...D.slice(0, z)]) q[i]--;
-        const n3 = q[0] + q[1] + q[2], ve2 = q[0] + 2 * (q[1] + q[2]), V = ve2 * M2V * (1 + DEG), lp = Math.max(2, pouM2(n3) / p), x = som(G.slice(0, a)), y = som(D.slice(0, z));
-        let pl = null, xe = "";
-        const lv = Math.max(2.5, V / p), W0 = W[0] + MUR;
-        if (!a || !z) {
-          if (x + y - lp - MUR >= lv + (ex ? W0 : 0) - 1e-6) pl = a ? "g" : "d";
-        } else for (const [k, A, Z] of [["vp", x, y], ["pv", y, x]]) if (!pl && A >= lv - 1e-6 && Z >= lp - 1e-6) {
-          if (!ex) pl = k;
-          else if (Z - lp >= W0) {
-            pl = k;
-            xe = "b";
-          } else if (A - lv >= W0) {
-            pl = k;
-            xe = "v";
-          }
-        }
-        if (ex && !pl) continue;
-        const o2 = { a, z, q, n: n3, ve: ve2, lp, pl, ex, xe, lv, m: x + y };
-        if (!R2 || !!o2.pl > !!R2.pl || !!o2.pl === !!R2.pl && (o2.pl ? o2.n > R2.n || o2.n === R2.n && o2.m < R2.m : o2.m > R2.m)) R2 = o2;
+  const q0 = NIV.rdc;
+  for (const o2 of K.slice(0, up > 0 || e.c ? 6 : 60)) {
+    let fait = null;
+    for (let dv = L ? 8 : 5; dv <= (L ? 20 : 13); dv++) {
+      const ve2 = o2.ve + dv, lv = Math.max(2.5, ve2 * M2V * (1 + DEG) / p), lp = Math.max(2, pouM2(o2.n + nbQ((fait == null ? void 0 : fait.m) || { A: { q: [0, 8, 0] } })) / p);
+      let b = null;
+      for (const hs2 of [0, 1]) for (const vs of [0, 1]) for (const bs of [0, 1]) {
+        const pris = [0, 0];
+        pris[hs2] += HALL + MUR;
+        pris[vs] += lv + MUR;
+        pris[bs] += lp + MUR;
+        const lg = o2.c - MUR - pris[0], ld = LA - o2.c - NOYAU - MUR - pris[1];
+        if (lg < -1e-6 || ld < -1e-6) continue;
+        const m = compose(q0, lg, ld, 1);
+        if (m && (!b || m.s < b.m.s)) b = { m, hs: hs2, vs, bs, lv, lp, ve: ve2 };
       }
+      if (!b) break;
+      if (veloQ(b.m) <= dv && (!fait || b.m.s < fait.m.s)) fait = b;
     }
-    if (!R2) R2 = { a: 0, z: 0, q: nb, n: nb[0] + nb[1] + nb[2], ve: nb[0] + 2 * (nb[1] + nb[2]), lp: 2, pl: null, m: 0 };
-    const n2 = R2.n, dev = n2 ? R2.q.reduce((s, v, i) => s + Math.abs(v / n2 - pa[i] / pt), 0) : 3, per = S2.reduce((s, c, i) => s + (B[i].noy ? Math.max(0, c.j - 3) + Math.max(0, c.j) * 0.15 : c.j), 0) / B.reduce((s, b) => s + b.L, 0), sc = dev + 12 * per + (R2.pl ? 0 : 2) - n2 * 4e-3;
-    if (!best || sc < best.sc - 1e-9) best = { sc, S: S2, O: O2, CB: CB2, R: R2 };
+    if (!fait) continue;
+    const s = (o2.s + fait.m.s) / (up + 1 + (e.c ? 1 : 0));
+    if (!best || s < best.s) best = { ...o2, s, r: fait };
+  }
+  if (!best) {
+    const o2 = K[0];
+    best = { ...o2, s: o2.s + 3, r: null };
+  }
+  const niv = [], mir = (q) => sg < 0 ? [-q[2], q[1], -q[0], q[3]] : q, piece = (k, r) => {
+    r = mir(r);
+    return { k, r, m: (r[2] - r[0]) * (r[3] - r[1]) };
+  }, CN = best.c;
+  let uH = 0, hl = HALL, hors = 0;
+  const poses = (C, b, o2, a0, ho) => {
+    const l = [];
+    if (!o2 || !o2.k.length) return l;
+    const lo = o2.b.reduce((s, v) => s + v[0], 0), hi = o2.b.reduce((s, v) => s + v[1], 0), t = hi - lo > 1e-9 ? Math.max(0, Math.min(1, (o2.g - lo) / (hi - lo))) : 0;
+    let a = a0;
+    const pl = o2.ho / o2.k.length;
+    if (o2.ho) hors += o2.k.length * ho;
+    for (let i = 0; i < o2.k.length; i++) {
+      const z = a + o2.b[i][0] + (o2.b[i][1] - o2.b[i][0]) * t + pl, c = piece("T" + (o2.k[i] + 2), b.at(a, z));
+      C.push(c);
+      l.push(c);
+      a = z + MUR;
+    }
+    return l;
   };
-  const boucle2 = (i, S2) => {
-    if (i === ch.length) return essai(S2);
-    for (const c of ch[i]) boucle2(i + 1, [...S2, c]);
-  };
-  boucle2(0, []);
-  const { S, O, CB, R } = best, niv = [], mis = (k, b, a, z) => {
-    let q = b.at(a, z);
-    if (sg < 0) q = [-q[2], q[1], -q[0], q[3]];
-    return { k, r: q, m: (q[2] - q[0]) * (q[3] - q[1]) };
-  }, rect = (k, q) => {
-    if (sg < 0) q = [-q[2], q[1], -q[0], q[3]];
-    return { k, r: q, m: (q[2] - q[0]) * (q[3] - q[1]) };
-  };
-  const jn = S[0].j, nn = S[0].n, cn = nn ? Math.min(jn, 3) : jn, LN = NOYAU + cn, sup = nn ? (jn - cn) / nn : 0, hl = Math.min(3, HALL + cn / 2);
-  let uH = 0;
   const etage = (t) => {
-    const C = [];
-    B.forEach((b, i) => {
-      const o2 = O[i], x = b.noy ? sup : S[i].n ? S[i].j / S[i].n : 0, cel = (k, l) => ({ k, w: som(l) + x * l.length }), un = (l) => l.map((j) => cel(T(j), [j]));
-      if (!b.noy) {
-        const l = [...o2.G, ...[...o2.D].reverse()], q = t === "comb" ? CB[i][0].map((g2) => cel(g2.k, g2.l)) : un(l);
-        let a2 = 0;
-        if (!q.length && b.L > 0.5) C.push(mis("cel", b, 0, b.L));
-        for (const c of q) {
-          C.push(mis(c.k, b, a2, a2 + c.w));
-          a2 += c.w + MUR;
+    var _a;
+    const q = NIV[t], m = t === "rdc" ? (_a = best.r) == null ? void 0 : _a.m : best[t], C = [], B = q.B, ho = t === "etage" ? up : 1, i = q.i, c = CN - i;
+    if (!m) return C;
+    let A = [], Z = [];
+    const vide = (b, o2, a, z) => {
+      if (o2 && !o2.k.length && z - a > 0.5) C.push(piece("cel", b.at(a, z)));
+    };
+    if (t === "rdc") {
+      const r = best.r, cote = (s) => {
+        const o2 = s ? m.Z : m.A;
+        let hw = r.hs === s ? HALL : 0, vw = r.vs === s ? r.lv : 0, re = o2.re;
+        if (hw) {
+          const x = Math.min(re, 3 - HALL);
+          hw += x;
+          re -= x;
         }
-        return;
-      }
-      let g, z;
-      if (t === "comb") {
-        g = CB[0][0].map((q) => cel(q.k, q.l));
-        z = CB[0][1].map((q) => cel(q.k, q.l)).reverse();
-      } else {
-        g = un(o2.G);
-        z = un([...o2.D].reverse());
-        if (t === "rdc") {
-          const loc2 = (l, k) => l.length ? l.reduce((s, c) => s + c.w, 0) + MUR * (l.length - 1) : 0, pg = g.splice(g.length - R.a, R.a), pz = z.splice(0, R.z), X = loc2(pg), Y = loc2(pz), deb = (m, l0, k, suite) => {
-            const r = m - l0 - MUR;
-            return r < 1 ? [{ k, w: m }] : [{ k, w: l0 }, ...suite(r)];
-          }, T2 = (r) => [{ k: "T2", w: r }], velo = (m, ex) => ex ? deb(m, R.lv, "velo", T2) : [{ k: "velo", w: m }], bac = (m, ex) => deb(m, R.lp, "bac", (r) => ex ? T2(r) : [{ k: "tec", w: r }]);
-          let G2 = [], D2 = [];
-          if (X && Y) {
-            const ve2 = (m) => velo(m, R.xe === "v"), ba = (m) => bac(m, R.xe === "b"), vg = R.pl !== "pv";
-            G2 = vg ? ve2(X) : ba(X);
-            D2 = vg ? ba(Y) : ve2(Y);
-          } else if (X || Y) {
-            const l = deb(X || Y, R.lp, "bac", (r) => velo(r, R.ex));
-            X ? G2 = l : D2 = l;
-          }
-          g.push(...G2.reverse());
-          z.unshift(...D2);
+        const l = [];
+        if (hw) {
+          hl = hw;
+          l.push(["hall", hw]);
         }
+        if (vw) l.push(["velo", vw + (re < 1.7 ? re : 0)]);
+        if (r.bs === s) l.push(["bac", r.lp + (!vw && re < 1.7 ? re : 0)]);
+        if (re >= 1.7) l.push(["tec", re - MUR]);
+        else if (re > 0 && !vw && r.bs !== s && hw) {
+          l[0][1] += re;
+          hl = l[0][1];
+        }
+        return l;
+      };
+      let a = c - MUR;
+      for (const [k, x] of cote(0)) {
+        C.push(piece(k, B.A.at(a - x, a)));
+        if (k === "hall") uH = sg * (-w / 2 + MUR + a - x / 2);
+        a -= x + MUR;
       }
-      let a = 0;
-      for (const c of g) {
-        C.push(mis(c.k, b, a, a + c.w));
-        a += c.w + MUR;
+      A = poses(C, B.A, m.A, 0, ho);
+      a = c + NOYAU + MUR;
+      for (const [k, x] of cote(1)) {
+        C.push(piece(k, B.A.at(a, a + x)));
+        if (k === "hall") uH = sg * (-w / 2 + MUR + a + x / 2);
+        a += x + MUR;
       }
-      C.push(mis(t === "rdc" ? "hall" : "pal", b, a, a + hl), mis("esc", b, a + hl + MUR, a + LN));
-      uH = sg * (-w / 2 + MUR + a + hl / 2);
-      a += LN + MUR;
-      for (const c of z) {
-        C.push(mis(c.k, b, a, a + c.w));
-        a += c.w + MUR;
-      }
-    });
-    if (simple) C.push(rect("circ", [-w / 2 + MUR, -d / 2 + MUR, w / 2 - MUR, -d / 2 + MUR + COUL]));
-    else C.push(rect("circ", [-w / 2 + MUR, -COUL / 2, w / 2 - MUR, COUL / 2]));
-    if (L) C.push(rect("circ", [w / 2 - d / 2 - COUL / 2, d / 2 - e.b + MUR, w / 2 - d / 2 + COUL / 2, -COUL / 2]), rect("cel", [w / 2 - d + MUR, -d / 2 + MUR, w / 2 - d + MUR + p, -COUL / 2 - MUR]));
-    if (t === "comb" && AT) {
-      const m = MUR + RETRAIT, K = rect("", [-w / 2 + m, -d / 2 + m, w / 2 - m, d / 2 - m]).r, A = L ? rect("", [w / 2 - d + m, d / 2 - e.b + m, w / 2 - m, d / 2 - m]).r : null;
-      for (const c of C) {
-        const q = A && (c.r[1] < -d / 2 + MUR - 0.01 || c.k === "cel" && c.r[0] * sg > w / 2 - d - 1 && c.r[1] < 0) ? A : K;
-        c.r = [Math.max(c.r[0], q[0]), Math.max(c.r[1], q[1]), Math.min(c.r[2], q[2]), Math.min(c.r[3], q[3])];
-        c.m = Math.max(0, c.r[2] - c.r[0]) * Math.max(0, c.r[3] - c.r[1]);
-      }
-      for (let i = C.length - 1; i >= 0; i--) if (C[i].m < 1) C.splice(i, 1);
+      Z = poses(C, B.A, m.Z, a, ho);
+    } else {
+      A = poses(C, B.A, m.A, 0, ho);
+      Z = poses(C, B.A, m.Z, c + NOYAU + MUR, ho);
+      vide(B.A, m.A, 0, c - MUR);
+      vide(B.A, m.Z, c + NOYAU + MUR, B.A.L);
     }
-    for (const q of C.filter((c) => c.k === "circ")) {
-      const r = q.r, i = r[2] - r[0] > r[3] - r[1] ? 0 : 1, j = 1 - i, pr = (a, b) => Math.abs(a - b) < 0.02;
-      for (const s of [1, -1]) {
-        const E = s > 0 ? r[i + 2] : r[i], V = [1, -1].map((t2) => C.find((c) => c.k !== "circ" && pr(t2 > 0 ? c.r[j] : c.r[j + 2], t2 > 0 ? r[j + 2] + MUR : r[j] - MUR) && pr(s > 0 ? c.r[i + 2] : c.r[i], E)));
-        if (!V.some((c) => c && c.k[0] === "T")) continue;
-        const x = Math.min(...V.filter(Boolean).map((c) => c.r[i + 2] - c.r[i])) - PORTES;
-        if (x < 1) continue;
-        const loge = V.map((c) => c && c.k[0] === "T"), m = (r[j] + r[j + 2]) / 2, bout = E - s * (x - MUR);
-        V.forEach((c, n2) => {
-          if (!c) return;
-          const t2 = n2 ? -1 : 1;
-          c.po = { i, t: t2, x: E - s * (x + PORTES / 2) };
-          if (!loge[n2]) return;
-          const y0 = t2 > 0 ? c.r[j] : c.r[j + 2], y1 = loge[1 - n2] ? m + t2 * MUR / 2 : t2 > 0 ? r[j] : r[j + 2], e2 = [0, 0, 0, 0];
-          e2[i] = Math.min(E, bout);
-          e2[i + 2] = Math.max(E, bout);
-          e2[j] = Math.min(y0, y1);
-          e2[j + 2] = Math.max(y0, y1);
-          (c.ext = c.ext || []).push(e2);
-        });
-        if (s > 0) r[i + 2] = E - x;
-        else r[i] = E + x;
-      }
-      q.m = (r[2] - r[0]) * (r[3] - r[1]);
+    C.push(piece("esc", B.A.at(c, c + NOYAU)));
+    const O = poses(C, B.O, m.O, 0, ho), F = poses(C, B.F, m.F, 0, ho), G = poses(C, B.G, m.G, 0, ho);
+    if (B.O) vide(B.O, m.O, 0, B.O.L);
+    if (L) {
+      vide(B.F, m.F, 0, B.F.L);
+      vide(B.G, m.G, 0, B.G.L);
     }
-    for (const c of C) if (c.k[0] === "T") {
-      const x = (c.ext || []).reduce((s, e2) => s + (e2[2] - e2[0]) * (e2[3] - e2[1]), 0);
-      c.sh = (c.m * (t === "comb" ? kc : 1) + x) * CLOI;
-      c.m += x;
+    const yb = simple ? -d / 2 + MUR : -COUL / 2, yh = yb + COUL, fin = (l) => l[l.length - 1], ux = w / 2 - d / 2, xl = m.xl, xr = m.xr, G0 = -w / 2 + MUR + i, G1 = w / 2 - MUR - i;
+    const r0 = [G0 + (xl ? xl + MUR : 0), yb, G1 - (xr ? xr + MUR : 0), yh], ang = (c2, axe, t2, x, E, s, e2) => {
+      if (!c2) return;
+      const M = axe || sg > 0 ? 1 : -1;
+      c2.po = { i: axe, t: t2, x: M * (E - s * ((x ? x + MUR : 0) + PORTES / 2)) };
+      if (x) {
+        const r = mir(e2);
+        (c2.ext = c2.ext || []).push(r);
+      }
+    };
+    const ym = (yb + yh) / 2, bas = simple ? yb : ym + MUR / 2;
+    ang(A[0], 0, 1, xl, G0, -1, [G0, bas, G0 + xl, yh + MUR]);
+    ang(O[0], 0, -1, xl, G0, -1, [G0, yb - MUR, G0 + xl, ym - MUR / 2]);
+    ang(fin(Z), 0, 1, xr, G1, 1, [G1 - xr, bas, G1, yh + MUR]);
+    ang(L ? F[0] : fin(O), 0, -1, xr, G1, 1, [G1 - xr, yb - MUR, G1, ym - MUR / 2]);
+    C.push(piece("circ", r0));
+    if (L) {
+      const xw = m.xw, E = d / 2 - e.b + MUR + i, ua = ux - COUL / 2, ub = ux + COUL / 2;
+      const ex = (c2, t2, r) => {
+        if (!c2) return;
+        const tt = sg < 0 ? -t2 : t2;
+        c2.po = { i: 1, t: tt, x: E + (xw ? xw + MUR : 0) + PORTES / 2 };
+        if (xw) (c2.ext = c2.ext || []).push(mir(r));
+      };
+      ex(fin(F), 1, [ux + MUR / 2, E, ub + MUR, E + xw]);
+      ex(fin(G), -1, [ua - MUR, E, ux - MUR / 2, E + xw]);
+      C.push(piece("circ", [ua, E + (xw ? xw + MUR : 0), ub, -COUL / 2]), piece("cel", [w / 2 - d + MUR + i, -d / 2 + MUR, w / 2 - d + MUR + p, -COUL / 2 - MUR]));
+    }
+    for (const c2 of C) if (c2.k[0] === "T" && c2.k !== "tec") {
+      const x = (c2.ext || []).reduce((s, e2) => s + (e2[2] - e2[0]) * (e2[3] - e2[1]), 0);
+      c2.sh = (c2.m * q.k + x) * CLOI;
+      c2.m += x;
     }
     return C;
   };
@@ -5116,14 +5273,19 @@ function etages(e, h) {
   if (up > 0) niv.push({ k: "etage", nb: up, C: etage("etage") });
   if (e.c) niv.push({ k: "comb", att: AT, nb: 1, C: etage("comb") });
   const ty = [0, 0, 0, 0, 0];
-  let shab = 0, n = 0;
+  let shab = 0, n = 0, hs = 0;
   for (const q of niv) for (const c of q.C) if (c.sh) {
-    ty[+c.k[1] - 1] += q.nb;
+    const i = +c.k[1] - 1;
+    ty[i] += q.nb;
     shab += c.sh * q.nb;
     n += q.nb;
+    if (c.sh < SU[i - 1][0] - 0.05 || c.sh > SU[i - 1][1] + 0.05) {
+      hs += q.nb;
+      c.hs = 1;
+    }
   }
-  const m2 = (k) => niv[0].C.filter((c) => c.k === k).reduce((s, c) => s + c.m, 0), ve = ty[0] + ty[1] + 2 * (ty[2] + ty[3] + ty[4]), o = { niv, n, ty, shab, u: uH, hall: hl, ve, vm: m2("velo"), vp: Math.floor(m2("velo") / (M2V * (1 + DEG)) + 1e-6), bac: m2("bac"), kc, ok: m2("velo") >= ve * M2V * (1 + DEG) - 0.01 && m2("bac") > 0, p, sc: best.sc };
-  if (memE.size > 4e3) memE.clear();
+  const m2 = (k) => niv[0].C.filter((c) => c.k === k).reduce((s, c) => s + c.m, 0), ve = ty[0] + ty[1] + 2 * (ty[2] + ty[3] + ty[4]), o = { niv, n, ty, shab, u: uH, hall: hl, ve, hs, vm: m2("velo"), vp: Math.floor(m2("velo") / (M2V * (1 + DEG)) + 1e-6), bac: m2("bac"), kc, ok: m2("velo") >= ve * M2V * (1 + DEG) - 0.01 && m2("bac") > 0, p, sc: best.s };
+  if (memE.size > 6e3) memE.clear();
   memE.set(cle, o);
   return o;
 }
@@ -6110,7 +6272,7 @@ const poseL = (g, m, ep, reste, b, h, eo) => {
   const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, eo);
   if (!q) return null;
   const p = g.G([q.u, q.v]);
-  return { t: "col", x: p[0], y: p[1], a: g.th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c };
+  return caleL({ t: "col", x: p[0], y: p[1], a: g.th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
 };
 function mails(T, g, els, h) {
   const { nx, ny, st } = g, ok = somme(g, mask(g, (k) => g.reg[k] && g.dl[k] >= 1 && g.dv[k] >= 1.5, els, (e) => e.t === "old" ? 1 : e.t === "col" ? AI : 3)), out = [], hr = Math.ceil(RET / st - 1e-6);
@@ -6622,7 +6784,7 @@ function genCol1(T, R, h, o) {
             const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo);
             if (q) {
               const p = g.G([q.u, q.v]);
-              e = { t: "col", x: p[0], y: p[1], a: th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c };
+              e = caleL({ t: "col", x: p[0], y: p[1], a: th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
               l++;
             }
           }
@@ -7465,6 +7627,10 @@ function bilan(T, R, h, els) {
   if (C.length && V.length + Z.length) {
     const d = Math.min(...C.flatMap((e) => [...V, ...Z, ...K.filter(seule)].map((n2) => dVoirie(e, n2))));
     ck.push({ k: "ai", n: "Immeubles / voirie", rule: nf1(AI) + " m à prévoir", v: nf1(d) + " m", ok: d >= AI - 0.3 || null });
+  }
+  if (C.length) {
+    const x = sum(C, (e) => etages(e, h).hs), S = surfT(h);
+    ck.push({ k: "sl", n: "Surfaces des T2 et T3", rule: `T2 ${nf1(S[0][0])} à ${nf1(S[0][1])} m², T3 ${nf1(S[1][0])} à ${nf1(S[1][1])} m²`, v: x ? x + " logement" + (x > 1 ? "s" : "") + " hors limites" : "Respectées", ok: x ? null : true });
   }
   if (C.length && K.length) ck.push({ k: "pi", n: "Chemins vers les halls", rule: "à prévoir", v: am.sans.length ? am.sans.length + " hall(s) non relié(s)" : "Reliés", ok: !am.sans.length || null });
   if (h.or === "eo" && has) {
@@ -9118,22 +9284,24 @@ function dessinEtage(e, q, els, u) {
           return o[0] > x2.r[0] - 0.01 && o[0] < x2.r[2] + 0.01 && o[1] > x2.r[1] - 0.01 && o[1] < x2.r[3] + 0.01;
         });
         if (x) {
-          const pas = c.k === "hall" || c.k === "pal" ? Math.min(1.8, lg - 0.3) : 0.95, k = T4 ? Math.min(lg / 2, 1.2) : lg / 2;
+          const pas = c.k === "hall" || c.k === "pal" ? Math.min(1.8, lg - 0.3) : 0.95, k = T4 ? Math.min(lg / 2, 1.2) : c.k === "esc" ? 0.6 : lg / 2;
           bande(k - pas / 2, k + pas / 2, c.k === "esc" ? COT.esc : "#ffffff");
         }
       }
     }
     if (c.k === "esc") {
-      const ax = Math.min(1.7, W - 0.4), n = 10, y0 = b + 2.3, y1 = y - 1.3;
-      f(R([a + 0.15, b + 0.15, a + 0.15 + ax, b + 2.05]), "#ffffff", { c: "#111111", w: 0.13 });
-      l([X(a + 0.15, b + 0.15), X(a + 0.15 + ax, b + 2.05)], 0.08);
-      l([X(a + 0.15 + ax, b + 0.15), X(a + 0.15, b + 2.05)], 0.08);
-      if (y1 - y0 > 1) {
-        for (let i = 0; i <= n; i++) {
-          const k = y0 + (y1 - y0) * i / n;
-          l([X(a, k), X(z, k)], 0.07);
-        }
-        l([X(m[0], y0), X(m[0], y1)], 0.18);
+      const yf = q.att || !(e.c && plat(e, HP)) ? y : y - RETRAIT, y0 = yf - NOYAU, y2 = yf - 1.1, ay = Math.min(2, y0 - b - 0.15), ax = 1.6, n = 8;
+      f(R([a, y0, z, yf]), COT.esc, { c: "#111111", w: 0.13 });
+      for (let i = 0; i <= n; i++) {
+        const k = y0 + (y2 - y0) * i / n;
+        l([X(a, k), X(z, k)], 0.07);
+      }
+      l([X(m[0], y0), X(m[0], y2)], 0.18);
+      if (ay > 1) {
+        const r = [z - ax - 0.1, y0 - ay - 0.05, z - 0.1, y0 - 0.05];
+        f(R(r), "#ffffff", { c: "#111111", w: 0.13 });
+        l([X(r[0], r[1]), X(r[2], r[3])], 0.08);
+        l([X(r[2], r[1]), X(r[0], r[3])], 0.08);
       }
       continue;
     }
@@ -9211,7 +9379,7 @@ function svgEtages(o, W, H) {
   }
   return `<svg viewBox="0 ${-m.y1} ${m.w} ${m.y1 - m.y0}" role="img" aria-label="Plans d'étage de principe">${m.D.map((d, i) => `<g transform="translate(${m.g[i]} 0)">${svgO(d.O, u, u / 2.6)}</g>`).join("")}</svg>`;
 }
-const legende = () => [...["T2", "T3", "T4"].map((t, i) => [COT[t], t + ", " + nf(larg(HP)[i], 2) + " m"]), [COT.hall, "Hall"], [COT.velo, "Local 2 roues"], [COT.bac, "Poubelles"], [COT.tec, "Entretien, annexe"], [COT.circ, "Circulations"]];
+const legende = () => [...["T2", "T3", "T4"].map((t, i) => [COT[t], t + ", " + surfT(HP)[i].map((v) => nf(v)).join(" à ") + " m²"]), [COT.hall, "Hall"], [COT.esc, "Escalier, ascenseur"], [COT.velo, "Local 2 roues"], [COT.bac, "Poubelles"], [COT.tec, "Entretien, annexe"], [COT.circ, "Circulations"]];
 const resumeE = (e) => {
   const E = etages(e, HP);
   return [2, 3, 4].map((k) => E.ty[k - 1] ? E.ty[k - 1] + " T" + k : "").filter(Boolean).join(", ");
@@ -9276,8 +9444,8 @@ function pageEtages(d, m) {
     d.rect(a, b - 2.8, 6, 3.6, "FD");
     tx(d, s, a + 8, b, { z: 7.5, c: NOIR });
   });
-  y += 22.5;
-  tx(d, `Cotes : largeurs entre murs séparatifs. Surface habitable de chaque logement : surface réelle entre murs, moins 5 %. Le couloir s'arrête avant les pignons, avec 1,30 m pour les entrées des logements d'angle.${L.some((e) => e.c) ? (HP.toc === "attique" ? " Attique : retrait de " + nf(RETRAIT) + " m sur toutes les façades, soit " + [...new Set(L.filter((e) => e.c).map((e) => nf(fracT(e, HP) * 100)))].join(" ou ") + " % du niveau inférieur" : " Combles : trait tireté, limite de la partie " + (isN(HP.kc) ? "comptée" : "de plus de 1,80 m de haut") + " (" + nf(etages(L[0], HP).kc * 100) + " % de la profondeur des logements)") + " ; les travées sont réunies pour garder des logements assez grands." : ""} Vélos : 1 place par logement jusqu'à 2 pièces principales, 2 places à partir de 3, 1,5 m² par place hors dégagement (code de la construction et de l'habitation, art. L113-18 à L113-20, arrêté du 30 juin 2022) ; dégagement compté à ${nf(DEG * 100)} % en plus. Plan de principe : gaines, structure et sécurité incendie à étudier.`, x, y, { z: 6.5, w: 126, c: GR });
+  y += Math.ceil(legende().length / 2) * 5.4 + 1;
+  tx(d, `Cotes : largeurs entre murs séparatifs. Surface habitable de chaque logement : surface réelle entre murs, moins 5 %. Le couloir s'arrête avant les pignons, avec 1,30 m pour les entrées des logements d'angle.${L.some((e) => e.c) ? (HP.toc === "attique" ? " Attique : retrait de " + nf(RETRAIT) + " m sur toutes les façades, soit " + [...new Set(L.filter((e) => e.c).map((e) => nf(fracT(e, HP) * 100)))].join(" ou ") + " % du niveau inférieur" : " Combles : trait tireté, limite de la partie " + (isN(HP.kc) ? "comptée" : "de plus de 1,80 m de haut") + " (" + nf(etages(L[0], HP).kc * 100) + " % de la profondeur des logements)" + (HP.toc === "attique" ? "" : " ; hauteur sous toiture au droit de l'escalier à étudier")) + "." : ""} Vélos : 1 place par logement jusqu'à 2 pièces principales, 2 places à partir de 3, 1,5 m² par place hors dégagement (code de la construction et de l'habitation, art. L113-18 à L113-20, arrêté du 30 juin 2022) ; dégagement compté à ${nf(DEG * 100)} % en plus. Plan de principe : gaines, structure et sécurité incendie à étudier.`, x, y, { z: 6.5, w: 126, c: GR });
   return "1/" + nf(q.sc);
 }
 function dxfEtages(E, o, tr) {
@@ -9951,7 +10119,7 @@ const V1 = { ep: 13, lx: 45, ln: 14, db: 8, gr: 4, kpi: 88, ksi: 95, mi: [[75, 6
 function majHyp() {
   if (!P.ta) P.ta = { col: !P.h.toc || P.h.toc === "tuile", ind: !P.h.toi || P.h.toi === "ardoise" };
   delete P.h.ci;
-  if (P.h.ver >= 19 || P.h.lx == null) return;
+  if (P.h.ver >= 20 || P.h.lx == null) return;
   if (!(P.h.ver >= 18) && +P.h.he === 3) delete P.h.he;
   if (+P.h.ec === 4) delete P.h.ec;
   if (P.h.ver >= 13) {
@@ -9995,6 +10163,13 @@ function charge() {
   var _a, _b, _c, _d;
   majHyp();
   HP = P.h = Object.assign(JSON.parse(JSON.stringify(DEF)), P.h);
+  HP.ty = HP.ty.map((t, i) => {
+    var _a2;
+    return ((_a2 = LT[i]) == null ? void 0 : _a2.length) ? LT[i].map((v, j) => {
+      var _a3;
+      return (_a3 = t[j]) != null ? _a3 : v;
+    }) : t;
+  });
   const s = P.site;
   crs = s.crs;
   Object.assign(S, { project: { ...s.project, name: P.name || ((_a = s.project) == null ? void 0 : _a.name) || "", num: (_d = (_c = P.num) != null ? _c : (_b = s.project) == null ? void 0 : _b.num) != null ? _d : "" }, addr: s.addr, parcels: s.parcels, rules: { ...s.rules, flip: P.flip }, auto: s.auto, regl: s.regl, ctx: P.ctx || { parcels: [], bat: [], roads: [] } });
@@ -10337,7 +10512,7 @@ const HY = [
 ];
 function hypUI() {
   const v = P.vue === "cmp" ? null : P.vue, fl = ([k, n, u, o]) => o === "bool" ? `<label style="grid-column:1/-1"><input type="checkbox" data-h="${k}" ${HP[k] ? "checked" : ""}> ${n}</label>` : Array.isArray(o) ? `<label>${n}<select data-h="${k}">${k === "toc" || k === "toi" ? toitOpt(k) : o.map((x) => `<option value="${x}" ${HP[k] === x ? "selected" : ""}>${LBL[x]}</option>`).join("")}</select></label>` : `<label>${n}${u ? " (" + u + ")" : ""}<input type="number" min="0" step="any" data-h="${k}" value="${esc(HP[k])}" placeholder="${o === "st" ? isN(R().st) ? nf(+R().st, +R().st % 1 ? 1 : 0) + " (PLU)" : isN(R().sm) ? "selon PLU" : nf(STDEF[k === "stc" ? "col" : "ind"], 1) + " (hypothèse)" : o || ""}"></label>`;
-  $("hyp").innerHTML = `<p class="mut">Toutes les valeurs sont modifiables. Le plan se recalcule, sauf si vous l'avez retouché à la main.</p>` + HY.filter((g) => !v || g.m.includes(v)).map((g) => `<h2>${g.n}</h2><div class="grid">${g.l.map(fl).join("")}</div>${g.n === "Collectif" ? `<p class="mut">Types de logements</p><div class="ty"><span></span><span class="mut">Largeur entre murs (m)</span><span class="mut">Part %</span><span></span>${HP.ty.map((t, i) => i < 1 || i > 3 ? "" : `<b>T${i + 1}</b><input type="number" min="3" step="any" data-ty="${i}.0" aria-label="Largeur T${i + 1}" value="${esc(t[0])}"><input type="number" min="0" step="any" data-ty="${i}.1" aria-label="Part T${i + 1}" value="${esc(t[1])}"><span></span>`).join("")}</div>` : g.n === "Maisons" ? `<p class="mut">Types de maisons</p><div class="ty t5"><span></span><span class="mut">m² hab.</span><span class="mut">Largeur m</span><span class="mut">Prof. m</span><span class="mut">Part %</span>${HP.mi.map((t, i) => `<b>${i ? "Type " + (i + 1) : "T4 R+1"}</b>${[0, 1, 3, 2].map((j) => {
+  $("hyp").innerHTML = `<p class="mut">Toutes les valeurs sont modifiables. Le plan se recalcule, sauf si vous l'avez retouché à la main.</p>` + HY.filter((g) => !v || g.m.includes(v)).map((g) => `<h2>${g.n}</h2><div class="grid">${g.l.map(fl).join("")}</div>${g.n === "Collectif" ? `<p class="mut">Types de logements</p><div class="ty t5"><span></span><span class="mut">Largeur mini (m)</span><span class="mut">Part %</span><span class="mut">m² mini</span><span class="mut">m² maxi</span>${HP.ty.map((t, i) => i < 1 || i > 3 ? "" : `<b>T${i + 1}</b><input type="number" min="3" step="any" data-ty="${i}.0" aria-label="Largeur T${i + 1}" value="${esc(t[0])}"><input type="number" min="0" step="any" data-ty="${i}.1" aria-label="Part T${i + 1}" value="${esc(t[1])}"><input type="number" min="0" step="any" data-ty="${i}.2" aria-label="Surface minimale T${i + 1}" value="${esc(t[2])}"><input type="number" min="0" step="any" data-ty="${i}.3" aria-label="Surface maximale T${i + 1}" value="${esc(t[3])}">`).join("")}</div>` : g.n === "Maisons" ? `<p class="mut">Types de maisons</p><div class="ty t5"><span></span><span class="mut">m² hab.</span><span class="mut">Largeur m</span><span class="mut">Prof. m</span><span class="mut">Part %</span>${HP.mi.map((t, i) => `<b>${i ? "Type " + (i + 1) : "T4 R+1"}</b>${[0, 1, 3, 2].map((j) => {
     var _a;
     return `<input type="number" min="0" step="any" data-mi="${i}.${j}" aria-label="Type ${i + 1}, ${["surface", "largeur", "part", "profondeur"][j]}" value="${esc((_a = t[j]) != null ? _a : "")}">`;
   }).join("")}`).join("")}</div><p class="mut">Le T4 R+1 est le plan type de l'agence, cotes hors tout. Sans profondeur, elle est calculée d'après la surface.</p>` : ""}`).join("") + '<p style="margin-top:18px"><button id="bDef">Revenir aux hypothèses de départ</button></p>';
@@ -10899,7 +11074,7 @@ $("side").addEventListener("change", (e) => {
   }
   for (const k of ["ty", "mi"]) if (d[k]) {
     const [i, j] = d[k].split(".");
-    HP[k][i][j] = j === "3" && v === "" ? "" : Math.max(0, +v || 0);
+    HP[k][i][j] = k === "mi" && j === "3" && v === "" ? "" : Math.max(0, +v || 0);
     change();
   }
   if (d.side) {
