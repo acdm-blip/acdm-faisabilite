@@ -4426,9 +4426,19 @@ function bilan(T, R, h, els) {
   }
   if (val(R.rc, 0) > 0 && B.length > 1) {
     let d = 1 / 0;
+    const gr = /* @__PURE__ */ new Map();
+    B.forEach((b, i) => {
+      if (gr.has(b)) return;
+      const l = [b];
+      gr.set(b, i);
+      for (let k = 0; k < l.length; k++) for (const f of B) if (!gr.has(f) && dB(l[k], f) < 0.15) {
+        gr.set(f, i);
+        l.push(f);
+      }
+    });
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      if (gr.get(B[i]) === gr.get(B[j])) continue;
       const x = dB(B[i], B[j]);
-      if (x < 0.15) continue;
       d = Math.min(d, x);
       if (x < +R.rc - 0.06) {
         add(B[i], `à ${nf1(x)} m d'une autre construction (${nf1(+R.rc)} m demandés)`);
@@ -7646,9 +7656,19 @@ function bilan(T, R, h, els) {
   }
   if (val(R.rc, 0) > 0 && B.length > 1) {
     let d = 1 / 0;
+    const gr = /* @__PURE__ */ new Map();
+    B.forEach((b, i) => {
+      if (gr.has(b)) return;
+      const l = [b];
+      gr.set(b, i);
+      for (let k = 0; k < l.length; k++) for (const f of B) if (!gr.has(f) && dB(l[k], f) < 0.15) {
+        gr.set(f, i);
+        l.push(f);
+      }
+    });
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      if (gr.get(B[i]) === gr.get(B[j])) continue;
       const x = dB(B[i], B[j]);
-      if (x < 0.15) continue;
       d = Math.min(d, x);
       if (x < +R.rc - 0.06) {
         add(B[i], `à ${nf1(x)} m d'une autre construction (${nf1(+R.rc)} m demandés)`);
