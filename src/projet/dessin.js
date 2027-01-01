@@ -19,7 +19,7 @@ const conge=c=>c.arc?[c.arc.C,...Array.from({length:33},(_,k)=>[c.arc.O[0]+c.arc
 // joints de pavés : tous les 50 cm, calés sur les bords de la place
 const joints=(q,pas=.5)=>{const f=(a,b,c,d)=>{const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/pas)),m=(p,r,t)=>[p[0]+(r[0]-p[0])*t,p[1]+(r[1]-p[1])*t];return Array.from({length:n-1},(_,i)=>[m(a,b,(i+1)/n),m(d,c,(i+1)/n)])};return[...f(q[0],q[1],q[2],q[3]),...f(q[1],q[2],q[3],q[0])]};
 const memD=new Map,H1L=.9,H2L=.6; // largeur des haies : périphérie, jardins
-function dessin(els){const cle=JSON.stringify([els,T.c,T.A,HP.ch,HP.rg,HP.keep,HP.pp,HP.hai,HP.ty,HP.kc]);if(memD.has(cle))return memD.get(cle);
+function dessin(els){const cle=JSON.stringify([els,T.c,T.A,HP.ch,HP.rg,HP.keep,HP.pp,HP.hai,HP.ty,HP.kc,HP.toc]);if(memD.has(cle))return memD.get(cle);
  const A=amen(els),V=els.filter(e=>e.t==='vo'),K=els.filter(e=>e.t==='pk'),Z=els.filter(e=>e.t==='rt'),I=els.filter(e=>e.t==='ind'),ter=T.P.map(p=>p.map(r=>closed(r).map(q=>q.map(mm3)))),bat=els.filter(e=>e.t==='col'||e.t==='ind').flatMap(e=>parts(e).map(q=>poly(foot(q))));
  const places=[];for(const e of K)for(const s of rangs(e))for(let k=0;k<Math.floor(e.w/PL_W+1e-6);k++)if(!A.otee(e,s,k)&&!A.adapte(e,s,k))places.push({P:placeB(e,s,k),e});for(const e of I)for(const p of placesH(e))if(!p.pmr)places.push({P:p.P,e});
  const pl=[...places.map(p=>poly(p.P)),...A.pmr.map(p=>poly(p.P))];

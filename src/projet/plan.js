@@ -36,9 +36,10 @@ function svgEls(els,er={},cid='ct',mini=false){const o=[],g=(e,s)=>`<g data-id="
 const posT=e=>axeV(e)?[1,-2,0]:[e.d/4+1.2,e.d/4-1.4,enL(e)?-(e.s||1)*e.d/2:0];
 // jardin privatif, derrière la maison
 const jardin=e=>box(e,-e.w/2,-e.d/2-e.g,e.w/2,-e.d/2);
-const nivP=e=>(e.n>1?'R+'+(e.n-1):'RDC')+(e.c?'+Combles':'');
-const nivC=e=>(e.n>1?'R+'+(e.n-1):'RDC')+(e.c?'+C':'');
-const nivT=e=>(e.n>1?'R+'+(e.n-1):'Rez-de-chaussée')+(e.c?' + combles ou attique':'');
+const dern=e=>plat(e,HP)?'Attique':'Combles';
+const nivP=e=>(e.n>1?'R+'+(e.n-1):'RDC')+(e.c?'+'+dern(e):'');
+const nivC=e=>(e.n>1?'R+'+(e.n-1):'RDC')+(e.c?'+'+dern(e)[0]:'');
+const nivT=e=>(e.n>1?'R+'+(e.n-1):'Rez-de-chaussée')+(e.c?' + '+dern(e).toLowerCase():'');
 function txt(e,s,v,z,c='#1d2126',u=0,fixe=false){let g=-e.a*180/Math.PI;g=((g%360)+360)%360;let vv=v;if(g>90&&g<=270){g-=180;if(!fixe)vv=-v}const p=glo(e,u,vv);return`<text x="${p[0]}" y="${-p[1]}" transform="rotate(${g} ${p[0]} ${-p[1]})" text-anchor="middle" dominant-baseline="central" font-size="${z}" fill="${c}" pointer-events="none">${esc(s)}</text>`}
 function poignees(){const k=vb.w/($('plan').clientWidth||800),r=7*k,e=cur().els.find(x=>x.id===sel);if(!e)return'';if(e.t==='vo')return`<polyline points="${pj(e.pts)}" fill="none" stroke="#1e5096" stroke-width="${2*k}" pointer-events="none"/>`+e.pts.map((p,i)=>`<circle data-pt="${i}" cx="${p[0]}" cy="${-p[1]}" r="${r}" fill="#fff" stroke="#1e5096" stroke-width="${2*k}" style="cursor:move"/>`).join('');
  const q=glo(e,0,e.d/2),h=glo(e,0,e.d/2+26*k),D=[[e.w/2,0,'w'],[-e.w/2,0,'W'],[0,-e.d/2,'d']];return`<polygon points="${pj(foot(e))}" fill="none" stroke="#1e5096" stroke-width="${2.5*k}" pointer-events="none"/><line x1="${q[0]}" y1="${-q[1]}" x2="${h[0]}" y2="${-h[1]}" stroke="#1e5096" stroke-width="${1.5*k}"/><circle data-rot="1" cx="${h[0]}" cy="${-h[1]}" r="${r}" fill="#1e5096" style="cursor:grab"><title>Tourner</title></circle>`+D.map(([u,v,n])=>{const p=glo(e,u,v);return`<rect data-sz="${n}" x="${p[0]-r*.8}" y="${-p[1]-r*.8}" width="${1.6*r}" height="${1.6*r}" fill="#fff" stroke="#1e5096" stroke-width="${2*k}" style="cursor:pointer"/>`}).join('')}

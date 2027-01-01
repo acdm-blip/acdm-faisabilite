@@ -7,7 +7,7 @@ const zTN=p=>S.topo?bil(S.topo.g,T.G(p)):NaN;
 function assise(e){const Z=[];for(const q of parts(e)){const n=Math.max(2,Math.round(q.w)),m=Math.max(2,Math.round(q.d));for(let i=0;i<n;i++)for(let j=0;j<m;j++){const z=zTN(glo(q,(i+.5)/n*q.w-q.w/2,(j+.5)/m*q.d-q.d/2));if(isFinite(z))Z.push(z)}}if(!Z.length)return null;
  const moy=Z.reduce((a,b)=>a+b,0)/Z.length,z0=Math.round((moy+(e.dz||0))*20)/20,ss=e.t==='col'?val(HP.ss,0):0,pf=z0-PLATE-ss*SOUS,A=empE(e)/Z.length,B=foot(e).map(zTN).filter(isFinite),min=Math.min(...Z,...B),max=Math.max(...Z,...B);let deb=0,rem=0;for(const z of Z)z>pf?deb+=(z-pf)*A:rem+=(pf-z)*A;
  return{z0,moy,min,max,ss,pf,deb,rem,aval:z0-min,amont:max-z0}}
-const faite=e=>hTot(e,HP,val(R().h));
+const faite=e=>hTot(e,HP);
 // ---- tracé : la ligne choisie sur le plan, sinon celle qui coupe le plus de bâtiments en travers du faîtage
 const croise=(a,b,p,q)=>{const x=b[0]-a[0],y=b[1]-a[1],u=q[0]-p[0],v=q[1]-p[1],D=x*v-y*u;if(Math.abs(D)<1e-9)return null;const t=((p[0]-a[0])*v-(p[1]-a[1])*u)/D,w=((p[0]-a[0])*y-(p[1]-a[1])*x)/D;return w>=0&&w<=1?t:null};
 function traverse(p,d,m=6){const b=[p[0]+d[0],p[1]+d[1]],t=T.E.map(e=>croise(p,b,e.a,e.b)).filter(v=>v!=null);if(t.length<2)return null;const at=v=>[p[0]+d[0]*v,p[1]+d[1]*v];return[at(Math.min(...t)-m),at(Math.max(...t)+m)]}
@@ -28,9 +28,10 @@ function coupe(o){const els=o.els,[A,Z]=ligneCoupe(o),L=Math.hypot(Z[0]-A[0],Z[1
  const TNs=s=>{const u=Math.max(0,Math.min(N,s/ds)),i=Math.min(N-1,Math.floor(u));return tn[i]+(tn[i+1]-tn[i])*(u-i)};
  const lim=T.E.map(e=>({s:croise(A,Z,e.a,e.b),v:e.v})).filter(x=>x.s!=null&&x.s>=0&&x.s<=1).map(x=>({...x,s:x.s*L})).sort((a,b)=>a.s-b.s),dedans=s=>inP(at(s),T.P);
  // bâtiments coupés : intervalles exacts, profil du toit entre les points remarquables
- const bat=[];for(const e of els)if(e.t==='col'||e.t==='ind'){const F=foot(e),t=toit(e),X=F.map((p,i)=>croise(A,Z,p,F[(i+1)%F.length])).filter(v=>v!=null).map(v=>v*L).sort((a,b)=>a-b),K=t.lig.flatMap(l=>l.map((p,i)=>i?croise(A,Z,l[i-1],p):null)).filter(v=>v!=null).map(v=>v*L),as=plat?{z0:0,min:0,max:0,moy:0,ss:e.t==='col'?val(HP.ss,0):0,aval:0,amont:0,deb:0,rem:0}:assise(e);if(!as)continue;
+ const bat=[];for(const e of els)if(e.t==='col'||e.t==='ind'){const F=foot(e),t=toit(e),X=F.map((p,i)=>croise(A,Z,p,F[(i+1)%F.length])).filter(v=>v!=null).map(v=>v*L).sort((a,b)=>a-b),K=t.ar.flatMap(l=>l.map((p,i)=>i?croise(A,Z,l[i-1],p):null)).filter(v=>v!=null).map(v=>v*L),as=plat?{z0:0,min:0,max:0,moy:0,ss:e.t==='col'?val(HP.ss,0):0,aval:0,amont:0,deb:0,rem:0}:assise(e);if(!as)continue;
   const he=hBat(e,HP),hf=faite(e),haut=s=>{const p=at(s);let h=0;for(const q of parts(e)){const[u,v]=loc(q,p),lon=enL(e)&&q.w<=q.d||axeV(q),tr=(lon?q.w:q.d)/2,x=Math.abs(lon?u:v);if(Math.abs(u)<=q.w/2+.02&&Math.abs(v)<=q.d/2+.02||enL(e)&&x<=tr&&Math.abs(lon?v:u)<=(lon?q.d:q.w)/2+e.d/2&&inPoly(p,F))h=Math.max(h,(hf-he)*(1-x/tr))}return he+Math.max(0,h)};
-  for(let i=0;i+1<X.length;i++){const a=X[i],b=X[i+1];if(b-a<.3||!inPoly(at((a+b)/2),F)||a<0||b>L)continue;const P=[a+.001,...K.filter(k=>k>a+.05&&k<b-.05),b-.001].sort((x,y)=>x-y);bat.push({e,a,b,as,he,hf,toit:P.map(s=>[s,as.z0+haut(s)])})}}
+  for(let i=0;i+1<X.length;i++){const a=X[i],b=X[i+1];if(b-a<.3||!inPoly(at((a+b)/2),F)||a<0||b>L)continue;const P=[a+.001,...K.filter(k=>k>a+.05&&k<b-.05),b-.001].sort((x,y)=>x-y);const rec=[];if(t.plat&&t.att){const Y=t.att.map((p,i)=>croise(A,Z,p,t.att[(i+1)%t.att.length])).filter(v=>v!=null).map(v=>v*L).sort((p,q)=>p-q);for(let k=0;k+1<Y.length;k++)if(Y[k+1]-Y[k]>.5&&Y[k]>=a-.01&&Y[k+1]<=b+.01&&inPoly(at((Y[k]+Y[k+1])/2),t.att))rec.push([Y[k],Y[k+1]])}
+   bat.push({e,a,b,as,he,hf,plat:t.plat,rec,toit:t.plat?[[a,as.z0+he+RELEVE],...rec.flatMap(([p,q])=>[[p,as.z0+hf],[q,as.z0+hf]]),[b,as.z0+he+RELEVE]]:P.map(s=>[s,as.z0+haut(s)])})}}
  bat.sort((x,y)=>x.a-y.a);
  // nature du sol le long de la coupe
  const sol=s=>{const p=at(s);if(!dedans(s))return'x';if(bat.some(b=>s>=b.a&&s<=b.b))return'b';for(const e of els){if((e.t==='pk'||e.t==='rt')&&dRect(e,p)===0||e.t==='ind'&&e.f>0&&dRect(e,p,e.d/2,e.d/2+e.f)===0||e.t==='vo'&&dLine(e.pts,p)<=e.w/2)return'v'}return'l'};
@@ -65,18 +66,21 @@ function dessinCoupe(o,u,{plu=true}={}){const c=coupe(o),O=[],{ds,N,tn,tp,bat,L}
  const rang=O.length;
  // bâtiments
  for(const b of bat){const{e,a,b:z,as,he}=b,z0=as.z0,mur=.35,in1=a+mur,in2=z-mur,n=e.n+as.ss,bas=z0-as.ss*SOUS;
-  if(as.ss)f([[a,bas-PLATE],[z,bas-PLATE],[z,z0],[a,z0]],'#ffffff');f([[a,z0],[z,z0],...[...b.toit].reverse()],'#ffffff',{c:'#111111',w:.25});
+  if(as.ss)f([[a,bas-PLATE],[z,bas-PLATE],[z,z0],[a,z0]],'#ffffff');f(b.plat?[[a,z0],[z,z0],[z,z0+he],[a,z0+he]]:[[a,z0],[z,z0],...[...b.toit].reverse()],'#ffffff',{c:'#111111',w:.25});
   const P=(x0,y0,x1,y1)=>f([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],COU.poche);
   P(a,bas-PLATE,z,bas);for(let i=1;i<=as.ss;i++)P(a,z0-(i-1)*SOUS-.25,z,z0-(i-1)*SOUS);const etg=he/e.n;for(let i=1;i<=e.n;i++)P(a,z0+i*etg-.25,z,z0+i*etg);
   P(a,bas,in1,z0+he);P(in2,bas,z,z0+he);
   for(const x of[a,in2])P(x-.1,bas-PLATE-.5,x+mur+.1,bas-PLATE);
-  const T2=b.toit,ep=.28;f([...T2,...[...T2].reverse().map(p=>[p[0],Math.max(z0+he-.02,p[1]-ep)])],COU.poche);
+  const T2=b.toit,ep=.28;
+  // toit terrasse : relevés d'étanchéité de 40 cm en rive, attique en retrait
+  if(b.plat){const rel=(x0,x1,y)=>{P(x0,y,x0+.2,y+RELEVE);P(x1-.2,y,x1,y+RELEVE);l([[x0+.2,y+.07],[x1-.2,y+.07]],'#111111',.1)};if(!b.rec.length)rel(a,z,z0+he);else{rel(a,b.rec[0][0]+.2,z0+he);rel(b.rec[b.rec.length-1][1]-.2,z,z0+he);for(const[p,q]of b.rec){const y=b.ft0=as.z0+b.hf-RELEVE;f([[p,z0+he],[q,z0+he],[q,y],[p,y]],'#ffffff',{c:'#111111',w:.25});P(p,z0+he,p+mur,y);P(q-mur,z0+he,q,y);P(p,y-.25,q,y);rel(p,q,y)}}}
+  else f([...T2,...[...T2].reverse().map(p=>[p[0],Math.max(z0+he-.02,p[1]-ep)])],COU.poche);
   const mi=(a+z)/2,zt=Math.min(1,(z-a)/u/9),h=Math.min(1,etg/u/2.6);
   for(let i=0;i<e.n;i++)t(mi,z0+i*etg+(etg-.25)/2,i?'R+'+i:'RDC  '+n2(z0),{z:h*zt});for(let i=1;i<=as.ss;i++)t(mi,z0-i*SOUS+(SOUS-.25)/2,'Sous-sol',{z:h*zt});
-  const ft=Math.max(...T2.map(p=>p[1]));if(e.c&&ft-z0-he>1.6)t(mi,z0+he+(ft-z0-he)*.36,'Combles',{z:h*zt*.9});
+  const ft=Math.max(...T2.map(p=>p[1]));if(b.plat)for(const[p,q]of b.rec)t((p+q)/2,z0+he+(b.hf-he-RELEVE-.25)/2,'Attique',{z:h*Math.min(1,(q-p)/u/5)});else if(e.c&&ft-z0-he>1.6)t(mi,z0+he+(ft-z0-he)*.36,'Combles',{z:h*zt*.9});
   b.ft=ft;const num=o.els.filter(x=>x.t==='ind').indexOf(e)+1;t(mi,ft+u*.95,e.t==='col'?'Bât. '+lettre(o.els.filter(x=>x.t==='col').indexOf(e)):(z-a>u*5.5?'Maison ':'')+num,{b:1,h:1})}
  // maisons mitoyennes coupées dans leur longueur : un seul repère d'altitude par côté libre
- bat.forEach((b,i)=>{const s=bat[i+1],p=bat[i-1],br=(x0,x1)=>c.lim.some(l=>l.s>x0&&l.s<x1),D=(!s||s.a-b.b>u*7)&&!br(b.b,b.b+u*6),G=(!p||b.a-p.b>u*(p&&!D?7:13))&&!br(b.a-u*6,b.a);if(!D&&!G)return;const g=D?1:-1,x=(D?b.b:b.a)+g*u*.35;for(const[z,no]of[[b.as.z0+b.he,'égout'],[b.ft,'faîtage']]){if(no==='faîtage'&&z-b.as.z0-b.he<u*1.3)continue;l([[no==='égout'?(D?b.b:b.a):(b.a+b.b)/2,z],[x+g*u*5.4,z]],'#111111',.08,{d:[.6,.6]});t(x,z+u*.55,no+' '+n2(z),{a:D?'start':'end',z:.8,h:1})}});
+ bat.forEach((b,i)=>{const s=bat[i+1],p=bat[i-1],br=(x0,x1)=>c.lim.some(l=>l.s>x0&&l.s<x1),D=(!s||s.a-b.b>u*7)&&!br(b.b,b.b+u*6),G=(!p||b.a-p.b>u*(p&&!D?7:13))&&!br(b.a-u*6,b.a);if(!D&&!G)return;const g=D?1:-1,x=(D?b.b:b.a)+g*u*.35;for(const[z,no]of[[b.as.z0+b.he+(b.plat?RELEVE:0),b.plat?'acrotère':'égout'],[b.ft,b.plat?'sommet':'faîtage']]){if((no==='faîtage'||no==='sommet')&&z-b.as.z0-b.he<u*1.3)continue;l([[no==='égout'||no==='acrotère'?(D?b.b:b.a):b.plat&&b.rec.length?(D?b.rec[b.rec.length-1][1]:b.rec[0][0]):(b.a+b.b)/2,z],[x+g*u*5.4,z]],'#111111',.08,{d:[.6,.6]});t(x,z+u*.55,no+' '+n2(z),{a:D?'start':'end',z:.8,h:1})}});
  // terrain projeté et terrain naturel
  {let q=[];const fin=()=>{if(q.length>1)l(allege(q),'#111111',.45);q=[]};for(let i=0;i<=N;i++)c.cl[i]==='b'?fin():q.push([i*ds,tp[i]]);fin()}
  l(ligne(tn),COU.tn,.25,{d:[1.8,.8]});
@@ -85,9 +89,9 @@ function dessinCoupe(o,u,{plu=true}={}){const c=coupe(o),O=[],{ds,N,tn,tp,bat,L}
  // personnages, pour l'échelle
  {let k=0;for(const r of c.runs)if(k<3&&(r.k==='l'||r.k==='v')&&(r.j-r.i)*ds>4){k++;const i=Math.round(r.i+(r.j-r.i)*.12),s=i*ds,z=tp[i];f(rond(s,z+1.58,.13),'#333333');f([[s-.17,z+1.4],[s+.17,z+1.4],[s+.13,z+.75],[s+.1,z],[s-.1,z],[s-.13,z+.75]],'#333333')}}
  // gabarit du PLU au-dessus du terrain naturel, entre les limites
- const hx=val(R().h),hf=val(R().hf),G=[];const i0=c.cl.findIndex(k=>k!=='x'),i1=c.cl.length-1-[...c.cl].reverse().findIndex(k=>k!=='x');if(i0>=0){const a=i0*ds,b=i1*ds;for(const x of c.lim){const i=Lg(x.s),y=Math.max(tn[i],tp[i]);l([[x.s,Math.min(tn[i],tp[i])-u*1.2],[x.s,c.top+u*2.4]],PAY.lim,.3,{d:x.v?null:[3,.8,.6,.8]})}
+ const G=[],ty=[...new Set(bat.map(b=>b.e.t))],H=[];for(const k of ty.length?ty:['col'])for(const[h,no]of[[htR(k,R(),HP),'Hauteur maximale'],[hfR(k,R(),HP),toitK(k,HP)==='attique'?'Acrotère':'Égout ou façade']])if(h!=null&&!H.some(x=>x[0]===h))H.push([h,no]);const i0=c.cl.findIndex(k=>k!=='x'),i1=c.cl.length-1-[...c.cl].reverse().findIndex(k=>k!=='x');if(i0>=0){const a=i0*ds,b=i1*ds;for(const x of c.lim){const i=Lg(x.s),y=Math.max(tn[i],tp[i]);l([[x.s,Math.min(tn[i],tp[i])-u*1.2],[x.s,c.top+u*2.4]],PAY.lim,.3,{d:x.v?null:[3,.8,.6,.8]})}
   const g=c.lim.find(x=>Math.abs(x.s-a)<.3),h=c.lim.find(x=>x!==g&&Math.abs(x.s-b)<.3);if(g)t(g.s-u*.4,c.top+u*1.7,g.v?'Limite sur voie':'Limite séparative',{a:'end',z:.85,c:PAY.lim});if(h)t(h.s+u*.4,c.top+u*1.7,h.v?'Limite sur voie':'Limite séparative',{a:'start',z:.85,c:PAY.lim});
-  if(plu&&!c.plat)for(const[h,no]of[[hx,'Hauteur maximale'],[hf,'Égout ou façade']])if(h!=null){const P=[];for(let i=Lg(a);i<=Lg(b);i++)P.push([i*ds,tn[i]+h]);if(P.length>1){l(allege(P),PAY.env,.15,{d:[1.6,.9]});G.push(O.pop());t(a-u*.4,P[0][1]-u*.3,no+' '+nf(h,h%1?1:0)+' m',{a:'end',z:.8,c:PAY.env})}}}
+  if(plu&&!c.plat)for(const[h,no]of H){const P=[];for(let i=Lg(a);i<=Lg(b);i++)P.push([i*ds,tn[i]+h]);if(P.length>1){l(allege(P),PAY.env,.15,{d:[1.6,.9]});G.push(O.pop());t(a-u*.4,P[0][1]-u*.3,no+' '+nf(h,h%1?1:0)+' m',{a:'end',z:.8,c:PAY.env})}}}
  O.splice(rang,0,...G);
  // altitudes et distances sous la coupe
  const K=[...c.lim.map(x=>({s:x.s,q:3})),...bat.flatMap(b=>[{s:b.a,q:2,z:b.as.z0},{s:b.b,q:2,z:b.as.z0}]),...c.runs.filter(r=>r.k==='v').flatMap(r=>[{s:r.i*ds,q:1},{s:r.j*ds,q:1}])].sort((a,b)=>b.q-a.q),pr=[];for(const k of K)if(!pr.some(p=>Math.abs(p.s-k.s)<u*3.6))pr.push(k);pr.sort((a,b)=>a.s-b.s);
@@ -113,12 +117,12 @@ function pdfCoupe(d,o,f){const e=coupe(o),u=s=>2.5*s/1000,sc=[100,200,250,300,40
 const lgSol=o=>{const B=o.els.filter(e=>e.t==='col'||e.t==='ind');return B.map(e=>({e,n:nomE(o.els,e),s:assise(e)})).filter(x=>x.s)};
 // remarques sur l'adaptation au sol
 function avisSol(o){const l=lgSol(o),r=[];const fort=l.filter(x=>x.s.max-x.s.min>1.5);if(fort.length)r.push('Dénivelé de plus de 1,50 m sous '+fort.map(x=>x.n.toLowerCase().replace(/ ([a-z])$/,(m,a)=>' '+a.toUpperCase())).join(', ')+' : prévoir un demi-niveau, un soubassement ou un sous-sol partiel.');
- const hf=val(R().hf),h=val(R().h),dep=l.filter(x=>hf!=null&&hBat(x.e,HP)+x.s.aval>hf+.05||h!=null&&faite(x.e)+x.s.aval>h+.05);if(dep.length)r.push(`Côté bas du terrain, ${dep.length>1?dep.length+' bâtiments dépassent':'un bâtiment dépasse'} la hauteur du PLU si elle se mesure au point le plus bas : vérifier le mode de mesure dans le règlement.`);return r}
+ const dep=l.filter(x=>{const hf=hfR(x.e.t,R(),HP),h=htR(x.e.t,R(),HP);return hf!=null&&hFac(x.e,HP)+x.s.aval>hf+.05||h!=null&&faite(x.e)+x.s.aval>h+.05});if(dep.length)r.push(`Côté bas du terrain, ${dep.length>1?dep.length+' bâtiments dépassent':'un bâtiment dépasse'} la hauteur du PLU si elle se mesure au point le plus bas : vérifier le mode de mesure dans le règlement.`);return r}
 function pageCoupe(d,m){const o=P.m[m],f={x:6,y:8,w:408,h:150},{sc,c}=pdfCoupe(d,o,f);
  // plan de repérage
  const g={x:8,y:166,w:112,h:104},t=traitCoupe(o),tient=k=>{const F=frame(center(),k,g);return[t.a,t.b].every(p=>{const[x,y]=F.to(T.G(p));return x>g.x+5&&x<g.x+g.w-5&&y>g.y+5&&y<g.y+g.h-5})},s2=[echelle(g),500,750,1000,1500,2000,2500].filter((k,i,l)=>k>=l[0]).find(tient)||5000,F=planPdf(d,g,s2,o.els,{lab:0}),q=p=>F.to(T.G(p));fenetre(d,g,()=>{d.setDrawColor(...NOIR);d.setLineWidth(.3);d.setLineDashPattern([4,.8,.8,.8],0);d.line(...q(t.a),...q(t.b));d.setLineDashPattern([],0);for(const[p,s,i]of[[t.a,'A',1],[t.b,"A'",-1]]){const x=q(p),k=q([p[0]+t.n[0],p[1]+t.n[1]]),z=Math.hypot(k[0]-x[0],k[1]-x[1])||1,n=[(k[0]-x[0])/z,(k[1]-x[1])/z];d.setFillColor(...NOIR);d.triangle(x[0]+n[0]*2.4,x[1]+n[1]*2.4,x[0]-n[1],x[1]+n[0],x[0]+n[1],x[1]-n[0],'F');tx(d,s,x[0]+n[1]*2.6*i,x[1]-n[0]*2.6*i+1.2,{z:9,b:1,a:'center',c:NOIR})}});nord(d,F,g.x+9,g.y+14,5);tx(d,'Repérage de la coupe - 1/'+nf(s2),g.x,g.y+g.h+2,{z:7,c:NOIR});
  // tableau par bâtiment, sur deux colonnes si besoin
- const B=lgSol(o),R1=B.map(({e,n,s})=>[n,nf(s.min,2)+' à '+nf(s.max,2),{s:nf(s.z0,2),b:1},nf(s.z0+hBat(e,HP),2),nf(s.z0+faite(e),2),nf(s.deb),nf(s.rem)]),deux=R1.length>12,n=deux?Math.ceil(R1.length/2):R1.length,W=deux?141:184,tete=['Bâtiment','Terrain','RDC','Égout','Faîtage','Déblai m³','Remblai m³'].map(s=>({s,b:1}));let y=166;
+ const B=lgSol(o),R1=B.map(({e,n,s})=>[n,nf(s.min,2)+' à '+nf(s.max,2),{s:nf(s.z0,2),b:1},nf(s.z0+hFac(e,HP),2),nf(s.z0+faite(e),2),nf(s.deb),nf(s.rem)]),deux=R1.length>12,n=deux?Math.ceil(R1.length/2):R1.length,W=deux?141:184,tete=['Bâtiment','Terrain','RDC',B.every(x=>plat(x.e,HP))?'Acrotère':B.some(x=>plat(x.e,HP))?'Égout / acrot.':'Égout',B.every(x=>plat(x.e,HP))?'Sommet':B.some(x=>plat(x.e,HP))?'Faîtage / sommet':'Faîtage','Déblai m³','Remblai m³'].map(s=>({s,b:1}));let y=166;
  for(let i=0;i<(deux?2:1);i++)y=Math.max(y,tab(d,128+i*(W+2),166,W,'ADAPTATION AU SOL (altitudes NGF)',[tete,...R1.slice(i*n,(i+1)*n)],6.6,.2));
  const D=B.reduce((a,x)=>a+x.s.deb,0),E=B.reduce((a,x)=>a+x.s.rem,0),x=deux?128:320,w=deux?284:92;let v=deux?y+5:170;
  const lg=[[COU.deb,'Déblai'],[COU.rem,'Remblai']];lg.forEach(([k,s],i)=>{d.setFillColor(...rgb(k));d.rect(x+i*24,v-2.6,5,3,'F');tx(d,s,x+i*24+6.5,v,{z:7.5})});[[COU.tn,.25,[1.8,.8],'Terrain naturel'],[ '#111111',.45,[],'Terrain projeté'],[PAY.env,.15,[1.6,.9],'Hauteurs du PLU']].forEach(([k,e,p,s],i)=>{const a=deux?x+50+i*38:x,b=deux?v:v+5+i*4.5;d.setDrawColor(...rgb(k));d.setLineWidth(e);d.setLineDashPattern(p,0);d.line(a,b-1,a+8,b-1);d.setLineDashPattern([],0);tx(d,s,a+10,b,{z:7.5})});v+=deux?5:21;
