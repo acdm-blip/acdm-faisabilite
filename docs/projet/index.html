@@ -2405,8 +2405,8 @@ function noeuds(T, els, R = GIR) {
       if (br.length === 2 && t > Math.PI) return;
       if (t < 0.8 || t > 2.3) return;
       const sn = Math.sin(t), cs = Math.cos(t), da = Math.min(R, R + E - a.w), db = Math.min(R, R + E - b.w), P = (u, v) => [x[0] + a.d[0] * u + b.d[0] * v, x[1] + a.d[1] * u + b.d[1] * v], C = P(b.w / 2 / sn, a.w / 2 / sn), Ov = (a.w / 2 + da) / sn, Ou = (b.w / 2 + db) / sn, O = P(Ou, Ov);
-      const bord = (d, n2, e) => {
-        const rc = Math.min(3, e), of = Math.sqrt(Math.max(0, (R - rc) ** 2 - (e - rc) ** 2)), p = [O[0] - n2[0] * e - d[0] * of, O[1] - n2[1] * e - d[1] * of], c = [p[0] + n2[0] * rc, p[1] + n2[1] * rc], l = Math.hypot(c[0] - O[0], c[1] - O[1]) || 1;
+      const bord = (d, n2, e, r3) => {
+        const rc = Math.min(r3, e), of = Math.sqrt(Math.max(0, (R - rc) ** 2 - (e - rc) ** 2)), p = [O[0] - n2[0] * e - d[0] * of, O[1] - n2[1] * e - d[1] * of], c = [p[0] + n2[0] * rc, p[1] + n2[1] * rc], l = Math.hypot(c[0] - O[0], c[1] - O[1]) || 1;
         return { p, c, rc, q: [O[0] + (c[0] - O[0]) / l * R, O[1] + (c[1] - O[1]) / l * R] };
       }, tour3 = (c, r, p, q, n2) => {
         const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]);
@@ -2414,10 +2414,13 @@ function noeuds(T, els, R = GIR) {
         dt = Math.atan2(Math.sin(dt), Math.cos(dt));
         return Array.from({ length: n2 + 1 }, (_, k) => [c[0] + r * Math.cos(a0 + dt * k / n2), c[1] + r * Math.sin(a0 + dt * k / n2)]);
       };
-      const na = [-a.d[1], a.d[0]], nb = [b.d[1], -b.d[0]], A = bord(a.d, na, da), B = bord(b.d, nb, db);
-      if ((A.p[0] - C[0]) * a.d[0] + (A.p[1] - C[1]) * a.d[1] < 0.2 || (B.p[0] - C[0]) * b.d[0] + (B.p[1] - C[1]) * b.d[1] < 0.2) return;
-      const ligne = (n2, m) => [C, ...tour3(A.c, A.rc, A.p, A.q, n2), ...tour3(O, R, A.q, B.q, m).slice(1), ...tour3(B.c, B.rc, B.q, B.p, n2).slice(1)];
-      n.co.push({ i, L: ligne(8, 24), P: ligne(2, 6) });
+      const na = [-a.d[1], a.d[0]], nb = [b.d[1], -b.d[0]], trace = (r3) => {
+        const A = bord(a.d, na, da, r3), B = bord(b.d, nb, db, r3);
+        if ((A.p[0] - C[0]) * a.d[0] + (A.p[1] - C[1]) * a.d[1] < 0.2 || (B.p[0] - C[0]) * b.d[0] + (B.p[1] - C[1]) * b.d[1] < 0.2) return null;
+        const ligne = (n2, m) => [C, ...tour3(A.c, A.rc, A.p, A.q, n2), ...tour3(O, R, A.q, B.q, m).slice(1), ...tour3(B.c, B.rc, B.q, B.p, n2).slice(1)];
+        return { L: ligne(8, 24), P: ligne(2, 6) };
+      }, t3 = trace(3);
+      if (t3) n.co.push({ i, ...t3, serre: () => [1.5, 0.4].map(trace).filter(Boolean) });
     });
     out.push(n);
   }
@@ -2445,7 +2448,16 @@ const dVoirie = (e, n) => n.t === "vo" ? Math.max(0, Math.min(...parts(e).flatMa
 function girations(T, els) {
   const n = noeuds(T, els);
   for (const q of n) {
-    for (const c of q.co) c.ok = angleLibre(T, els, q.x, c.P);
+    for (const c of q.co) {
+      c.ok = angleLibre(T, els, q.x, c.P);
+      if (!c.ok) {
+        for (const z of c.serre()) if (angleLibre(T, els, q.x, z.P)) {
+          Object.assign(c, z, { ok: true });
+          break;
+        }
+      }
+      delete c.serre;
+    }
     const k = q.br.length;
     q.T = k >= 3 && q.br.some((b, i) => {
       const av = (i + k - 1) % k, ap = (i + 1) % k;
@@ -5289,8 +5301,8 @@ function noeuds(T, els, R = GIR) {
       if (br.length === 2 && t > Math.PI) return;
       if (t < 0.8 || t > 2.3) return;
       const sn = Math.sin(t), cs = Math.cos(t), da = Math.min(R, R + E - a.w), db = Math.min(R, R + E - b.w), P = (u, v) => [x[0] + a.d[0] * u + b.d[0] * v, x[1] + a.d[1] * u + b.d[1] * v], C = P(b.w / 2 / sn, a.w / 2 / sn), Ov = (a.w / 2 + da) / sn, Ou = (b.w / 2 + db) / sn, O = P(Ou, Ov);
-      const bord = (d, n2, e) => {
-        const rc = Math.min(3, e), of = Math.sqrt(Math.max(0, (R - rc) ** 2 - (e - rc) ** 2)), p = [O[0] - n2[0] * e - d[0] * of, O[1] - n2[1] * e - d[1] * of], c = [p[0] + n2[0] * rc, p[1] + n2[1] * rc], l = Math.hypot(c[0] - O[0], c[1] - O[1]) || 1;
+      const bord = (d, n2, e, r3) => {
+        const rc = Math.min(r3, e), of = Math.sqrt(Math.max(0, (R - rc) ** 2 - (e - rc) ** 2)), p = [O[0] - n2[0] * e - d[0] * of, O[1] - n2[1] * e - d[1] * of], c = [p[0] + n2[0] * rc, p[1] + n2[1] * rc], l = Math.hypot(c[0] - O[0], c[1] - O[1]) || 1;
         return { p, c, rc, q: [O[0] + (c[0] - O[0]) / l * R, O[1] + (c[1] - O[1]) / l * R] };
       }, tour3 = (c, r, p, q, n2) => {
         const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]);
@@ -5298,10 +5310,13 @@ function noeuds(T, els, R = GIR) {
         dt = Math.atan2(Math.sin(dt), Math.cos(dt));
         return Array.from({ length: n2 + 1 }, (_, k) => [c[0] + r * Math.cos(a0 + dt * k / n2), c[1] + r * Math.sin(a0 + dt * k / n2)]);
       };
-      const na = [-a.d[1], a.d[0]], nb = [b.d[1], -b.d[0]], A = bord(a.d, na, da), B = bord(b.d, nb, db);
-      if ((A.p[0] - C[0]) * a.d[0] + (A.p[1] - C[1]) * a.d[1] < 0.2 || (B.p[0] - C[0]) * b.d[0] + (B.p[1] - C[1]) * b.d[1] < 0.2) return;
-      const ligne = (n2, m) => [C, ...tour3(A.c, A.rc, A.p, A.q, n2), ...tour3(O, R, A.q, B.q, m).slice(1), ...tour3(B.c, B.rc, B.q, B.p, n2).slice(1)];
-      n.co.push({ i, L: ligne(8, 24), P: ligne(2, 6) });
+      const na = [-a.d[1], a.d[0]], nb = [b.d[1], -b.d[0]], trace = (r3) => {
+        const A = bord(a.d, na, da, r3), B = bord(b.d, nb, db, r3);
+        if ((A.p[0] - C[0]) * a.d[0] + (A.p[1] - C[1]) * a.d[1] < 0.2 || (B.p[0] - C[0]) * b.d[0] + (B.p[1] - C[1]) * b.d[1] < 0.2) return null;
+        const ligne = (n2, m) => [C, ...tour3(A.c, A.rc, A.p, A.q, n2), ...tour3(O, R, A.q, B.q, m).slice(1), ...tour3(B.c, B.rc, B.q, B.p, n2).slice(1)];
+        return { L: ligne(8, 24), P: ligne(2, 6) };
+      }, t3 = trace(3);
+      if (t3) n.co.push({ i, ...t3, serre: () => [1.5, 0.4].map(trace).filter(Boolean) });
     });
     out.push(n);
   }
@@ -5329,7 +5344,16 @@ const dVoirie = (e, n) => n.t === "vo" ? Math.max(0, Math.min(...parts(e).flatMa
 function girations(T, els) {
   const n = noeuds(T, els);
   for (const q of n) {
-    for (const c of q.co) c.ok = angleLibre(T, els, q.x, c.P);
+    for (const c of q.co) {
+      c.ok = angleLibre(T, els, q.x, c.P);
+      if (!c.ok) {
+        for (const z of c.serre()) if (angleLibre(T, els, q.x, z.P)) {
+          Object.assign(c, z, { ok: true });
+          break;
+        }
+      }
+      delete c.serre;
+    }
     const k = q.br.length;
     q.T = k >= 3 && q.br.some((b, i) => {
       const av = (i + k - 1) % k, ap = (i + 1) % k;
