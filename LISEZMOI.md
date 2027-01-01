@@ -44,7 +44,7 @@ Topographie du plan de masse (`src/projet/topo.js`) : courbes de niveau et point
 
 Tracé des voiries : chaque maison doit avoir une voie devant ses deux places (contrôle du bilan) ; un accès n'est admis que sur une façade sur rue au moins aussi large que la voie ; arrondis de carrefour en courbe à trois centres (3 m, rayon de giration, 3 m) ; fentes de moins de 3 m entre voies et aires comblées au dessin.
 
-Orientation des séjours (David, janvier 2027) : est, sud ou ouest, jamais au nord (à moins de 60° du nord, `nordJ` et `nordC` dans `moteur.js`). Les maisons s'implantent dans les deux sens du terrain ; `equerre` combine une voie principale et une seconde voie perpendiculaire. Les immeubles à couloir central restent allongés nord-sud. L'aile est-ouest d'un L peut avoir des logements au nord : le bilan les compte.
+Orientation des séjours (David, janvier 2027) : est, sud ou ouest, jamais au nord (à moins de 60° du nord, `nordJ` et `nordC` dans `moteur.js`). Les maisons s'implantent dans les deux sens du terrain ; `equerre` cherche la capacité maximale : une voie principale droite depuis la rue, avec une ou plusieurs voies d'équerre de chaque côté, chacune bordée de maisons des deux côtés ou d'un seul. Les jardins (8 m) peuvent descendre à 5 m si cela donne au moins une maison de plus ; 3 m entre les groupes de maisons. Les immeubles à couloir central restent allongés nord-sud. L'aile est-ouest d'un L peut avoir des logements au nord : le bilan les compte.
 
 Hauteur d'un niveau : 2,72 m de sol fini à sol fini (David, janvier 2027), immeubles, attiques et maisons, modifiable dans les hypothèses. Une étude restée à l'ancienne valeur de 3 m passe à 2,72 m à l'ouverture.
 
