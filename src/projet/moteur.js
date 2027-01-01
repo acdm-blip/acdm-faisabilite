@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:16,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ ver:17,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40],[8.9,40],[11.4,20],[0,0]],
  ni:2,gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
@@ -54,34 +54,46 @@ const inside=(T,F)=>F.every(p=>inP(p,T.P)||Math.min(dEdge(T,p,true),dEdge(T,p,fa
 const shrinkPoly=F=>{const c=[0,1].map(i=>F.reduce((s,p)=>s+p[i],0)/F.length);return F.map(p=>{const l=Math.hypot(p[0]-c[0],p[1]-c[1])||1,m=.08/l;return[p[0]+(c[0]-p[0])*m,p[1]+(c[1]-p[1])*m]})};
 
 // ---- niveaux et hauteurs permis
-const hBat=(e,h)=>e.n*val(h.he,3);
+const heE=(t,h)=>t==='ind'?Math.min(val(h.he,3),HM.hi):val(h.he,3),hBat=(e,h)=>e.n*heE(e.t,h);
 // ---- toitures : tuiles (pente fixe), ardoises (pente ajustée à la hauteur permise), dernier étage en attique sous toit terrasse
 const RELEVE=.4,RETRAIT=2,HSP=1.8; // relevé d'étanchéité, retrait de l'attique sur chaque façade, hauteur à partir de laquelle une surface compte
 const toitK=(k,h)=>k==='col'?h.toc||'tuile':h.toi==='tuile'?'tuile':'ardoise',plat=(e,h)=>toitK(e.t,h)==='attique';
 // un règlement fixe souvent d'autres hauteurs pour les toits terrasses : hfT à l'acrotère, hT au sommet
-const hfR=(k,R,h)=>toitK(k,h)==='attique'?val(R.hfT,val(R.hf)):val(R.hf),htR=(k,R,h)=>toitK(k,h)==='attique'?val(R.hT,val(R.h)):val(R.h);
-let HM={col:null,ind:null};const calage=(R,h)=>{HM={col:htR('col',R,h),ind:htR('ind',R,h)}};
+// R.ard : les hauteurs principales ne valent que pour des toits d'ardoises à deux pentes, les tuiles suivent alors celles des autres toitures
+// R.hfg, R.hg : hauteurs des constructions de plus de R.gs m² d'emprise, quand le règlement les distingue
+const grosE=(k,R,e)=>(isN(R.hfg)||isN(R.hg))&&k==='col'&&(!e||empE(e)>val(R.gs,0));
+const hfR=(k,R,h,e)=>{const t=toitK(k,h);return t==='attique'?val(R.hfT,val(R.hf)):t==='tuile'&&R.ard?val(R.hfE,val(R.hfT,val(R.hf))):grosE(k,R,e)?val(R.hfg,val(R.hf)):val(R.hf)};
+const htR=(k,R,h,e)=>{const t=toitK(k,h);return t==='attique'?val(R.hT,val(R.h)):t==='tuile'&&R.ard?val(R.hT,val(R.h)):grosE(k,R,e)?val(R.hg,val(R.h)):val(R.h)};
+// pentes d'ardoises admises : celles du règlement quand il en fixe
+const penteMin=(R,h)=>Math.max(val(h.pa,35),val(R.pta,0)),penteMax=(R,h)=>Math.max(penteMin(R,h),Math.min(val(h.pb,45),val(R.ptb,90)));
+let HM={hi:9,col:null,ind:null,pa:35,pb:45,R:{}};const calage=(R,h)=>{HM={col:htR('col',R,h),ind:htR('ind',R,h),pa:penteMin(R,h),pb:penteMax(R,h),petit:toitK('col',h)==='ardoise'?val(R.h):null,R,hi:heR1(R,h)}};
+// étage des maisons abaissé, jusqu'à 2,70 m, quand c'est ce qui permet un R+1 sous les hauteurs du règlement
+const heR1=(R,h)=>{const he=val(h.he,3),a=hfR('ind',R,h),b=htR('ind',R,h),p=toitK('ind',h)==='tuile'?val(h.pu,20):penteMin(R,h),x=Math.min(he,a==null?he:a/2,b==null?he:(b-Math.tan(p*RD)*val(h.mi?.[0]?.[3],10.15)/2)/2),v=Math.floor(x*20+1e-6)/20;return v<he&&v>=2.7?v:he};
 const axeV=e=>e.t==='col'&&!enL(e)&&e.d>e.w+.05,porteeT=e=>axeV(e)?e.w:e.d,RD=Math.PI/180;
-const penteE=(e,h)=>{if(plat(e,h))return 0;if(toitK(e.t,h)==='tuile')return val(h.pu,20);const mi=val(h.pa,35),ma=Math.max(mi,val(h.pb,45)),ht=HM[e.t];return ht==null?ma:Math.max(mi,Math.min(ma,Math.atan(Math.max(0,ht-hBat(e,h))/(porteeT(e)/2))/RD))};
+const penteE=(e,h)=>{if(plat(e,h))return 0;if(toitK(e.t,h)==='tuile')return val(h.pu,20);const mi=HM.pa,ma=HM.pb,ht=e.t==='col'&&!grosE('col',HM.R,e)&&HM.petit!=null?HM.petit:HM[e.t];return ht==null?ma:Math.max(mi,Math.min(ma,Math.atan(Math.max(0,ht-hBat(e,h))/(porteeT(e)/2))/RD))};
 const hFac=(e,h)=>hBat(e,h)+(plat(e,h)?RELEVE:0);
 const hTot=(e,h)=>hBat(e,h)+(plat(e,h)?(e.c?val(h.he,3):0)+RELEVE:Math.tan(penteE(e,h)*RD)*porteeT(e)/2);
 // emprise de l'attique, et part utile du dernier niveau par rapport au niveau du dessous
 const attE=e=>({...e,w:e.w-2*RETRAIT,d:e.d-2*RETRAIT,...(enL(e)?{b:e.b-2*RETRAIT}:{})}),perduT=(e,h)=>HSP/Math.tan(penteE(e,h)*RD);
 const fracT=(e,h)=>plat(e,h)?empE(attE(e))/empE(e):isN(h.kc)?+h.kc/100:Math.max(0,1-2*perduT(e,h)/porteeT(e));
-function niveaux(R,h,kind='col',po=kind==='col'?val(h.ep,16):10.15){const he=val(h.he,3),k=toitK(kind,h),hf=hfR(kind,R,h),ht=htR(kind,R,h),nv=val(R.niv),T=k==='attique',mt=T?RELEVE:Math.tan(val(k==='tuile'?h.pu:h.pa,20)*RD)*po/2,F=v=>Math.floor(v/he+1e-6);let n=null,c=false;
- if(hf!=null)n=F(hf-(T?RELEVE:0));if(ht!=null)n=n==null?F(ht-mt):Math.min(n,F(ht-mt));if(nv!=null)n=n==null?nv:Math.min(n,nv);if(n==null)return{n,c:k!=='tuile'};n=Math.max(1,n);const libre=nv==null||n+1<=nv;
+function niveaux(R,h,kind='col',po=kind==='col'?val(h.ep,16):10.15){const he=kind==='ind'?heR1(R,h):val(h.he,3),k=toitK(kind,h),hf=hfR(kind,R,h),ht=htR(kind,R,h),nv=val(R.niv),T=k==='attique',mt=T?RELEVE:Math.tan((k==='tuile'?val(h.pu,20):penteMin(R,h))*RD)*po/2,F=v=>Math.floor(v/he+1e-6);let n=null,c=false;
+ if(hf!=null)n=F(hf-(T?RELEVE:0));if(ht!=null)n=n==null?F(ht-mt):Math.min(n,F(ht-mt));if(nv!=null)n=n==null?nv-(R.cr?1:0):Math.min(n,nv-(R.cr?1:0));if(n==null)return{n,c:k!=='tuile'};n=Math.max(1,n);const libre=nv==null||n+1<=nv;
  if(T){if(libre&&(ht==null||(n+1)*he+mt<=ht+1e-6))c=true;else if(n>1){n--;c=true}}else if(k==='ardoise')c=libre;return{n,c}}
 // hauteur permise au-dessus de l'égout ou de la façade
-const couronne=R=>{const f=val(R.hf),t=val(R.h);return f==null||t==null?null:t-f};
-// une épaisseur à peine réduite permet parfois un niveau de plus sous un toit d'ardoises
-const epT=(R,h)=>{const e=val(h.ep,16);if(toitK('col',h)!=='ardoise')return e;const n=niveaux(R,h,'col',e).n,ht=htR('col',R,h);if(ht==null||n==null)return e;const x=p=>p*Math.tan(val(h.pa,35)*RD)/2+(niveaux(R,h,'col',p).n)*val(h.he,3)<=ht+1e-6;if(!x(e)){for(let p=e;p>=e-1.5;p-=.1)if(x(p))return Math.round(p*10)/10;return e}for(let p=e;p>=e-1.5;p-=.1)if(niveaux(R,h,'col',p).n>n)return Math.round(p*10)/10;return e};
+const couronne=R=>{const f=val(R.hfg,val(R.hf)),t=val(R.hg,val(R.h));return f==null||t==null?null:t-f};
+// une épaisseur réduite, de 3 m au plus, permet parfois un niveau de plus sous un toit d'ardoises
+const epT=(R,h)=>{const e=val(h.ep,16);if(toitK('col',h)!=='ardoise')return e;const n=niveaux(R,h,'col',e).n,ht=htR('col',R,h);if(ht==null||n==null)return e;const x=p=>p*Math.tan(penteMin(R,h)*RD)/2+(niveaux(R,h,'col',p).n)*val(h.he,3)<=ht+1e-6;if(!x(e)){for(let p=e;p>=e-1.5;p-=.1)if(x(p))return Math.round(p*10)/10;return e}for(let p=e;p>=e-3;p-=.1)if(niveaux(R,h,'col',p).n>n)return Math.round(p*10)/10;return e};
 const recLim=(R,H)=>Math.max(val(R.rl,0),val(R.rh,0)>0?H/+R.rh:0);
 function bati(kind,R,h,po){calage(R,h);po=po||(kind==='col'?val(h.ep,16):val(h.mi?.[0]?.[3],10.15));const m=niveaux(R,h,kind,po),w=val(kind==='col'?h.nc:h.ni),o=h.cc;let n=w==null?m.n??(kind==='col'?3:2):kind==='ind'&&m.n!=null?Math.min(w,m.n):w;
+ if(kind==='ind'&&rdcS(R,h))return{n:1,c:!!m.c,kf:m.c?fracT({t:kind,w:30,d:po,n:1},h):0};
  // combles comptés seulement s'ils remplacent un niveau que la hauteur à l'égout ne permet pas
  const c=kind==='col'&&(o==='oui'||o==='auto'&&m.c&&(m.n==null||n===m.n));n=Math.max(1,Math.round(n));return{n,c,kf:c?fracT({t:kind,w:30,d:po,n},h):0}}
 
-// les maisons se font uniquement en R+1, sans combles aménagés : vrai si le PLU ne le permet pas (niveaux maximum mis à 1 : choix assumé d'un plain-pied)
-const r1Ko=(R,h)=>{if(val(h.ni,2)<2)return false;calage(R,h);return bati('ind',R,{...h,ni:2}).n<2};
+// hauteur à l'égout (ou nombre de niveaux) limitée au rez-de-chaussée : l'étude se réduit à des maisons individuelles en RDC + combles
+// sous 5,40 m à l'égout, deux niveaux de 2,70 m ne tiennent pas
+const rdcS=(R,h)=>{if(val(h.ni,2)<2)return false;const f=[val(R.hf),val(R.hfg)].filter(x=>x!=null),nv=val(R.niv);return f.length>0&&Math.max(...f)<5.4-1e-6||nv!=null&&nv-(R.cr?1:0)<2};
+// ailleurs, les maisons se font uniquement en R+1, sans combles aménagés : vrai si le PLU ne le permet pas (niveaux maximum mis à 1 : choix assumé d'un plain-pied)
+const r1Ko=(R,h)=>{if(val(h.ni,2)<2||rdcS(R,h))return false;calage(R,h);return bati('ind',R,{...h,ni:2}).n<2};
 
 // ---- surfaces
 // sh : surface habitable d'un niveau, connue pour une maison tirée d'un plan type ; sinon ratios
@@ -416,7 +428,7 @@ const trapu=(l,h)=>l.reduce((s,e)=>s+(e.t==='col'&&!enL(e)?Math.max(0,val(h.lx,3
 // bâtiments autour d'une voie bordée de stationnement ; la longueur de la voie s'ajuste au nombre de places à fournir
 // o.col : immeubles, o.ind : maisons, les deux pour le modèle mixte (o.regC : secteur des immeubles, o.capC : leur emprise)
 function genMail(T,R,h,o){const{base,rv,ang,capT,obj,vm}=o,vis=n=>val(h.vis,0)>0?Math.ceil(n/+h.vis):0,b=bati('col',R,h),kk=(b.n+b.kf)*.66,rlC=recLim(R,b.n*val(h.he,3)+(h.toc==='attique'?RELEVE:0)),{MT,SQ}=o.ind?typesM(T,R,h):{MT:[],SQ:[]};if(o.ind&&!MT.length)return null;
- const rlI=o.ind?recLim(R,MT[0].n*val(h.he,3)):0,gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),AV=3,capC=o.capC??capT;let best=null;
+ const rlI=o.ind?recLim(R,MT[0].n*heE('ind',h)):0,gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),AV=3,capC=o.capC??capT;let best=null;
  const EP=o.col?[val(h.ep,16)]:[0];
  // un essai : la voie v, les immeubles, puis les rangées de maisons, avec au plus limC et limI logements
  const essai=(g,g0,v,ep,loin,limC,limI)=>{const els=[...base,...v];let emp=0,nC=0,nI=0;
@@ -446,7 +458,7 @@ function genTee(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati('co
  const MG=Math.max(.6,girM(vw)+.75),BR=BRAS+vw/2+.3,D=2*PL_L+ALLEE,kk=(b.n+b.kf)*.66,L=[];
  for(const th of ang){const g=grid(T,th),{st,nx,ny}=g,libre=somme(g,mask(g,k=>g.dl[k]>=1&&g.dv[k]>=1,base,()=>1)),bras=(u,v,s)=>{const j=Math.round((v-D/2-g.y)/st),q=Math.ceil(D/st-1e-6);let n=0;for(;n*PL_W<BT-BRAS;n++){const a=u+s*(BR+n*PL_W),z=a+s*PL_W,i0=Math.floor((Math.min(a,z)-g.x)/st+1e-6),i1=Math.ceil((Math.max(a,z)-g.x)/st-1e-6);if(i0<0||i1>=nx||j<0||j+q>=ny||!libre(i0,j,i1,j+q))break}return n};
   const U=[];for(const e of T.E)if(e.v){const a=g.R(e.a)[0],c=g.R(e.b)[0],lo=Math.min(a,c)+vw/2+1,hi=Math.max(a,c)-vw/2-1;if(hi<=lo)continue;const n=Math.max(1,Math.ceil((hi-lo)/1.3));for(let i=0;i<=n;i++){const u=lo+(hi-lo)*i/n;if(!U.some(x=>Math.abs(x-u)<1))U.push(u)}}while(U.length>24){for(let i=U.length-2;i>0;i-=2)U.splice(i,1)}
-  if(!U.length)continue;const rg=o.ind?rangeur(T,g,[...base],{h,SQ,rv,rl:recLim(R,MT[0].n*val(h.he,3)),vw,ja:val(h.ja,8),gr,gm,ec:val(h.ec,4)}):null,C=rg&&rg.sums(),l=[];
+  if(!U.length)continue;const rg=o.ind?rangeur(T,g,[...base],{h,SQ,rv,rl:recLim(R,MT[0].n*heE('ind',h)),vw,ja:val(h.ja,8),gr,gm,ec:val(h.ec,4)}):null,C=rg&&rg.sums(),l=[];
   for(let v=g.y+vw/2;v<g.y+ny*st;v+=st*4)for(const u of U){const p=g.G([u,v]),dv=dEdge(T,p,true);if(!inP(p,T.P)||dv<vw)continue;const N={'1':bras(u,v,1),'-1':bras(u,v,-1)};
    if(o.ind)for(const s of[1,-1]){if(N[-s]<4)continue;const tr=s>0?[-1e9,u+vw/2+MG]:[u-vw/2-MG,1e9],q=[...rg.rang(C,v+vw/2,1,fr,true,0,tr),...rg.rang(C,v-vw/2,-1,fr,true,9,tr)].filter(e=>s*(e.u+s*e.w/2-u)<=BT+vw/2);if(q.length<2)continue;l.push({g,th,u,v,s,I:q,np:N[-s],e:q.length*10+Math.min(N[-s],18)*7-dv*pdsV(h)})}
    else if(N[1]+N[-1]>=6)l.push({g,th,u,v,n:N,np:N[1]+N[-1],e:(N[1]+N[-1])*8-dv*pdsV(h)})}
@@ -549,7 +561,7 @@ function typesM(T,R,h){const MT=h.mi.map(t=>({...maison(t,R,h),p:+t[2]||0})).map
 
 // ---- modèle 2 : maisons groupées le long de la voie publique ou de voies intérieures
 function genInd1(T,R,h,o){const base=o.base||[],{MT,SQ}=typesM(T,R,h);if(!MT.length)return{s:-1/0,els:[...base],n:0,ok:false};
- const H=MT[0].n*val(h.he,3),rv=val(R.rv,0),rl=recLim(R,H),vw=val(h.vw,5),fr=h.pm!=='groupe'?Math.max(PL_L,val(h.fr,5.5)):2,ja=val(h.ja,8),gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),ec=val(h.ec,4),part=o.part||1,capE=empMax(T,R)*part-base.reduce((s,e)=>s+(e.t==='old'?area([e.P]):0),0),obj=o.obj??val(h.obj); 
+ const H=MT[0].n*heE('ind',h),rv=val(R.rv,0),rl=recLim(R,H),vw=val(h.vw,5),fr=h.pm!=='groupe'?Math.max(PL_L,val(h.fr,5.5)):2,ja=val(h.ja,8),gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),ec=val(h.ec,4),part=o.part||1,capE=empMax(T,R)*part-base.reduce((s,e)=>s+(e.t==='old'?area([e.P]):0),0),obj=o.obj??val(h.obj); 
  let best=null;
  if(h.pm!=='devant')best=genMail(T,R,h,{base,rv,rl,ang:o.angles||angles(T),capT:capE,obj,vm:vertMin(T,R)*(o.reg?part:1)-(o.reg?T.Ag*(1-part):0),reg:o.reg,ind:1});
  for(const th of o.angles||angles(T)){const g=grid(T,th,o.reg),{nx,ny,st}=g;
@@ -614,7 +626,7 @@ function genMix1(T,R,h,eo){const q=Math.min(.9,Math.max(.1,val(h.pc,40)/100)),V=
   const oi=obj==null?null:Math.max(1,Math.round(obj*.4)),i2=genInd(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)>t,part:1-q,obj:oi,angles:ang}),c2=i2.n?genCol(T,R,h,{base:i2.els,reg:p=>pr(p)<=t,part:q,obj:obj==null?null:Math.max(1,obj-i2.n),angles:ang,eo}):null;
   for(const[a,b,els]of[[c,i,i.els],...(c2?[[c2,i2,c2.els]]:[])]){const s=(a.n&&b.n?1e5:0)+(a.ok&&b.ok?1e4:0)+a.n+b.n*1.1-coutV(els)*pdsV(h)/10-serre(els)-2*palettes(els)-loinP(els)/4-morcele(T,els)-trapu(els,h);if(!best||s>best.s)best={s,els,n:a.n+b.n,ok:a.ok&&b.ok,pos:k,cut:{d,t}}}}
  return best}
-function generer(mod,T,R,h0){TER=T;let r=null;if(mod!=='col'&&r1Ko(R,h0))return{els:[],n:0,ok:false,r1:1};const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
+function generer(mod,T,R,h0){TER=T;let r=null;if(mod!=='col'&&r1Ko(R,h0)||mod!=='ind'&&rdcS(R,h0))return{els:[],n:0,ok:false,r1:1};const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
  // les cheminements suppriment des places : elles sont prévues d'avance, puis complétées si besoin
  for(let t=0,perte=mod==='ind'?0:1;t<3;t++){const h={...h0,perte,ep:epT(R,h0)};calage(R,h);regle(h);const x=mod==='col'?genCol(T,R,h,{base:keepOld(T,h)}):mod==='ind'?genInd(T,R,h,{base:keepOld(T,h)}):genMix(T,R,h);let i=0;
   const y={...x,els:[...x.els.filter(e=>e.t!=='old'&&e.t!=='ind'),...x.els.filter(e=>e.t==='ind').sort((a,b)=>a.k-b.k||a.u-b.u)].map(({u,i:_,k,grp,...e})=>({...e,id:++i}))};if(!y.els.length)return r||y;let b=bilan(T,R,h0,y.els),man=Math.max(0,b.req-b.pl);
@@ -669,18 +681,19 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  for(const z of Z)for(const e of [...B,...K])if(over(e.t==='pk'&&e.r===1?{t:'pk',...(p=>({x:p[0],y:p[1]}))(glo(e,0,e.d/2-PL_L/2)),a:e.a,w:e.w,d:PL_L}:e,z)){add(e,'empiète sur l\'aire de retournement');add(z,'recouverte par un autre élément')}
  for(const e of B){for(const k of K)if(over(e,k)){add(e,'empiète sur le stationnement');add(k,'empiète sur un bâtiment')}for(const v of V){const S=shr(e,.1);if(v.pts.some((p,i)=>i&&parts(S).some(q=>dPolyLine(foot(q),v.pts[i-1],p)<v.w/2-.1)))add(e,'empiète sur une voie')}}
  if(h.keep)for(const e of[...B,...K])for(const P of T.old)if(dPoly(foot(e),P[0].slice(0,-1))<.01)add(e,'chevauche le bâti conservé');
- const nv=val(R.niv),H={};let Nv=0;for(const e of B){const hf=hfR(e.t,R,h),ht=htR(e.t,R,h),a=hFac(e,h)+(e.dz||0),b=hTot(e,h)+(e.dz||0),q=H[e.t]=H[e.t]||{a:0,b:0,hf,ht,p:plat(e,h)};q.a=Math.max(q.a,a);q.b=Math.max(q.b,b);Nv=Math.max(Nv,e.n+(e.c?1:0));if(hf!=null&&a>hf+.01)add(e,`${nf1(a)} m ${q.p?'à l\'acrotère':'à l\'égout'} au lieu de ${nf1(hf)} m`);if(ht!=null&&b>ht+.01)add(e,`${nf1(b)} m de hauteur totale au lieu de ${nf1(ht)} m`);if(nv!=null&&e.n+(e.c?1:0)>nv)add(e,`${e.n+(e.c?1:0)} niveaux au lieu de ${nv}`)}
+ const nv=val(R.niv),H={};let Nv=0;for(const e of B){const hf=hfR(e.t,R,h,e),ht=htR(e.t,R,h,e),a=hFac(e,h)+(e.dz||0),b=hTot(e,h)+(e.dz||0),q=H[e.t]=H[e.t]||{a:0,b:0,hf,ht,p:plat(e,h)};q.a=Math.max(q.a,a);q.b=Math.max(q.b,b);Nv=Math.max(Nv,e.n+(e.c?1:0));if(hf!=null&&a>hf+.01)add(e,`${nf1(a)} m ${q.p?'à l\'acrotère':'à l\'égout'} au lieu de ${nf1(hf)} m`);if(ht!=null&&b>ht+.01)add(e,`${nf1(b)} m de hauteur totale au lieu de ${nf1(ht)} m`);if(nv!=null&&e.n+(e.c?1:0)>nv)add(e,`${e.n+(e.c?1:0)} niveaux au lieu de ${nv}`);else if(nv!=null&&R.cr&&e.n>nv-1)add(e,'le dernier niveau doit être en combles ou en attique')}
  const pc=v=>nf1(v/T.A*100)+' %',m2=v=>Math.round(v).toLocaleString('fr-FR')+' m²',has=B.length>0,ck=[];
  const line=(k,n,rule,v,ok)=>ck.push({k,n,rule,v:has||k==='pt'?v:'-',ok:rule==null?null:ok});
- line('rv','Recul sur voie',rv==null?null:nf1(rv)+' m min.',isFinite(mv)?nf1(mv)+' m':'-',!isFinite(mv)||mv>=rv-.06);
+ line('rv','Recul sur voie',rv==null?null:isN(R.rvm)?`de ${nf1(rv)} à ${nf1(+R.rvm)} m`:nf1(rv)+' m min.',isFinite(mv)?nf1(mv)+' m':'-',!isFinite(mv)||mv>=rv-.06&&(!isN(R.rvm)||mv<=+R.rvm+.06||null));
  line('rl','Recul sur limites',!isN(R.rl)&&!isN(R.rh)?null:nf1(has?needL:val(R.rl,0))+' m min.'+(val(R.rh,0)>0?' (H/'+nf1(+R.rh)+')':''),isFinite(ml)?nf1(ml)+' m':'-',!B.some(e=>(er[e.id]||[]).some(s=>/sur limite/.test(s))));
- line('ces','Emprise au sol',isN(R.ces)?nf1(+R.ces)+' % max.':null,m2(emp)+' ('+pc(emp)+')',emp<=T.A*+R.ces/100+.5);
+ line('ces','Emprise au sol',isN(R.ces)?nf1(+R.ces)+' % max.':R.nr?'non réglementée':null,m2(emp)+' ('+pc(emp)+')',isN(R.ces)?emp<=T.A*+R.ces/100+.5:true);
  // immeubles et maisons peuvent relever de hauteurs différentes selon leur toiture
  {const q=Object.keys(H).sort(),l=q.length?q.map(k=>({...H[k],k})):[{a:0,b:0,hf:hfR('col',R,h),ht:htR('col',R,h)}],nom={col:'immeubles',ind:'maisons'};for(const[k,n,x,y]of[['hf',l.every(e=>e.p)?'Hauteur à l\'acrotère':l.some(e=>e.p)?'Hauteur égout ou acrotère':'Hauteur à l\'égout','a','hf'],['h',l.every(e=>e.p)?'Hauteur totale (sommet)':'Hauteur totale (faîtage)','b','ht']]){const m=l.length>1&&l[0][y]!==l[1][y],rg=l.some(e=>e[y]==null)?null:m?l.map(e=>nf1(e[y])+' m '+nom[e.k]).join(', '):nf1(l[0][y])+' m max.';line(k,n,rg,m||l.length>1&&nf1(l[0][x])!==nf1(l[1][x])?l.map(e=>nf1(e[x])+' m').join(' / '):nf1(Math.max(...l.map(e=>e[x])))+' m',l.every(e=>e[y]==null||e[x]<=e[y]+.01))}}
  if(C.length){const p=petitI(C,h);ck.push({k:'lm',n:'Dimensions des immeubles',rule:`au plus près de ${nf1(val(h.lx,35))} x ${nf1(val(h.ep,16))} m`,v:[...new Set(C.map(e=>enL(e)?'L '+nf1(e.w)+' x '+nf1(e.b)+' m':nf1(Math.max(e.w,e.d))+' x '+nf1(Math.min(e.w,e.d))+' m'))].join(', '),ok:!p});if(p)add(p,`seulement ${nf1(Math.max(p.w,p.d))} m de long pour une cage d'escalier`)}
  {const m=couronne(R);if(C.length&&m!=null&&m>=3-1e-6){const c=C.some(e=>e.c);ck.push({k:'cr',n:'Couronnement des immeubles',rule:'à exploiter (+ '+nf1(m)+' m permis)',v:c?(C.some(e=>e.c&&plat(e,h))?'Attique':'Combles'):'Non exploité',ok:c?true:null})}}
  {const A=C.filter(e=>e.c&&plat(e,h));if(A.length){const q=A.map(e=>Math.round(fracT(e,h)*100)),a=Math.min(...q),b=Math.max(...q);ck.push({k:'at',n:'Attique / niveau inférieur',rule:'retrait de '+nf1(RETRAIT)+' m, 70 % visés',v:(a===b?a:a+' à '+b)+' %',ok:true})}}
- if(nv!=null)line('niv','Niveaux',nv+' max.',String(Nv),Nv<=nv);
+ if(I.length&&heE('ind',h)<val(h.he,3)-.01)ck.push({k:'eh',n:'Étage des maisons',rule:'abaissé pour un R+1',v:String(heE('ind',h).toFixed(2)).replace('.',',')+' m',ok:true});
+ if(nv!=null)line('niv','Niveaux',R.cr?(nv>2?'R+'+(nv-2):'RDC')+' + couronnement':nv+' max.',String(Nv),Nv<=nv);
  for(const[k,n]of[['pt','Pleine terre'],['ev','Espaces verts'],['cbs','Surface éco-aménagée']])if(k==='pt'||isN(R[k]))line(k,n,isN(R[k])?nf1(+R[k])+' % min.':null,m2(pt)+' ('+pc(pt)+')',pt>=T.A*+R[k]/100-.5);
  const hyp=(nC&&stHyp('col',R,h))||(nI&&stHyp('ind',R,h));const N1=[...V,...K,...Z],ds=desserte(T,els);if(ds.txt)ck.push({k:'ds',n:'Voie de desserte',rule:'boucle, T ou aire 18 x 18 m',v:ds.txt,ok:!ds.ko});
  if(V.length&&ds.txt)ck.push({k:'gi',n:'Rayons de giration',rule:nf1(GIR)+' m intérieur',v:am.gir.some(c=>!c.ok)?'Gênés':'Dégagés',ok:!am.gir.some(c=>!c.ok)});
