@@ -291,12 +291,15 @@ const surDev=(e,p)=>e.sd||e.ga?e.f>0&&devP(e).some(F=>inPoly(p,F)):e.f>0&&dRect(
 const placesH=(e,m=0)=>{if(e.ga)return e.f>=PL_L?[{P:plG(e,m),pmr:true,c:glo(e,e.ga*(e.w-PMR)/2,e.d/2+e.f-PL_L/2),a:e.a}]:[];if(e.sd)return[{P:stdS(e,m),pmr:false,c:glo(e,e.sd*(e.w/2+PL_W/2),e.d/2+e.f-1.5*PL_L),a:e.a},{P:pmrS(e,m),pmr:true,c:glo(e,e.sd*(e.w/2+PMR/2),e.d/2+e.f-PL_L/2),a:e.a}];const n=plFr(e),o=e.po||0,v0=e.d/2+e.f-PL_L+m,v1=e.d/2+e.f-m,b=(u0,u1,pmr)=>({P:box(e,u0+m,v0,u1-m,v1),pmr,c:glo(e,(u0+u1)/2,(v0+v1)/2),a:e.a});return n===2?[b(o-(PL_W+PMR)/2,o-(PL_W+PMR)/2+PL_W,false),b(o+(PL_W+PMR)/2-PMR,o+(PL_W+PMR)/2,true)]:n?[b(o-PMR/2,o+PMR/2,true)]:[]},placesF=(e,m)=>placesH(e,m).map(p=>p.P);
 const axeC=e=>e.t==='vo'?e.pts:[glo(e,-e.w/2,e.r===1?-PL_L/2:0),glo(e,e.w/2,e.r===1?-PL_L/2:0)],largC=e=>e.t==='vo'?e.w:ALLEE;
 // position du point d'un axe le plus proche de p, comptée depuis le début
-const surAxe=(l,p)=>{let b=null,f=0;for(let i=1;i<l.length;i++){const a=l[i-1],x=l[i][0]-a[0],y=l[i][1]-a[1],L=Math.hypot(x,y),t=L?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/L/L)):0,q=[a[0]+t*x,a[1]+t*y],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(!b||d<b.d-1e-9)b={d,q,s:f+t*L};f+=L}b.L=f;return b};
+const surAxe=(l,p)=>{let b=null,f=0;for(let i=1;i<l.length;i++){const a=l[i-1],x=l[i][0]-a[0],y=l[i][1]-a[1],L=Math.hypot(x,y),t=L?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/L/L)):0,q=[a[0]+t*x,a[1]+t*y],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(!b||d<b.d-1e-9)b={d,q,s:f+t*L,i};f+=L}b.L=f;return b};
 const aDist=(l,s)=>{for(let i=1;i<l.length;i++){const L=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(s<=L||i===l.length-1){const t=L?Math.min(1,s/L):0;return[l[i-1][0]+(l[i][0]-l[i-1][0])*t,l[i-1][1]+(l[i][1]-l[i-1][1])*t]}s-=L}return l[0]};
+// carrefour de deux axes : leur point de croisement, même quand l'un s'arrête au bord de l'autre ; rien quand ils se prolongent
+function croisAxe(e,l,bout,f,q){const p=l[bout?l.length-1:0],o=l[bout?l.length-2:1],m=axeC(f),a=m[q.i-1],b=m[q.i],u=[p[0]-o[0],p[1]-o[1]],v=[b[0]-a[0],b[1]-a[1]],D=u[0]*v[1]-u[1]*v[0],nu=Math.hypot(...u),nv=Math.hypot(...v);if(!nu||!nv)return q.q;if(Math.abs(D)<.34*nu*nv)return null;
+ const t=((a[0]-p[0])*v[1]-(a[1]-p[1])*v[0])/D,x=[p[0]+u[0]*t,p[1]+u[1]*t],lim=(largC(e)+largC(f))/2+1.2;return Math.hypot(x[0]-p[0],x[1]-p[1])<=lim&&Math.hypot(x[0]-q.q[0],x[1]-q.q[1])<=lim?x:q.q}
 // carrefours et virages : branches, et zone à dégager à chaque angle pour un engin de secours
 // rayon intérieur R et surlargeur 15/R (arrêté du 31 janvier 1986) ; l'engin utilise toute la largeur des voies
 function noeuds(T,els,R0=GIR){const N=els.filter(e=>e.t==='vo'||e.t==='pk'),Z=els.filter(e=>e.t==='rt'),X=[],out=[],E0=3+15/R0;
- N.forEach((e,i)=>{const l=axeC(e);for(const p of[l[0],l[l.length-1]])N.forEach((f,j)=>{if(i===j)return;const q=surAxe(axeC(f),p);if(q.d<=largC(f)/2+.9)X.push(q.q)});if(e.t==='vo')for(let k=1;k<l.length-1;k++)X.push(l[k])});
+ N.forEach((e,i)=>{const l=axeC(e);for(const z of[0,1]){const p=l[z?l.length-1:0];N.forEach((f,j)=>{if(i===j)return;const q=surAxe(axeC(f),p);if(q.d<=largC(f)/2+.9){const x=croisAxe(e,l,z,f,q);if(x)X.push(x)}})}if(e.t==='vo')for(let k=1;k<l.length-1;k++)X.push(l[k])});
  const vus=[];for(const x of X){if(vus.some(v=>Math.hypot(v[0]-x[0],v[1]-x[1])<4.5)||Z.some(z=>dRect(z,x)<1.2))continue;vus.push(x);let br=[];
   for(const e of N){const l=axeC(e),q=surAxe(l,x);if(q.d>largC(e)/2+.9)continue;for(const[lg,sg]of[[q.s,-1],[q.L-q.s,1]]){if(lg<3)continue;const p=aDist(l,q.s+sg*Math.min(6,lg)),d=Math.hypot(p[0]-q.q[0],p[1]-q.q[1])||1,fin=sg<0?l[0]:l[l.length-1];
     br.push({e,w:largC(e),lg,d:[(p[0]-q.q[0])/d,(p[1]-q.q[1])/d],long:lg>=BRAS||dEdge(T,fin,true)<1.6||Z.some(z=>dRect(z,fin)<1.2)||N.some(f=>f!==e&&surAxe(axeC(f),fin).d<=largC(f)/2+.9)})}}
@@ -307,11 +310,17 @@ function noeuds(T,els,R0=GIR){const N=els.filter(e=>e.t==='vo'||e.t==='pk'),Z=el
    // courbe à trois centres : la trajectoire du véhicule (R) au milieu, raccordée aux deux bords par des rayons de 3 m tangents
    const bord=(d,n,e,r3)=>{const rc=Math.min(r3,e),of=Math.sqrt(Math.max(0,(R-rc)**2-(e-rc)**2)),p=[O[0]-n[0]*e-d[0]*of,O[1]-n[1]*e-d[1]*of],c=[p[0]+n[0]*rc,p[1]+n[1]*rc],l=Math.hypot(c[0]-O[0],c[1]-O[1])||1;return{p,c,rc,q:[O[0]+(c[0]-O[0])/l*R,O[1]+(c[1]-O[1])/l*R]}},tour3=(c,r,p,q,n)=>{const a0=Math.atan2(p[1]-c[1],p[0]-c[0]);let dt=Math.atan2(q[1]-c[1],q[0]-c[0])-a0;dt=Math.atan2(Math.sin(dt),Math.cos(dt));return Array.from({length:n+1},(_,k)=>[c[0]+r*Math.cos(a0+dt*k/n),c[1]+r*Math.sin(a0+dt*k/n)])};
    const na=[-a.d[1],a.d[0]],nb=[b.d[1],-b.d[0]],trace=r3=>{const A=bord(a.d,na,da,r3),B=bord(b.d,nb,db,r3);if((A.p[0]-C[0])*a.d[0]+(A.p[1]-C[1])*a.d[1]<.2||(B.p[0]-C[0])*b.d[0]+(B.p[1]-C[1])*b.d[1]<.2)return null;
-   const ligne=(n,m)=>[C,...tour3(A.c,A.rc,A.p,A.q,n),...tour3(O,R,A.q,B.q,m).slice(1),...tour3(B.c,B.rc,B.q,B.p,n).slice(1)];return{L:ligne(8,24),P:ligne(2,6)}},t3=trace(3);if(t3)n.co.push({i,...t3,serre:()=>[1.5,.4].map(trace).filter(Boolean)})});out.push(n)}
+   const ligne=(n,m)=>[C,...tour3(A.c,A.rc,A.p,A.q,n),...tour3(O,R,A.q,B.q,m).slice(1),...tour3(B.c,B.rc,B.q,B.p,n).slice(1)];return{L:ligne(8,24),P:ligne(2,6),O,E,R,na,nb,t}},t3=trace(3);if(t3)n.co.push({i,...t3,serre:()=>[1.5,.4].map(trace).filter(Boolean)})});out.push(n)}
  return out}
 // recouvrement franc d'une zone de giration par un polygone
 const touche=(P,F)=>{const c=[0,1].map(i=>P.reduce((s,p)=>s+p[i],0)/P.length),S=P.map(p=>[p[0]+(c[0]-p[0])*.06,p[1]+(c[1]-p[1])*.06]);return dPoly(S,F)<.03};
 const presque=(e,x)=>Math.hypot(e.x-x[0],e.y-x[1])<(e.t==='ind'?26:e.w/2+(e.b||e.d)+14);
+// une place ne peut pas empiéter sur une voie, une aire de retournement ou l'allée d'une autre nappe
+const surRoule=(F,e,els)=>els.some(f=>f!==e&&(f.t==='vo'?f.pts.some((p,i)=>i&&dPolyLine(F,f.pts[i-1],p)<f.w/2-.35):f.t==='rt'?dRect(f,[e.x,e.y])<e.w/2+12&&dPoly(foot(shr(f,.35)),F)===0:f.t==='pk'&&Math.hypot(f.x-F[0][0],f.y-F[0][1])<f.w/2+14&&(v=>dPoly(box(f,-f.w/2+.3,v-ALLEE/2+.35,f.w/2-.3,v+ALLEE/2-.35),F)===0)(f.r===1?-PL_L/2:0)));
+// passage réel d'un engin dans un carrefour : la bande balayée (rayon intérieur R, largeur E) est parcourue point par point, avec 8 m de
+// ligne droite de part et d'autre ; rend les obstacles rencontrés
+function balaye(c,Q){const hit=new Set,a0=Math.atan2(-c.na[1],-c.na[0]);let d=Math.atan2(-c.nb[1],-c.nb[0])-a0;d=Math.atan2(Math.sin(d),Math.cos(d));const pts=[];for(let r=c.R+.15;r<c.R+c.E-.1;r+=.45){for(let k=0;k<=24;k++){const a=a0+d*k/24;pts.push([c.O[0]+r*Math.cos(a),c.O[1]+r*Math.sin(a)])}}
+ for(const p of pts)for(const q of Q)if(!hit.has(q)&&Math.hypot(q.c[0]-p[0],q.c[1]-p[1])<q.r&&inPoly(p,q.P))hit.add(q);return[...hit]}
 // un angle est dégagé s'il ne touche ni bâtiment ni place de maison ; les places d'une nappe gênantes sont supprimées
 function angleLibre(T,els,x,P){if(!P.every(p=>inP(p,T.P)||dEdge(T,p,true)<2))return false;return!els.some(e=>e.t==='old'?dPoly(P,e.P[0].slice(0,-1))<.01:(e.t==='col'||e.t==='ind')&&presque(e,x)&&(parts(e).some(q=>touche(P,foot(q)))||e.t==='ind'&&placesF(e,.1).some(q=>touche(P,q))))}
 const BRAS=12; // longueur minimale d'une branche pour manoeuvrer : une benne de 26 t mesure un peu moins de 11 m
@@ -340,6 +349,7 @@ let zoneP=null;const T0P=()=>zoneP;
 function amenager(T,els,h){aligneP(els);zoneP=T.P;GIR=val(h.rg,11);BT=val(h.bt,60);const cle=JSON.stringify([els,h.ch,GIR,h.keep,h.pp,h.ty,h.kc,h.toc,HM.col]),M=T.amen=T.amen||new Map;if(M.has(cle))return M.get(cle);
  const tout=[...els,...keepOld(T,h)],nds=girations(T,tout),ote=new Map,otee=(e,s,k)=>ote.get(e.id)?.has(s+','+k),oter=(e,s,k)=>{if(!ote.has(e.id))ote.set(e.id,new Set);ote.get(e.id).add(s+','+k)},K=els.filter(e=>e.t==='pk'),C=els.filter(e=>e.t==='col'),chem=[],lc=val(h.ch,1.5),nk=e=>Math.floor(e.w/PL_W+1e-6),pmr=[],pris=new Set,pk1=(e,s,k)=>e.id+'/'+s+'/'+k;let dist=null;
  for(const q of nds)for(const c of q.co)if(c.ok)for(const e of K)if(presque(e,q.x))for(const s of rangs(e))for(let k=0;k<nk(e);k++)if(touche(c.P,placeB(e,s,k,.1)))oter(e,s,k);
+ for(const e of K)for(const s of rangs(e))for(let k=0;k<nk(e);k++)if(!otee(e,s,k)){const P=placeB(e,s,k,.12),c=glo(e,-e.w/2+(k+.5)*PL_W,s*(e.d/2-PL_L/2));if(surRoule(P,e,els)||nds.some(q=>presque(e,q.x)&&q.co.some(x=>x.ok&&balaye(x,[{P,c,r:3}]).length)))oter(e,s,k)}
  if(K.length&&C.length&&lc>0){const g=grid(T,C[0].a%Math.PI),{nx,ny,st}=g,NN=nx*ny,co=new Uint8Array(NN),H=C.map(e=>({e,...porte(e,els,h)})),vert=[...C,...els.filter(e=>e.t==='ind'),...keepOld(T,h)],rou=els.filter(e=>e.t==='vo'||e.t==='rt');
   const m=mask(g,()=>true,vert,e=>e.t==='ind'?.3:.75);for(let k=0;k<NN;k++){if(!m[k])continue;const p=g.pt[k];let c=10;for(const e of K){const q=loc(e,p);if(Math.abs(q[0])<e.w/2+.5&&Math.abs(q[1])<e.d/2+.5){const al=Math.abs(q[1]-(e.r===1?-PL_L/2:0))<ALLEE/2;c=al?30:0;break}}if(c&&rou.some(e=>dEl(e,p)<=0))c=30;co[k]=c}
   const cell=p=>{const q=g.R(p);let i=Math.round((q[0]-g.x)/st),j=Math.round((q[1]-g.y)/st),b=-1,bd=9;for(let a=-3;a<4;a++)for(let c=-3;c<4;c++){const x=i+a,y=j+c;if(x<0||y<0||x>=nx||y>=ny||!co[y*nx+x])continue;const d=Math.hypot(a,c);if(d<bd){bd=d;b=y*nx+x}}return b};
@@ -360,7 +370,11 @@ function amenager(T,els,h){aligneP(els);zoneP=T.P;GIR=val(h.rg,11);BT=val(h.bt,6
    if(!b)break;const{e,s,k,j}=b,u0=-e.w/2+k*PL_W;for(let i=0;i<j;i++)mets(e,s,u0+i*PMR,[k+i]);oter(e,s,k+j);n-=j;n=Math.min(n,Math.max(0,Math.ceil(tot()*pct-1e-9)-pmr.length))}}
  const nPk=pmr.length;for(const e of els)if(e.t==='ind')pmr.push(...placesH(e).filter(p=>p.pmr));
  for(const c of chem)delete c.b;
- const A={nds,pmr,nPk,adapte:(e,s,k)=>pris.has(pk1(e,s,k)),gir:nds.flatMap(q=>q.co),chem,sans:chem.sans||[],ote,rup:ruptures(T,els),nb:e=>plPk(e)-(ote.get(e.id)?.size||0),otee};if(M.size>8)M.delete(M.keys().next().value);M.set(cle,A);return A}
+ // contrôle final : aucune place conservée ni aucun bâtiment dans la bande balayée par les engins
+ const obs=[...K.flatMap(e=>rangs(e).flatMap(s=>Array.from({length:nk(e)},(_,k)=>k).filter(k=>!otee(e,s,k)&&!pris.has(pk1(e,s,k))).map(k=>({e,P:placeB(e,s,k,.12)})))),...pmr.slice(0,nPk).map(p=>({e:els.find(e=>e.id===p.id),P:p.P})),...els.filter(e=>e.t==='ind').flatMap(e=>placesF(e,.12).map(P=>({e,P}))),...els.filter(e=>e.t==='ind'||e.t==='col').flatMap(e=>parts(e).map(q=>({e,P:foot(q)})))].map(o=>{const c=[0,1].map(i=>o.P.reduce((s,p)=>s+p[i],0)/o.P.length);return{...o,c,r:Math.max(...o.P.map(p=>Math.hypot(p[0]-c[0],p[1]-c[1])))+.1}}),bloc=new Set;
+ for(const q of nds)for(const c of q.co)if(c.ok&&c.O)for(const o of balaye(c,obs))if(o.e)bloc.add(o.e);
+ for(const e of els)if(e.t==='ind'&&placesF(e,.12).some(F=>surRoule(F,e,els)))bloc.add(e);
+ const A={bloc:[...bloc],nds,pmr,nPk,adapte:(e,s,k)=>pris.has(pk1(e,s,k)),gir:nds.flatMap(q=>q.co),chem,sans:chem.sans||[],ote,rup:ruptures(T,els),nb:e=>plPk(e)-(ote.get(e.id)?.size||0),otee};if(M.size>8)M.delete(M.keys().next().value);M.set(cle,A);return A}
 
 // ---- nappes de stationnement reliées à la voie ; répond le nombre de places posées
 // rangées en vis-à-vis d'abord ; une seule rangée si le terrain ne permet pas mieux
@@ -749,6 +763,7 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j];if(over(a,b)){add(a,'chevauche un autre bâtiment');add(b,'chevauche un autre bâtiment');continue}if(a.t==='ind'&&b.t==='ind')continue;const d=dB(a,b),dm=a.t===b.t?val(h.db,16):val(h.dm,8);if(d<dm-.06){const s=`à ${nf1(d)} m d'un autre bâtiment (${nf1(dm)} m demandés)`;add(a,s);add(b,s)}}
  for(const e of etroits(T,V))add(e,'façade sur rue plus étroite que la voie : accès impossible');
  for(const e of am.rup)add(e,e.t==='vo'?'voie interrompue ou traversant des places':'allée mal raccordée à la voie');
+ for(const e of am.bloc)add(e,'bloque le passage des véhicules');
  for(const q of am.nds)for(const c of q.co)if(!c.ok){const g=B.filter(e=>presque(e,q.x)&&(parts(e).some(z=>touche(c.P,foot(z)))||e.t==='ind'&&placesF(e,.1).some(z=>touche(c.P,z))));for(const e of g.length?g:V.filter(v=>dLine(v.pts,q.x)<1))add(e,`gêne le rayon de giration de ${nf1(GIR)} m`)}
  // critères de conception de l'agence
  if(C.length){const E=C.map(e=>etages(e,h)),v=sum(E,x=>x.ve),q=sum(E,x=>x.vp);C.forEach((e,i)=>{if(!E[i].ok)add(e,`locaux vélos et poubelles trop petits (${E[i].ve} vélos à loger)`)});LOC={v,q,ok:E.every(x=>x.ok)}}
@@ -781,7 +796,7 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  for(const[k,n]of[['pt','Pleine terre'],['ev','Espaces verts'],['cbs','Surface éco-aménagée']])if(k==='pt'||isN(R[k]))line(k,n,isN(R[k])?nf1(+R[k])+' % min.':null,m2(pt)+' ('+pc(pt)+')',pt>=T.A*+R[k]/100-.5);
  if(isN(R.ptv)&&has){const m=val(R.rv,0)||5,q=margeV(T,els,am,h.keep,m);ck.push({k:'pv',n:'Pleine terre le long des voies',rule:nf1(+R.ptv)+' % min. sur '+nf1(m)+' m',v:m2(q.v)+' ('+nf1(q.pc)+' %)',ok:q.pc>=+R.ptv-.05})}
  const hyp=(nC&&stHyp('col',R,h))||(nI&&stHyp('ind',R,h));const N1=[...V,...K,...Z],ds=desserte(T,els);if(ds.txt)ck.push({k:'ds',n:'Voie de desserte',rule:'boucle, T ou aire 18 x 18 m',v:ds.txt,ok:!ds.ko});
- if(V.length&&ds.txt)ck.push({k:'gi',n:'Rayons de giration',rule:nf1(GIR)+' m intérieur',v:am.gir.some(c=>!c.ok)?'Gênés':'Dégagés',ok:!am.gir.some(c=>!c.ok)});
+ if(V.length&&ds.txt)ck.push({k:'gi',n:'Rayons de giration',rule:nf1(GIR)+' m intérieur',v:am.gir.some(c=>!c.ok)||am.bloc.length?'Gênés':'Dégagés',ok:!am.gir.some(c=>!c.ok)&&!am.bloc.length});
  if(C.length&&V.length+Z.length){const d=Math.min(...C.flatMap(e=>[...V,...Z,...K.filter(seule)].map(n=>dVoirie(e,n))));ck.push({k:'ai',n:'Immeubles / voirie',rule:nf1(AI)+' m à prévoir',v:nf1(d)+' m',ok:d>=AI-.3||null})}
  if(C.length){const x=sum(C,e=>etages(e,h).hs),S=surfT(h);ck.push({k:'sl',n:'Surfaces des T2 et T3',rule:`T2 ${nf1(S[0][0])} à ${nf1(S[0][1])} m², T3 ${nf1(S[1][0])} à ${nf1(S[1][1])} m²`,v:x?x+' logement'+(x>1?'s':'')+' hors limites':'Respectées',ok:x?null:true})}
  if(C.length&&K.length)ck.push({k:'pi',n:'Chemins vers les halls',rule:'à prévoir',v:am.sans.length?am.sans.length+' hall(s) non relié(s)':'Reliés',ok:!am.sans.length||null});
