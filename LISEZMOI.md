@@ -41,3 +41,5 @@ Toitures (`toitK`, `penteE`, `niveaux`, `fracT` dans `src/projet/moteur.js`) : t
 Immeubles : au plus près de 35 x 16 m. Dès qu'il y en a deux, aucun ne mesure moins de 30 m (`petitI`, réglable). Une variante avec un immeuble en L est calculée à chaque étude, en collectif et en mixte (`poseL`, `formes` dans `app.js`) ; les trois toitures se comparent à la demande dans l'onglet « Comparer ».
 
 Topographie du plan de masse (`src/projet/topo.js`) : courbes de niveau et points de niveau du terrain naturel (NGF, relief IGN) sur tous les plans de masse, à l'écran, dans le PDF et le DXF ; niveau du rez-de-chaussée sur chaque bâtiment. Les cotes évitent bâtiments, arbres, haies et places.
+
+Tracé des voiries : chaque maison doit avoir une voie devant ses deux places (contrôle du bilan) ; un accès n'est admis que sur une façade sur rue au moins aussi large que la voie ; arrondis de carrefour en courbe à trois centres (3 m, rayon de giration, 3 m) ; fentes de moins de 3 m entre voies et aires comblées au dessin.
