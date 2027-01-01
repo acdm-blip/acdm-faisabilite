@@ -85,7 +85,7 @@ details{border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}summary
 <main id="main"><div id="mods" role="tablist"><button data-m="col">Immeubles collectifs</button><button data-m="ind">Maisons groupées</button><button data-m="mix">Mixte</button><button data-m="cmp">Comparer</button></div>
 <div id="wrap"><svg id="plan" tabindex="0" role="application" aria-label="Plan masse"></svg>
 <div id="tools"><label class="tl"><span id="lToi">Toiture</span> <select id="sToi"></select></label><label class="tl" id="tFo"><span>Forme</span> <select id="sFo"></select></label><button data-add="col">+ Immeuble</button><button data-add="ind">+ Maison</button><button data-add="pk">+ Stationnement</button><button data-add="vo">+ Voie</button><button data-add="rt">+ Retournement</button><button id="bUndo" title="Ctrl+Z">Annuler</button><button id="bGen">Proposer une implantation</button></div>
-<div id="view"><button id="zP" aria-label="Agrandir">+</button><button id="zM" aria-label="Réduire">−</button><button id="zF">Tout voir</button><button id="bOrt" aria-pressed="false">Photo aérienne</button><button id="bCou" aria-pressed="false">Coupe</button><button id="bEta" aria-pressed="false">Étages</button></div>
+<div id="view"><button id="zP" aria-label="Agrandir">+</button><button id="zM" aria-label="Réduire">−</button><button id="zF">Tout voir</button><button id="bOrt" aria-pressed="false">Photo aérienne</button><button id="bTop" class="on" aria-pressed="true">Niveaux</button><button id="bCou" aria-pressed="false">Coupe</button><button id="bEta" aria-pressed="false">Étages</button></div>
 <div id="coupe" hidden></div><div id="insp" hidden></div><div id="busy" hidden role="status"></div></div>
 <div id="cmp" hidden></div><div id="kpi"></div></main>
 <div id="home"></div><input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
@@ -7161,16 +7161,18 @@ function svgEls(els, er = {}, cid = "ct", mini = false) {
   }).join("")}
  ${D.bandes.length ? `<path d="${D.bandes.map((p) => chem(p) + "Z").join("")}" fill="#fff" stroke="#8b8680" stroke-width=".05"/>` : ""}${els.filter((e) => e.t === "rt").map((e) => `<circle cx="${e.x}" cy="${-e.y}" r="${RET / 2 - 1}" fill="none" stroke="#8b8680" stroke-width=".1" stroke-dasharray=".9 .7"/>`).join("")}
  ${envLoops().map((l) => `<polygon points="${pj(l)}" fill="none" stroke="${PAY.env}" stroke-width=".13" stroke-dasharray="1.3 .7"/>`).join("")}</g>`);
+  if (!mini) o.push(svgTopo(els, cid));
   for (const e of els) {
     const c = er[e.id] ? "#b3261e" : "none";
     if (e.t === "vo") o.push(g(e, `<polyline points="${pj(e.pts)}" fill="none" stroke="${er[e.id] ? "#b3261e" : "#000"}" stroke-opacity="${er[e.id] ? 0.25 : 0}" stroke-width="${e.w}" pointer-events="stroke"/>`));
     else if (e.t !== "col") o.push(g(e, `<polygon points="${pj(e.t === "ind" ? lot(e) : foot(e))}" fill="none" pointer-events="all" stroke="${e.t === "ind" ? "none" : c}" stroke-width=".5"/>${e.t === "pk" && !mini && plPk(e) > 3 ? txt(e, D.A.nb(e) + " places", e.r === 2 ? 0 : -2.5, 1.7, "#1d2126", 0, true) : ""}`));
   }
   o.push(svgOmbres(els));
-  for (const e of els) if (e.t === "ind") o.push(g(e, `${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${mini ? "" : txt(e, String(els.filter((x) => x.t === "ind").indexOf(e) + 1), e.d / 4, 1.9)}`));
+  if (!mini) o.push(svgTopo(els, cid, 1));
+  for (const e of els) if (e.t === "ind") o.push(g(e, `${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e)}"/>${mini ? "" : txt(e, String(els.filter((x) => x.t === "ind").indexOf(e) + 1), e.d / 4, 1.9) + (topoOn && rdcN(e) ? txt(e, rdcN(e), -e.d / 4, 1.15) : "")}`));
   for (const e of els) if (e.t === "col") {
     const p = posT(e);
-    o.push(g(e, `${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e, 0.2)}"/>${mini ? "" : txt(e, nivP(e), p[0], 2.1, "#111", p[2]) + txt(e, "Bât. " + lettre(els.filter((x) => x.t === "col").indexOf(e)) + " - " + logE(e, HP) + " logts", p[1], 1.6, "#111", p[2])}`));
+    o.push(g(e, `${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e, 0.2)}"/>${mini ? "" : txt(e, nivP(e), p[0], 2.1, "#111", p[2]) + txt(e, "Bât. " + lettre(els.filter((x) => x.t === "col").indexOf(e)) + " - " + logE(e, HP) + " logts", p[1], 1.6, "#111", p[2]) + (topoOn && rdcN(e) ? txt(e, "RDC " + rdcN(e), -e.d / 4, 1.35, "#111", p[2]) : "")}`));
   }
   return o.join("") + svgPlantes(els) + svgFleches(els, mini);
 }
@@ -8180,6 +8182,186 @@ function dxfCoupe(E, o, tr) {
 }
 const CAL_COUPE = [["COUPE_TERRAIN_NATUREL", 34], ["COUPE_TERRAIN_PROJETE", 7], ["COUPE_PLU", 5], ["COUPE_LIMITES", 1], ["COUPE_TRAITS", 8], ["COUPE_DEBLAI", 2], ["COUPE_REMBLAI", 30], ["COUPE_SOL", 9], ["COUPE_ARBRES", 94], ["COUPE_BATIMENTS", 7], ["COUPE_TEXTES", 7], ["COUPE_REPERE", 7]];
 </script>
+<script>const TOPC = "#9a6238";
+let topoOn = true;
+const adoucit = (l) => {
+  for (let k = 0; k < 2; k++) {
+    const f = Math.hypot(l[0][0] - l[l.length - 1][0], l[0][1] - l[l.length - 1][1]) < 1e-6, o = f ? [] : [l[0]];
+    for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1], b = l[i];
+      o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    o.push(f ? o[0] : l[l.length - 1]);
+    l = o;
+  }
+  return l;
+};
+let memN = null;
+function niveauxTN() {
+  if (!S.topo) return null;
+  if ((memN == null ? void 0 : memN.g) === S.topo.g && memN.T === T) return memN;
+  const t = S.topo, b = bbox(T.P), m = 30, d = t.max - t.min, step = d < 1.5 ? 0.25 : d < 6 ? 0.5 : d < 15 ? 1 : d < 30 ? 2 : 5, prec = step < 0.5 ? 2 : step < 1 ? 1 : 0, ma = step * (step === 0.5 ? 2 : step === 0.25 ? 4 : 5), L = [], Z = t.g.z.reduce((a, v) => isFinite(v) ? [Math.min(a[0], v), Math.max(a[1], v)] : a, [1 / 0, -1 / 0]), lv = [];
+  for (let l = Math.ceil(Z[0] / step) * step; l <= Z[1]; l += step) lv.push({ z: l, L: contour(t.g, l + 1e-6) });
+  for (const q of lv) for (const r of q.L) {
+    let l = r.map(T.L);
+    if (!l.some((p) => p[0] > b[0] - m && p[0] < b[2] + m && p[1] > b[1] - m && p[1] < b[3] + m) || LEN({ pts: l }) < 9) continue;
+    L.push({ z: q.z, p: adoucit(l), fort: Math.abs(q.z / ma - Math.round(q.z / ma)) < 1e-6 });
+  }
+  return memN = { g: t.g, T, L, prec, step };
+}
+const boite = (c, a, w, h) => {
+  const [x, y] = axes(a), o = [];
+  for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, 0, 1]) o.push([c[0] + x * i * w / 2 - y * j * h / 2, c[1] + y * i * w / 2 + x * j * h / 2]);
+  return o;
+};
+const memTo = /* @__PURE__ */ new Map();
+function topoPlan(els, u) {
+  const N = niveauxTN();
+  if (!N) return null;
+  const cle = JSON.stringify([els, T.c, T.A, N.g.src, N.g.z.length, HP.pay, HP.da, HP.hai, HP.keep, +u.toFixed(3)]);
+  if (memTo.has(cle)) return memTo.get(cle);
+  const D = dessin(els), Y = paysage(els).arbres, bat = [...els.filter((e) => e.t === "col" || e.t === "ind"), ...keepOld(T, HP)], pl = [...D.places.map((p) => p.P), ...D.A.pmr.map((p) => p.P)], ha = D.haies.M, fl = fleches(els).map((f) => f.P[0]), noms = els.filter((e) => e.t === "pk" && plPk(e) > 3), pris = [], libre = (c, a, w, h) => {
+    const B = boite(c, a, w, h);
+    return B.every((p) => inP(p, T.P) && dEdge(T, p, true) > 0.5 && dEdge(T, p, false) > 0.5) && !B.some((p) => ha.some((P) => inP(p, [P])) || bat.some((e) => dEl(e, p) < 0.25) || Y.some((t) => Math.hypot(t.x - p[0], t.y - p[1]) < t.r + 0.1) || pl.some((P) => inPoly(p, P)) || fl.some((f) => Math.hypot(f[0] - p[0], f[1] - p[1]) < 2) || noms.some((e) => {
+      const q = loc(e, p);
+      return Math.abs(q[0]) < u * 3.4 && Math.abs(q[1]) < 1.3;
+    })) && !pris.some((q) => q.some((p) => {
+      const [x, y] = axes(a), X = p[0] - c[0], Z = p[1] - c[1];
+      return Math.abs(X * x + Z * y) < w / 2 + u * 0.5 && Math.abs(Z * x - X * y) < h / 2 + u * 0.4;
+    }));
+  }, prend = (c, a, w, h) => pris.push(boite(c, a, w, h));
+  const pts = [], b = bbox(T.P), cote = (p) => {
+    const z = zTN(p);
+    if (!isFinite(z)) return false;
+    const s = nf(z, 2), w = s.length * u * 0.54;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const c = [p[0] + dx * (w / 2 + u * 0.7), p[1] + dy * u * 1.15];
+      if (libre(p, 0, u * 0.7, u * 0.7) && libre(c, 0, w, u)) {
+        prend(p, 0, u * 0.7, u * 0.7);
+        prend(c, 0, w, u);
+        pts.push({ p, z, s, c });
+        return true;
+      }
+    }
+    return false;
+  };
+  const anneau = T.P.map((q) => q[0]), som = anneau.flatMap((r) => {
+    const l = r.slice(0, -1);
+    return l.filter((p, i) => {
+      const a = l[(i + l.length - 1) % l.length], c = l[(i + 1) % l.length], g = Math.abs(cross(a, p, c)) / (Math.hypot(p[0] - a[0], p[1] - a[1]) * Math.hypot(c[0] - p[0], c[1] - p[1]) || 1);
+      return g > 0.35;
+    });
+  }), loin = (p, d) => pts.every((q) => Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) > d), pas = Math.max(11, Math.min(30, Math.sqrt(T.A / 18)));
+  const autour = (c, r, d) => {
+    for (let k = 0; k <= r; k += 0.8) for (let i = 0; i < (k ? 12 : 1); i++) {
+      const t = i * Math.PI / 6 + k, p = [c[0] + k * Math.cos(t), c[1] + k * Math.sin(t)];
+      if (loin(p, d) && inP(p, T.P) && cote(p)) return true;
+    }
+    return false;
+  };
+  for (const p of som) if (loin(p, pas * 0.7)) autour(p, 7, pas * 0.6);
+  for (let y = b[1] + pas / 2; y < b[3]; y += pas) for (let x = b[0] + pas / 2; x < b[2]; x += pas) if (inP([x, y], T.P)) autour([x, y], pas * 0.48, pas * 0.6);
+  const et = [];
+  for (const l of N.L) {
+    const s = nf(l.z, N.prec), w = s.length * u * 0.54 + u * 0.4;
+    let best = null;
+    let cu = 0;
+    const P = l.p;
+    for (let i = 1; i < P.length; i++) {
+      cu += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+      if (cu < 1.2) continue;
+      cu = 0;
+      const c = P[i];
+      if (!inP(c, T.P)) continue;
+      let j = i, k = i;
+      while (j > 0 && Math.hypot(P[j][0] - c[0], P[j][1] - c[1]) < w / 2) j--;
+      while (k < P.length - 1 && Math.hypot(P[k][0] - c[0], P[k][1] - c[1]) < w / 2) k++;
+      let a = Math.atan2(P[k][1] - P[j][1], P[k][0] - P[j][0]);
+      if (a > Math.PI / 2) a -= Math.PI;
+      if (a <= -Math.PI / 2) a += Math.PI;
+      const ec = Math.max(...P.slice(j, k + 1).map((q2) => dLine([P[j], P[k]], q2)));
+      if (ec > u * 0.5 || !libre(c, a, w, u)) continue;
+      const q = ec + Math.abs(dEdge(T, c, true) < 4 ? 2 : 0);
+      if (!best || q < best.q - 0.05) best = { q, c, a };
+    }
+    if (best) {
+      prend(best.c, best.a, w, u);
+      et.push({ c: best.c, a: best.a, s, w, z: l.z });
+    }
+  }
+  const o = { L: N.L, pts, et, step: N.step };
+  if (memTo.size > 6) memTo.delete(memTo.keys().next().value);
+  memTo.set(cle, o);
+  return o;
+}
+const rdcN = (e) => {
+  const a = S.topo && assise(e);
+  return a ? nf(a.z0, 2) : "";
+};
+function svgTopo(els, cid, txt) {
+  if (!S.topo || !topoOn) return "";
+  const o = topoPlan(els, 1.25);
+  if (!o) return "";
+  const g = (l, w, x = "") => l.length ? `<path d="${l.map((q) => chem(q.p)).join("")}" fill="none" stroke="${TOPC}" stroke-width="${w}" ${x}/>` : "", T12 = (c, s, a, z, b) => `<text x="${c[0].toFixed(2)}" y="${(-c[1]).toFixed(2)}" ${a ? `transform="rotate(${(-a * 180 / Math.PI).toFixed(1)} ${c[0].toFixed(2)} ${(-c[1]).toFixed(2)})"` : ""} text-anchor="middle" dominant-baseline="central" font-size="${z}" fill="${TOPC}" stroke="#fff" stroke-width=".45" stroke-linejoin="round" paint-order="stroke"${b ? ' font-weight="700"' : ""}>${s}</text>`;
+  if (!txt) return `<g pointer-events="none"><g stroke-opacity=".3">${g(o.L, 0.1)}</g><g clip-path="url(#${cid})">${g(o.L.filter((l) => !l.fort), 0.11)}${g(o.L.filter((l) => l.fort), 0.22)}</g></g>`;
+  return `<g pointer-events="none">${o.et.map((e) => T12(e.c, e.s, e.a, 1.15, 1)).join("")}${o.pts.map((p) => `<path d="M${(p.p[0] - 0.4).toFixed(2)} ${(-p.p[1]).toFixed(2)}h.8m-.4 -.4v.8" stroke="#111" stroke-width=".13" fill="none"/>${T12(p.c, p.s, 0, 1.2).replace(`fill="${TOPC}"`, 'fill="#111"')}`).join("")}</g>`;
+}
+function pdfTopo(d, F, els, clip) {
+  const cotes = !clip;
+  if (!S.topo) return;
+  const sc = F.scale, o = topoPlan(els, 2.15 * sc / 1e3);
+  if (!o) return;
+  d.setDrawColor(...rgb(TOPC));
+  const tr = (l, w) => {
+    if (!l.length) return;
+    d.setLineWidth(w);
+    trace(d, F, l.map((q) => q.p));
+    d.stroke();
+  };
+  if (!cotes) {
+    d.saveGraphicsState();
+    clip();
+    tr(o.L.filter((l) => !l.fort), 0.09);
+    tr(o.L.filter((l) => l.fort), 0.2);
+    d.restoreGraphicsState();
+    return;
+  }
+  const mm = 1e3 / sc, txt = (c, s, a, z, col, b) => {
+    const [x, y] = F.to(T.G(c));
+    d.setFont(d.police, b ? "bold" : "normal");
+    d.setFontSize(z);
+    const w = d.getTextWidth(T1(s)), h = z * 0.3528 * 0.36;
+    d.setFillColor(...rgb(PAY.herbe));
+    const C = Math.cos(a), n = Math.sin(a), q = [[-w / 2 - 0.3, -h - 0.25], [w / 2 + 0.3, -h - 0.25], [w / 2 + 0.3, h + 0.25], [-w / 2 - 0.3, h + 0.25]].map(([u, v]) => [x + u * C - v * n, y - u * n - v * C]);
+    d.moveTo(...q[0]);
+    for (const p of q.slice(1)) d.lineTo(...p);
+    d.close();
+    d.fill();
+    tx(d, s, x - C * w / 2 + n * h, y + n * w / 2 + C * h, { z, b, c: col, ang: a * 180 / Math.PI });
+  };
+  for (const e of o.et) txt(e.c, e.s, e.a, 5.8, rgb(TOPC), 1);
+  for (const p of o.pts) {
+    const [x, y] = F.to(T.G(p.p));
+    txt(p.c, p.s, 0, 6, NOIR);
+    d.setDrawColor(...NOIR);
+    d.setLineWidth(0.12);
+    d.line(x - 0.8, y, x + 0.8, y);
+    d.line(x, y - 0.8, x, y + 0.8);
+  }
+}
+function dxfTopo(E, els, tr) {
+  const o = topoPlan(els, 1);
+  if (!o) return;
+  const g = (p) => tr(T.G(p));
+  for (const l of o.L) E.push({ t: "pl", l: "TOPO_COURBES", c: 0, z: l.z, p: l.p.map(g) });
+  for (const e of o.et) E.push({ t: "tx", l: "TOPO_TEXTES", p: g(e.c), s: e.s, h: 0.8 });
+  for (const p of o.pts) {
+    E.push({ t: "pt", l: "TOPO_POINTS", p: g(p.p), z: p.z }, { t: "tx", l: "TOPO_TEXTES", p: g([p.c[0] - p.s.length * 0.27, p.c[1] - 0.35]), s: p.s, h: 0.8 });
+  }
+  for (const e of els) if ((e.t === "col" || e.t === "ind") && rdcN(e)) E.push({ t: "tx", l: "TOPO_NIVEAUX_RDC", p: g(glo(e, 0, -e.d / 4)), s: "RDC " + rdcN(e), h: 0.8 });
+}
+const CAL_TOPO = [["TOPO_COURBES", 34], ["TOPO_POINTS", 7], ["TOPO_TEXTES", 34], ["TOPO_NIVEAUX_RDC", 5]];
+</script>
 <script>const COT = { T2: "#ffdf80", T3: "#a5d79b", T4: "#93bfea", hall: "#f7c4b8", pal: "#f2f2f2", circ: "#f2f2f2", esc: "#dcdcdc", velo: "#cdbfe8", bac: "#d8bd97", tec: "#e9e4da", cel: "#e9e4da" };
 const NOK = { hall: "Hall", velo: "Local 2 roues", bac: "Poubelles", tec: "Entretien", cel: "Annexe" }, NIVN = { rdc: "Rez-de-chaussée", comb: "Combles" };
 const nomNiv = (q) => q.att ? "Attique" : q.k === "etage" ? q.nb > 1 ? "Étages courants, R+1 à R+" + q.nb : "Étage R+1" : NIVN[q.k];
@@ -8585,6 +8767,17 @@ function planPdf(d, f, sc, els, { lab = 1 } = {}) {
       d.circle(x, y, mm(RET / 2 - 1), "S");
       d.setLineDashPattern([], 0);
     }
+    if (lab) pdfTopo(d, F, els, () => {
+      for (const p of S.parcels) for (const q of p.P) for (const r of q) {
+        r.forEach((c, i2) => {
+          const [x, y] = F.to(c);
+          i2 ? d.lineTo(x, y) : d.moveTo(x, y);
+        });
+        d.close();
+      }
+      d.clip();
+      d.discardPath();
+    });
     if (lab) {
       for (const e of els) if (e.t === "pk" && plPk(e) > 3) tl(e, D.A.nb(e) + " places", e.r === 2 ? 0 : -2.5, 7, 0, true);
     }
@@ -8595,12 +8788,16 @@ function planPdf(d, f, sc, els, { lab = 1 } = {}) {
     d.setLineDashPattern([], 0);
     d.setLineJoin(0);
     pdfOmbres(d, F, els);
+    if (lab) pdfTopo(d, F, els);
     let i = 0;
     for (const e of els) if (e.t === "ind") {
       i++;
       pdfToit(d, F, e);
       bd(e, 0.13);
-      if (lab) tl(e, String(i), e.d / 4, 7);
+      if (lab) {
+        tl(e, String(i), e.d / 4, 7);
+        if (rdcN(e)) tl(e, rdcN(e), -e.d / 4, 5);
+      }
     }
     i = 0;
     for (const e of els) if (e.t === "col") {
@@ -8610,6 +8807,7 @@ function planPdf(d, f, sc, els, { lab = 1 } = {}) {
         const t = posT(e);
         tl(e, nivP(e), t[0], 8.5, t[2]);
         tl(e, "Bât. " + lettre(i) + " - " + logE(e, HP) + " logts", t[1], 6.5, t[2]);
+        if (rdcN(e)) tl(e, "RDC " + rdcN(e), -e.d / 4, 6, t[2]);
       }
       i++;
     }
@@ -8741,12 +8939,12 @@ function pageModele(d, m) {
     R1.push(["- Nombre de maisons :", b.nI], ["      Maison type :", I.every((q) => q.w === e.w && q.d === e.d) ? `${nf(e.w, 2)} x ${nf(e.d, 2)} m, ${nf(shabE(e, HP))} m² hab.` : "plusieurs types"], ["      Surface moyenne des lots :", nf(b.lots) + " m²"]);
   }
   const p = (v) => nf(v) + " m² (" + nf(v / T.A * 100) + " %)";
-  R1.push(["- Niveaux :", hs || "-"], ["- Toiture :", nomT([...b.C, ...I])], ["- Surface de plancher estimée :", { s: nf(b.sdp) + " m²", b: 1 }], ["- Surface habitable estimée :", nf(b.shab) + " m²"], ["- Places de stationnement :", { s: b.pl + " pour " + b.req + " exigées", w: b.pl < b.req }], ...b.ss ? [["      En sous-sol :", b.ss]] : [], ["      Devant les maisons :", b.dev], ["      Le long des voies :", b.nap], ["      Dont places PMR (3,30 m) :", b.am.pmr.length], ...b.otes ? [["      Supprimées (piétons, giration) :", b.otes]] : [], ["- Places en pavés enherbés :", nf(b.paves) + " m²"], ["- Voirie créée :", nf(b.lin) + " m"], ["- Surface du terrain :", nf(T.A) + " m²"], ["- Emprise au sol :", p(b.emp)], ["- Voirie et stationnement :", p(b.oc.park + b.oc.voie)], ["- Jardins des maisons :", p(b.oc.jard)], ["- Espaces verts communs :", p(b.oc.vert)], ["- Pleine terre :", p(b.pt)], ...HP.pay !== false ? [["- Arbres de haute tige :", paysage(els).arbres.length]] : [], ...HP.hai !== false ? [["- Haies (limites / jardins) :", nf(dessin(els).haies.per) + " m / " + nf(dessin(els).haies.jar) + " m"]] : []);
+  R1.push(["- Niveaux :", hs || "-"], ["- Toiture :", nomT([...b.C, ...I])], ["- Surface de plancher estimée :", { s: nf(b.sdp) + " m²", b: 1 }], ["- Surface habitable estimée :", nf(b.shab) + " m²"], ["- Places de stationnement :", { s: b.pl + " pour " + b.req + " exigées", w: b.pl < b.req }], ...b.ss ? [["      En sous-sol :", b.ss]] : [], ["      Devant les maisons :", b.dev], ["      Le long des voies :", b.nap], ["      Dont places PMR (3,30 m) :", b.am.pmr.length], ...b.otes ? [["      Supprimées (piétons, giration) :", b.otes]] : [], ["- Places en pavés enherbés :", nf(b.paves) + " m²"], ["- Voirie créée :", nf(b.lin) + " m"], ["- Surface du terrain :", nf(T.A) + " m²"], ...S.topo ? [["- Altitudes du terrain (NGF) :", nf(S.topo.min, 2) + " à " + nf(S.topo.max, 2) + " m"]] : [], ["- Emprise au sol :", p(b.emp)], ["- Voirie et stationnement :", p(b.oc.park + b.oc.voie)], ["- Jardins des maisons :", p(b.oc.jard)], ["- Espaces verts communs :", p(b.oc.vert)], ["- Pleine terre :", p(b.pt)], ...HP.pay !== false ? [["- Arbres de haute tige :", paysage(els).arbres.length]] : [], ...HP.hai !== false ? [["- Haies (limites / jardins) :", nf(dessin(els).haies.per) + " m / " + nf(dessin(els).haies.jar) + " m"]] : []);
   {
     const l = R1.filter((r) => r[1] !== 0);
     y = tab(d, x, y + (l.length > 26 ? 3 : 5), W, "CARACTERISTIQUES DU PROJET", l, l.length + b.ck.length > 43 ? 6 : 6.8);
   }
-  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + "Plantations et toitures : principe. Fond : DGFiP, IGN.";
+  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + "Plantations et toitures : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
   y = tx(d, av, x, y + 4, { z: 6, c: nb ? RED : GR, w: W });
   if (y < 238) {
     nord(d, F, x + W - 16, 257);
@@ -8915,9 +9113,10 @@ function dxfProjet(cc) {
     for (const f of fleches(els)) pl("PROJET_ACCES", f.P);
   }
   for (const p of dessin(els).haies.M) for (const r of p) pl("PAYSAGE_HAIES", r);
+  dxfTopo(E, els, tr);
   dxfCoupe(E, cur(), tr);
   dxfEtages(E, cur(), tr);
-  return dxf(E, [...CAL_COUPE, ...CAL_ETAGES, ["PAYSAGE_HAIES", 96], ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_VOIRIE", 8], ["PROJET_PLACES", 9], ["PROJET_SEUILS", 9], ["PROJET_PAVES_ENHERBES", 82], ["PROJET_PMR", 5], ["PROJET_CHEMINEMENTS", 42], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
+  return dxf(E, [...CAL_TOPO, ...CAL_COUPE, ...CAL_ETAGES, ["PAYSAGE_HAIES", 96], ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_VOIRIE", 8], ["PROJET_PLACES", 9], ["PROJET_SEUILS", 9], ["PROJET_PAVES_ENHERBES", 82], ["PROJET_PMR", 5], ["PROJET_CHEMINEMENTS", 42], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
 }
 </script>
 <script>let P = null, T = null, HP = null, B = null;
@@ -9569,6 +9768,20 @@ $("bOrt").onclick = async () => {
   }
   paint();
 };
+$("bTop").onclick = async () => {
+  if (!T) return;
+  if (!S.topo) try {
+    await relief();
+    tout();
+    sauve();
+  } catch (e) {
+    return toast("Relief indisponible : " + e.message, 8e3);
+  }
+  else topoOn = !topoOn;
+  $("bTop").setAttribute("aria-pressed", topoOn);
+  $("bTop").className = topoOn ? "on" : "";
+  paint();
+};
 function panneau(m) {
   if (!T) return;
   couOn = !(couOn && couM === m);
@@ -9832,6 +10045,11 @@ $("bPdf").onclick = async () => {
   if (!T) return toast("Ouvrez d'abord un projet.");
   toast("Préparation du dossier…", 0);
   const v = P.vue;
+  if (!S.topo) try {
+    await relief();
+    tout();
+  } catch (e) {
+  }
   try {
     S.project = { ...S.project, name: P.name, num: P.num };
     save(await dossier(), slugP() + ".pdf");
