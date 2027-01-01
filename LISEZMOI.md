@@ -43,3 +43,5 @@ Immeubles : au plus près de 35 x 16 m. Dès qu'il y en a deux, aucun ne mesure 
 Topographie du plan de masse (`src/projet/topo.js`) : courbes de niveau et points de niveau du terrain naturel (NGF, relief IGN) sur tous les plans de masse, à l'écran, dans le PDF et le DXF ; niveau du rez-de-chaussée sur chaque bâtiment. Les cotes évitent bâtiments, arbres, haies et places.
 
 Tracé des voiries : chaque maison doit avoir une voie devant ses deux places (contrôle du bilan) ; un accès n'est admis que sur une façade sur rue au moins aussi large que la voie ; arrondis de carrefour en courbe à trois centres (3 m, rayon de giration, 3 m) ; fentes de moins de 3 m entre voies et aires comblées au dessin.
+
+Toiture proposée d'office (`src/projet/contexte.js`) : matériau dominant des toits voisins à 200 m (BD TOPO), sinon ardoises au nord de la Loire et tuiles au sud ; quand le PLU permet 3 m ou plus au-dessus de l'égout, combles ou attique pour les immeubles. Un choix fait à la main est gardé.

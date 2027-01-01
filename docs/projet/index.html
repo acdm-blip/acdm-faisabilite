@@ -1517,7 +1517,7 @@ function makeDxf(cc) {
 </script><script>const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 14,
+  ver: 15,
   or: "eo",
   mv: 15,
   he: 3,
@@ -1689,6 +1689,10 @@ function niveaux(R, h, kind = "col", po = kind === "col" ? val(h.ep, 16) : 10.15
   } else if (k === "ardoise") c = libre;
   return { n, c };
 }
+const couronne = (R) => {
+  const f = val(R.hf), t = val(R.h);
+  return f == null || t == null ? null : t - f;
+};
 const epT = (R, h) => {
   const e = val(h.ep, 16);
   if (toitK("col", h) !== "ardoise") return e;
@@ -4155,6 +4159,13 @@ function bilan(T, R, h, els) {
     const p = petitI(C, h);
     ck.push({ k: "lm", n: "Dimensions des immeubles", rule: `au plus près de ${nf1(val(h.lx, 35))} x ${nf1(val(h.ep, 16))} m`, v: [...new Set(C.map((e) => enL(e) ? "L " + nf1(e.w) + " x " + nf1(e.b) + " m" : nf1(Math.max(e.w, e.d)) + " x " + nf1(Math.min(e.w, e.d)) + " m"))].join(", "), ok: !p });
     if (p) add(p, `seulement ${nf1(Math.max(p.w, p.d))} m de long pour une cage d'escalier`);
+  }
+  {
+    const m = couronne(R);
+    if (C.length && m != null && m >= 3 - 1e-6) {
+      const c = C.some((e) => e.c);
+      ck.push({ k: "cr", n: "Couronnement des immeubles", rule: "à exploiter (+ " + nf1(m) + " m permis)", v: c ? C.some((e) => e.c && plat(e, h)) ? "Attique" : "Combles" : "Non exploité", ok: c ? true : null });
+    }
   }
   {
     const A = C.filter((e) => e.c && plat(e, h));
@@ -4413,7 +4424,7 @@ function dxf(ents, layers) {
 const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 14,
+  ver: 15,
   or: "eo",
   mv: 15,
   he: 3,
@@ -4585,6 +4596,10 @@ function niveaux(R, h, kind = "col", po = kind === "col" ? val(h.ep, 16) : 10.15
   } else if (k === "ardoise") c = libre;
   return { n, c };
 }
+const couronne = (R) => {
+  const f = val(R.hf), t = val(R.h);
+  return f == null || t == null ? null : t - f;
+};
 const epT = (R, h) => {
   const e = val(h.ep, 16);
   if (toitK("col", h) !== "ardoise") return e;
@@ -7051,6 +7066,13 @@ function bilan(T, R, h, els) {
     const p = petitI(C, h);
     ck.push({ k: "lm", n: "Dimensions des immeubles", rule: `au plus près de ${nf1(val(h.lx, 35))} x ${nf1(val(h.ep, 16))} m`, v: [...new Set(C.map((e) => enL(e) ? "L " + nf1(e.w) + " x " + nf1(e.b) + " m" : nf1(Math.max(e.w, e.d)) + " x " + nf1(Math.min(e.w, e.d)) + " m"))].join(", "), ok: !p });
     if (p) add(p, `seulement ${nf1(Math.max(p.w, p.d))} m de long pour une cage d'escalier`);
+  }
+  {
+    const m = couronne(R);
+    if (C.length && m != null && m >= 3 - 1e-6) {
+      const c = C.some((e) => e.c);
+      ck.push({ k: "cr", n: "Couronnement des immeubles", rule: "à exploiter (+ " + nf1(m) + " m permis)", v: c ? C.some((e) => e.c && plat(e, h)) ? "Attique" : "Combles" : "Non exploité", ok: c ? true : null });
+    }
   }
   {
     const A = C.filter((e) => e.c && plat(e, h));
@@ -8536,6 +8558,98 @@ function dxfTopo(E, els, tr) {
 }
 const CAL_TOPO = [["TOPO_COURBES", 34], ["TOPO_POINTS", 7], ["TOPO_TEXTES", 34], ["TOPO_NIVEAUX_RDC", 5]];
 </script>
+<script>const RV = 200;
+const LOIRE = [1290, 1302, 1297, 1291, 1284, 1278, 1254, 1214, 1205, 1205, 1193, 1194, 1209, 1220, 1245, 1278, 1309, 1338, 1344, 1351, 1370, 1370, 1367, 1373, 1378, 1384, 1389, 1369, 1354, 1365, 1377, 1413, 1421, 1419, 1415, 1418, 1412, 1404, 1367, 1338, 1308, 1278, 1253, 1244, 1223, 1221, 1238, 1237, 1255, 1267, 1296, 1315, 1329, 1356, 1372, 1383, 1392, 1399, 1406, 1401, 1396, 1399, 1407, 1423, 1444, 1464, 1477, 1488, 1514, 1558, 1594, 1625, 1653, 1664, 1686, 1725, 1782, 1815, 1853, 1866, 1889, 1897, 1902, 1891, 1864, 1871, 1859, 1850, 1841, 1805, 1773, 1771, 1761, 1737, 1715, 1692, 1675, 1655, 1609, 1579, 1497, 1381, 1297, 1195, 1038, 960, 978, 970, 879, 871, 839, 831, 834, 809, 786, 759, 706, 640, 573, 524, 514];
+const latLoire = (lon) => {
+  const x = Math.max(0, Math.min(LOIRE.length - 1, (lon + 2.15) / 0.05)), i = Math.min(LOIRE.length - 2, Math.floor(x));
+  return 46 + (LOIRE[i] + (LOIRE[i + 1] - LOIRE[i]) * (x - i)) / 1e3;
+};
+async function toitsVoisins() {
+  const c = center(), k = local(c).k, r = RV * k, l = await wfs("BDTOPO_V3:batiment", { b: [c[0] - r, c[1] - r, c[0] + r, c[1] + r], max: 3e3 }), n = { ardoise: 0, tuile: 0, autre: 0, r: RV };
+  for (const f of l) {
+    const m = String(f.properties.materiaux_de_la_toiture || "");
+    if (f.properties.construction_legere) continue;
+    if (m[0] === "1") n.tuile++;
+    else if (m[0] === "2") n.ardoise++;
+    else if (/^[349]/.test(m)) n.autre++;
+  }
+  return n;
+}
+function secteur() {
+  const n = P.env, t = n ? n.ardoise + n.tuile : 0, mx = n ? n.ardoise > n.tuile ? "ardoise" : "tuile" : null;
+  if (t >= 10 && n[mx] / t >= 0.6) return { k: mx, src: "toits", txt: `${nf(n[mx] / t * 100)} % des toits voisins connus sont en ${LBL[mx]} (${nf(n[mx])} sur ${nf(t)}, à ${RV} m environ)` };
+  if (crs !== 2154) return { k: "tuile", src: "hors", txt: "terrain hors de France métropolitaine : toiture à choisir" };
+  const [lon, lat] = inv(center()), nord = lat >= latLoire(lon);
+  return { k: nord ? "ardoise" : "tuile", src: "loire", txt: `terrain au ${nord ? "nord" : "sud"} de la Loire${n ? ", toits voisins trop peu nombreux ou partagés" : ", toits voisins non consultés"}` };
+}
+function tient(t, k) {
+  var _a, _b;
+  const r = R(), h = { ...HP, [t === "col" ? "toc" : "toi"]: k }, po = t === "col" ? epT(r, h) : val((_b = (_a = HP.mi) == null ? void 0 : _a[0]) == null ? void 0 : _b[3], 10.15), b = bati(t, r, { ...h, ep: t === "col" ? po : h.ep }), ht = htR(t, r, h), e = { t, w: 30, d: po, n: b.n, c: b.c }, ok = ht == null || hTot(e, h) <= ht + 0.01;
+  calage(r, HP);
+  return ok;
+}
+function toitTient(t, k) {
+  const k2 = [k, "tuile", ...t === "col" ? ["attique"] : []].find((x) => tient(t, x)) || k;
+  return { k: k2, txt: k2 === k ? "" : `des ${LBL[k]} dépasseraient la hauteur permise : ${LBL[k2]}` };
+}
+function choixToit() {
+  const s = secteur(), r = R(), m = couronne(r), q = toitTient("col", s.k);
+  if (q.txt) return { s, m, col: q.k, txt: q.txt };
+  if (m == null) return { s, m, col: s.k, txt: "hauteur à l'égout ou totale non renseignée : couronnement à vérifier" };
+  if (m < 3 - 1e-6) return { s, m, col: s.k, txt: `${nf(m, 1)} m permis au-dessus de l'égout : moins de 3 m, pas de couronnement à exploiter` };
+  const v = (k) => {
+    const h = { ...HP, toc: k }, b = bati("col", r, { ...h, ep: epT(r, h) });
+    return { c: b.c, v: b.n + b.kf };
+  }, a = v(s.k), t = v("attique");
+  calage(r, HP);
+  const p = `${nf(m, 1)} m permis au-dessus de l'égout : `;
+  if (a.c && a.v >= t.v - 0.5) return { s, m, col: s.k, txt: p + "combles à exploiter" };
+  if (t.c && t.v > a.v + 0.05) return { s, m, col: "attique", txt: p + "attique, car " + (s.k === "tuile" ? "un toit de tuiles à " + nf(val(HP.pu, 20)) + "° ne donne pas de combles habitables" : "il donne plus de surface que des combles") };
+  {
+    const h = { ...HP, toc: "attique", he: 2.8 }, b = bati("col", r, h);
+    calage(r, HP);
+    if (val(HP.he, 3) > 2.8 && b.c && b.n >= a.v) return { s, m, col: s.k, txt: p + "un attique tiendrait avec des étages de 2,80 m (relevé d'acrotère compris), à régler dans « Hypothèses »" };
+  }
+  return { s, m, col: s.k, txt: p + "ni combles ni attique ne donnent plus de surface avec ces hauteurs (un attique demande " + nf(RELEVE * 100) + " cm de relevé à l'acrotère)" };
+}
+function autoToit(force) {
+  const fige = (t) => !force && Object.values(P.m).some((m) => (m == null ? void 0 : m.man) && m.els.some((e) => e.t === t)), a = P.ta || {}, o = [];
+  if (!T) return o;
+  const x = choixToit();
+  if (a.col !== false && !fige("col") && HP.toc !== x.col) {
+    HP.toc = x.col;
+    o.push("col");
+  }
+  const i = toitTient("ind", x.s.k).k;
+  if (a.ind !== false && !fige("ind") && HP.toi !== i) {
+    HP.toi = i;
+    o.push("ind");
+  }
+  return o;
+}
+function refaitToit(t) {
+  for (const m in P.m) if (P.m[m].man) {
+    for (const e of P.m[m].els) if (e.t === t) {
+      const b = bati(t, R(), HP, e.d);
+      e.n = b.n;
+      e.c = b.c;
+    }
+  }
+}
+const phrase = (s) => s[0].toUpperCase() + s.slice(1) + ".";
+function toitTxt(b) {
+  const x = choixToit(), a = P.ta || {}, l = [phrase(x.s.txt) + " Toiture du secteur : " + LBL[x.s.k] + "."];
+  if (b.C.length) l.push(phrase(x.txt) + (a.col === false ? " Toiture des immeubles choisie à la main : " + LBL[HP.toc] + "." : HP.toc !== x.col ? " Plan retouché à la main : toiture gardée, " + LBL[HP.toc] + "." : ""));
+  if (b.I.length) {
+    const q = toitTient("ind", x.s.k).txt;
+    if (a.ind === false) l.push("Toiture des maisons choisie à la main : " + LBL[HP.toi] + ".");
+    else if (HP.toi !== toitTient("ind", x.s.k).k) l.push("Plan retouché à la main : maisons gardées en " + LBL[HP.toi] + ".");
+    else if (q) l.push("Maisons, " + q + ".");
+  }
+  if (b.I.length && x.m >= 3 - 1e-6 && !b.I.some((e) => e.c)) l.push("Maisons : le plan type R+1 est gardé, sans combles aménagés.");
+  return l;
+}
+</script>
 <script>const COT = { T2: "#ffdf80", T3: "#a5d79b", T4: "#93bfea", hall: "#f7c4b8", pal: "#f2f2f2", circ: "#f2f2f2", esc: "#dcdcdc", velo: "#cdbfe8", bac: "#d8bd97", tec: "#e9e4da", cel: "#e9e4da" };
 const NOK = { hall: "Hall", velo: "Local 2 roues", bac: "Poubelles", tec: "Entretien", cel: "Annexe" }, NIVN = { rdc: "Rez-de-chaussée", comb: "Combles" };
 const nomNiv = (q) => q.att ? "Attique" : q.k === "etage" ? q.nb > 1 ? "Étages courants, R+1 à R+" + q.nb : "Étage R+1" : NIVN[q.k];
@@ -9118,7 +9232,7 @@ function pageModele(d, m) {
     const l = R1.filter((r) => r[1] !== 0);
     y = tab(d, x, y + (l.length > 26 ? 3 : 5), W, "CARACTERISTIQUES DU PROJET", l, l.length + b.ck.length > 43 ? 6 : 6.8);
   }
-  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + "Plantations et toitures : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
+  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + toitTxt(b).join(" ") + " Plantations : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
   y = tx(d, av, x, y + 4, { z: 6, c: nb ? RED : GR, w: W });
   if (y < 238) {
     nord(d, F, x + W - 16, 257);
@@ -9389,8 +9503,9 @@ const extrait = (j) => ({ crs: j.crs, project: j.project || {}, addr: j.addr, pa
 const valide = (j) => j && j.v === 1 && Array.isArray(j.parcels) && j.parcels.length && CRS[j.crs];
 const V1 = { ep: 13, lx: 45, ln: 14, db: 8, gr: 4, kpi: 88, ksi: 95, mi: [[75, 6, 20], [90, 6, 60], [110, 7, 20]] };
 function majHyp() {
-  if (P.h.ver >= 14 || P.h.lx == null) return;
-  if (P.h.ver === 13) {
+  if (!P.ta) P.ta = { col: !P.h.toc || P.h.toc === "tuile", ind: !P.h.toi || P.h.toi === "ardoise" };
+  if (P.h.ver >= 15 || P.h.lx == null) return;
+  if (P.h.ver >= 13) {
     delete P.h.ver;
     delete P.tt;
     delete P.vf;
@@ -9457,13 +9572,17 @@ function prepare() {
       S.topo = null;
     }
   } else S.topo = null;
+  if (autoToit().length) {
+    for (const m in P.m) if (!P.m[m].man) delete P.m[m];
+  }
 }
 async function collecte() {
   busy("Lecture du cadastre et du relief…");
   try {
-    const [a, b] = await Promise.all([TASKS.cad(), TASKS.topo().catch(() => null)]);
+    const [a, b, v] = await Promise.all([TASKS.cad(), TASKS.topo().catch(() => null), toitsVoisins().catch(() => null)]);
     a();
     P.ctx = S.ctx;
+    P.env = v;
     if (b) {
       b();
       gardeTopo();
@@ -9516,6 +9635,10 @@ async function ouvreP(p) {
       P = null;
       return;
     }
+  } else if (!P.env) {
+    busy("Lecture des toits voisins…");
+    P.env = await toitsVoisins().catch(() => null);
+    busy("");
   }
   prepare();
   tout();
@@ -9563,7 +9686,17 @@ function fil() {
 }
 function genere(l, force) {
   if (!T) return;
-  if (force) for (const m of l) P.m[m] && (P.m[m].man = false);
+  if (force) {
+    for (const m of l) P.m[m] && (P.m[m].man = false);
+    if (autoToit().length) {
+      l = [...l, ...["col", "ind", "mix"].filter((m) => {
+        var _a;
+        return !l.includes(m) && !((_a = P.m[m]) == null ? void 0 : _a.man);
+      })];
+      toiUI();
+      hypUI();
+    }
+  }
   file = [.../* @__PURE__ */ new Set([...l, ...file, ...job ? [job] : []])].filter((m) => m[0] !== "!" && m[0] !== "@");
   if (P.vue !== "cmp" && file.includes(P.vue)) file = [P.vue, ...file.filter((m) => m !== P.vue)];
   W == null ? void 0 : W.terminate();
@@ -9633,6 +9766,10 @@ function recu({ m, r, err }) {
 }
 let hypT;
 const change = () => {
+  if (autoToit().length) {
+    toiUI();
+    hypUI();
+  }
   env0 = "";
   calc();
   paint();
@@ -9739,7 +9876,7 @@ const HY = [
   { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Façades principales", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un étage", "m"], ["pu", "Pente des toits en tuiles", "°"], ["pa", "Pente minimale en ardoises", "°"], ["pb", "Pente maximale en ardoises", "°"], ["kc", "Part comptée dans les combles", "%", "auto"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["ai", "Distance entre immeuble et voie", "m"], ["pp", "Places PMR en collectif", "%"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["hai", "Dessiner les haies", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
 ];
 function hypUI() {
-  const v = P.vue === "cmp" ? null : P.vue, fl = ([k, n, u, o]) => o === "bool" ? `<label style="grid-column:1/-1"><input type="checkbox" data-h="${k}" ${HP[k] ? "checked" : ""}> ${n}</label>` : Array.isArray(o) ? `<label>${n}<select data-h="${k}">${o.map((x) => `<option value="${x}" ${HP[k] === x ? "selected" : ""}>${LBL[x]}</option>`).join("")}</select></label>` : `<label>${n}${u ? " (" + u + ")" : ""}<input type="number" min="0" step="any" data-h="${k}" value="${esc(HP[k])}" placeholder="${o === "st" ? isN(R().st) ? nf(+R().st, +R().st % 1 ? 1 : 0) + " (PLU)" : isN(R().sm) ? "selon PLU" : nf(STDEF[k === "stc" ? "col" : "ind"], 1) + " (hypothèse)" : o || ""}"></label>`;
+  const v = P.vue === "cmp" ? null : P.vue, fl = ([k, n, u, o]) => o === "bool" ? `<label style="grid-column:1/-1"><input type="checkbox" data-h="${k}" ${HP[k] ? "checked" : ""}> ${n}</label>` : Array.isArray(o) ? `<label>${n}<select data-h="${k}">${k === "toc" || k === "toi" ? toitOpt(k) : o.map((x) => `<option value="${x}" ${HP[k] === x ? "selected" : ""}>${LBL[x]}</option>`).join("")}</select></label>` : `<label>${n}${u ? " (" + u + ")" : ""}<input type="number" min="0" step="any" data-h="${k}" value="${esc(HP[k])}" placeholder="${o === "st" ? isN(R().st) ? nf(+R().st, +R().st % 1 ? 1 : 0) + " (PLU)" : isN(R().sm) ? "selon PLU" : nf(STDEF[k === "stc" ? "col" : "ind"], 1) + " (hypothèse)" : o || ""}"></label>`;
   $("hyp").innerHTML = `<p class="mut">Toutes les valeurs sont modifiables. Le plan se recalcule, sauf si vous l'avez retouché à la main.</p>` + HY.filter((g) => !v || g.m.includes(v)).map((g) => `<h2>${g.n}</h2><div class="grid">${g.l.map(fl).join("")}</div>${g.n === "Collectif" ? `<p class="mut">Types de logements</p><div class="ty"><span></span><span class="mut">Largeur entre murs (m)</span><span class="mut">Part %</span><span></span>${HP.ty.map((t, i) => i < 1 || i > 3 ? "" : `<b>T${i + 1}</b><input type="number" min="3" step="any" data-ty="${i}.0" aria-label="Largeur T${i + 1}" value="${esc(t[0])}"><input type="number" min="0" step="any" data-ty="${i}.1" aria-label="Part T${i + 1}" value="${esc(t[1])}"><span></span>`).join("")}</div>` : g.n === "Maisons" ? `<p class="mut">Types de maisons</p><div class="ty t5"><span></span><span class="mut">m² hab.</span><span class="mut">Largeur m</span><span class="mut">Prof. m</span><span class="mut">Part %</span>${HP.mi.map((t, i) => `<b>${i ? "Type " + (i + 1) : "T4 R+1"}</b>${[0, 1, 3, 2].map((j) => {
     var _a;
     return `<input type="number" min="0" step="any" data-mi="${i}.${j}" aria-label="Type ${i + 1}, ${["surface", "largeur", "part", "profondeur"][j]}" value="${esc((_a = t[j]) != null ? _a : "")}">`;
@@ -9762,11 +9899,12 @@ function bilUI() {
     $("bil").innerHTML = `<p class="mut">Recherche d'implantation en cours…</p>`;
     return;
   }
-  const els = cur().els, er = els.filter((e) => b.er[e.id]), mq = b.ck.filter((c) => c.ok === null && c.k !== "st" && c.k !== "or").map((c) => c.n.toLowerCase()), manque = b.req - b.pl, nv = nonVerif(), py = paysage(els);
+  const els = cur().els, er = els.filter((e) => b.er[e.id]), mq = b.ck.filter((c) => c.ok === null && c.k !== "st" && c.k !== "or" && c.k !== "cr").map((c) => c.n.toLowerCase()), manque = b.req - b.pl, nv = nonVerif(), py = paysage(els);
   $("bil").innerHTML = `<h2>${NOM[P.vue]}</h2>${!b.n ? `<div class="box r">Aucune implantation trouvée avec ces règles et ces hypothèses. Réduisez les reculs, l'épaisseur ou la longueur minimale, ou placez les bâtiments vous-même.</div>` : ""}
  ${er.length || manque > 0 || b.ds.ko ? `<div class="box r"><b>À reprendre</b><ul>${er.slice(0, 8).map((e) => `<li>${nomE(els, e)} : ${[...new Set(b.er[e.id])].slice(0, 3).map(esc).join(" ; ")}</li>`).join("")}${er.length > 8 ? `<li>et ${er.length - 8} autres éléments</li>` : ""}${b.ds.isole || b.ds.imp ? `<li>${b.ds.isole ? "Une voie ou un stationnement n'est pas relié à la voie publique." : "Voie en impasse : la boucler, prévoir un carrefour en T ou ajouter une aire de retournement de 18 x 18 m."}</li>` : ""}${manque > 0 ? `<li>Il manque ${manque} place${manque > 1 ? "s" : ""} de stationnement.</li>` : ""}</ul></div>` : ""}
  ${mq.length || b.hyp || nv.length || b.I.some((e) => e.sh && e.n < 2) ? `<div class="box"><b>À contrôler</b><ul>${nv.length ? `<li>${nv.length} règle${nv.length > 1 ? "s" : ""} lue${nv.length > 1 ? "s" : ""} automatiquement dans le PLU et pas encore vérifiée${nv.length > 1 ? "s" : ""} : voir l'onglet Règles.</li>` : ""}${mq.length ? `<li>Règle non renseignée, donc non vérifiée : ${mq.join(", ")}.</li>` : ""}${b.I.some((e) => e.sh && e.n < 2) ? `<li>La maison type est un R+1. La hauteur permise n'autorise qu'un niveau${b.I.some((e) => e.c) ? " et des combles : l'étage est compté à " + nf(fracT(b.I.find((e) => e.c), HP) * 100) + " %" : ""}, le plan est donc à adapter.</li>` : ""}${b.C.length && HP.toc === "attique" ? "<li>Attique : vérifier que le règlement admet un niveau en retrait au-dessus de l'acrotère.</li>" : ""}${b.hyp ? `<li>Stationnement non trouvé dans le règlement. Hypothèse : ${[b.nC ? nf(parLog("col", R(), HP), 1) + " place par logement collectif" : "", b.nI ? nf(parLog("ind", R(), HP), 1) + " par maison" : ""].filter(Boolean).join(", ")}.</li>` : ""}</ul></div>` : ""}
  ${tb(["Règle", "Exigence", ">Projet", ""], b.ck.map((c) => [c.n, esc(c.rule || "non renseignée"), c.v, et(c)]))}
+ <h2>Choix de la toiture</h2>${toitTxt(b).map((t) => `<p class="mut">${esc(t)}</p>`).join("")}
  <h2>Programme</h2>${tb(["Donnée", ">Total", ...b.nC && b.nI ? [">Collectif", ">Maisons"] : []], [["Logements", b.n, b.nC, b.nI], ["Surface de plancher", nf(b.sdp) + " m²", nf(b.sdpC) + " m²", nf(b.sdpI) + " m²"], ["Surface habitable", nf(b.shab) + " m²", nf(b.shC) + " m²", nf(b.shI) + " m²"], ["Places exigées", b.req, b.reqC, b.reqI]].map((l) => b.nC && b.nI ? l : l.slice(0, 2)))}
  ${b.nC ? `<p class="mut">Répartition en collectif : ${[1, 2, 3].map((i) => `${b.ty[i]} T${i + 1} (${nf(b.ty[i] / b.nC * 100)} %, visé ${nf(pars(HP)[i - 1] / pars(HP).reduce((a, c) => a + c, 0) * 100)} %)`).join(", ")}. Le détail par étage s'ouvre avec le bouton « Étages ».</p>` : ""}${b.nI ? `<p class="mut">Lots de ${nf(b.lots)} m² en moyenne.</p>` : ""}
  <h2>Stationnement</h2>${tb(["Origine", ">Places"], [["Le long des voies créées", b.nap], ...b.otes ? [["Supprimées (piétons, giration)", "(" + b.otes + ")"]] : [], ["Devant les maisons", b.dev], ["En sous-sol", b.ss], ["<b>Total</b>", `<b>${b.pl}</b> pour ${b.req}`]].filter((l) => l[1]))}<p class="mut">Linéaire de voirie créée : ${nf(b.lin)} m, allées de stationnement et aire de retournement comprises.</p>
@@ -10090,23 +10228,22 @@ $("cmp").addEventListener("click", (e) => {
   if (!job) suite();
 });
 function toiture(k, v) {
-  HP[k] = v;
   const t = k === "toc" ? "col" : "ind";
-  for (const m in P.m) if (P.m[m].man) {
-    for (const e of P.m[m].els) if (e.t === t) {
-      const b = bati(t, R(), HP, e.d);
-      e.n = b.n;
-      e.c = b.c;
-    }
-  }
+  P.ta = { ...P.ta, [t]: v === "auto" };
+  if (v === "auto") autoToit(true);
+  else HP[k] = v;
+  refaitToit(t);
   tout();
   change();
 }
+const toitSel = (k) => {
+  var _a;
+  return ((_a = P.ta) == null ? void 0 : _a[k === "toc" ? "col" : "ind"]) === false ? HP[k] : "auto";
+}, toitOpt = (k) => ["auto", ...k === "toc" ? TT : ["ardoise", "tuile"]].map((x) => `<option value="${x}"${x === toitSel(k) ? " selected" : ""}>${x === "auto" ? "auto : " + LBL[T ? k === "toc" ? choixToit().col : toitTient("ind", secteur().k).k : HP[k]] : LBL[x]}</option>`).join("");
 $("sToi").onchange = (e) => T && toiture(P.vue === "ind" ? "toi" : "toc", e.target.value);
 function toiUI() {
   const i = P.vue === "ind", s = $("sToi");
-  s.innerHTML = (i ? ["ardoise", "tuile"] : TT).map((k) => `<option value="${k}">${LBL[k]}</option>`).join("");
-  s.value = i ? HP.toi : HP.toc;
+  s.innerHTML = toitOpt(i ? "toi" : "toc");
   $("lToi").textContent = P.vue === "mix" ? "Toiture des immeubles" : "Toiture";
   const F = !i && formes(), n = (L) => {
     const x = F && F.find((x2) => x2.m === P.vue && x2.L === L);
@@ -10329,6 +10466,7 @@ $("side").addEventListener("click", async (e) => {
   }
   if (id === "bDef") {
     P.h = HP = JSON.parse(JSON.stringify(DEF));
+    P.ta = { col: true, ind: true };
     hypUI();
     change();
   }

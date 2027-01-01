@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:14,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ ver:15,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40],[8.9,40],[11.4,20],[0,0]],
  ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
@@ -71,6 +71,8 @@ const fracT=(e,h)=>plat(e,h)?empE(attE(e))/empE(e):isN(h.kc)?+h.kc/100:Math.max(
 function niveaux(R,h,kind='col',po=kind==='col'?val(h.ep,16):10.15){const he=val(h.he,3),k=toitK(kind,h),hf=hfR(kind,R,h),ht=htR(kind,R,h),nv=val(R.niv),T=k==='attique',mt=T?RELEVE:Math.tan(val(k==='tuile'?h.pu:h.pa,20)*RD)*po/2,F=v=>Math.floor(v/he+1e-6);let n=null,c=false;
  if(hf!=null)n=F(hf-(T?RELEVE:0));if(ht!=null)n=n==null?F(ht-mt):Math.min(n,F(ht-mt));if(nv!=null)n=n==null?nv:Math.min(n,nv);if(n==null)return{n,c:k!=='tuile'};n=Math.max(1,n);const libre=nv==null||n+1<=nv;
  if(T){if(libre&&(ht==null||(n+1)*he+mt<=ht+1e-6))c=true;else if(n>1){n--;c=true}}else if(k==='ardoise')c=libre;return{n,c}}
+// hauteur permise au-dessus de l'égout ou de la façade
+const couronne=R=>{const f=val(R.hf),t=val(R.h);return f==null||t==null?null:t-f};
 // une épaisseur à peine réduite permet parfois un niveau de plus sous un toit d'ardoises
 const epT=(R,h)=>{const e=val(h.ep,16);if(toitK('col',h)!=='ardoise')return e;const n=niveaux(R,h,'col',e).n,ht=htR('col',R,h);if(ht==null||n==null)return e;const x=p=>p*Math.tan(val(h.pa,35)*RD)/2+(niveaux(R,h,'col',p).n)*val(h.he,3)<=ht+1e-6;if(!x(e)){for(let p=e;p>=e-1.5;p-=.1)if(x(p))return Math.round(p*10)/10;return e}for(let p=e;p>=e-1.5;p-=.1)if(niveaux(R,h,'col',p).n>n)return Math.round(p*10)/10;return e};
 const recLim=(R,H)=>Math.max(val(R.rl,0),val(R.rh,0)>0?H/+R.rh:0);
@@ -673,6 +675,7 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  // immeubles et maisons peuvent relever de hauteurs différentes selon leur toiture
  {const q=Object.keys(H).sort(),l=q.length?q.map(k=>({...H[k],k})):[{a:0,b:0,hf:hfR('col',R,h),ht:htR('col',R,h)}],nom={col:'immeubles',ind:'maisons'};for(const[k,n,x,y]of[['hf',l.every(e=>e.p)?'Hauteur à l\'acrotère':l.some(e=>e.p)?'Hauteur égout ou acrotère':'Hauteur à l\'égout','a','hf'],['h',l.every(e=>e.p)?'Hauteur totale (sommet)':'Hauteur totale (faîtage)','b','ht']]){const m=l.length>1&&l[0][y]!==l[1][y],rg=l.some(e=>e[y]==null)?null:m?l.map(e=>nf1(e[y])+' m '+nom[e.k]).join(', '):nf1(l[0][y])+' m max.';line(k,n,rg,m||l.length>1&&nf1(l[0][x])!==nf1(l[1][x])?l.map(e=>nf1(e[x])+' m').join(' / '):nf1(Math.max(...l.map(e=>e[x])))+' m',l.every(e=>e[y]==null||e[x]<=e[y]+.01))}}
  if(C.length){const p=petitI(C,h);ck.push({k:'lm',n:'Dimensions des immeubles',rule:`au plus près de ${nf1(val(h.lx,35))} x ${nf1(val(h.ep,16))} m`,v:[...new Set(C.map(e=>enL(e)?'L '+nf1(e.w)+' x '+nf1(e.b)+' m':nf1(Math.max(e.w,e.d))+' x '+nf1(Math.min(e.w,e.d))+' m'))].join(', '),ok:!p});if(p)add(p,`seulement ${nf1(Math.max(p.w,p.d))} m de long pour une cage d'escalier`)}
+ {const m=couronne(R);if(C.length&&m!=null&&m>=3-1e-6){const c=C.some(e=>e.c);ck.push({k:'cr',n:'Couronnement des immeubles',rule:'à exploiter (+ '+nf1(m)+' m permis)',v:c?(C.some(e=>e.c&&plat(e,h))?'Attique':'Combles'):'Non exploité',ok:c?true:null})}}
  {const A=C.filter(e=>e.c&&plat(e,h));if(A.length){const q=A.map(e=>Math.round(fracT(e,h)*100)),a=Math.min(...q),b=Math.max(...q);ck.push({k:'at',n:'Attique / niveau inférieur',rule:'retrait de '+nf1(RETRAIT)+' m, 70 % visés',v:(a===b?a:a+' à '+b)+' %',ok:true})}}
  if(nv!=null)line('niv','Niveaux',nv+' max.',String(Nv),Nv<=nv);
  for(const[k,n]of[['pt','Pleine terre'],['ev','Espaces verts'],['cbs','Surface éco-aménagée']])if(k==='pt'||isN(R[k]))line(k,n,isN(R[k])?nf1(+R[k])+' % min.':null,m2(pt)+' ('+pc(pt)+')',pt>=T.A*+R[k]/100-.5);
