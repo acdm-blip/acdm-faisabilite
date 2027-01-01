@@ -4,9 +4,9 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:15,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ ver:16,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40],[8.9,40],[11.4,20],[0,0]],
- ni:2,ci:'auto',gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
+ ni:2,gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
  mi:[[84.63,5.65,100,10.15],[75,6,0,''],[110,7,0,'']],
  pc:40,pos:'auto',pay:true,hai:true,da:8,im:20,bt:60,rg:11,ch:1.5,ai:5,pp:5};
@@ -76,9 +76,12 @@ const couronne=R=>{const f=val(R.hf),t=val(R.h);return f==null||t==null?null:t-f
 // une épaisseur à peine réduite permet parfois un niveau de plus sous un toit d'ardoises
 const epT=(R,h)=>{const e=val(h.ep,16);if(toitK('col',h)!=='ardoise')return e;const n=niveaux(R,h,'col',e).n,ht=htR('col',R,h);if(ht==null||n==null)return e;const x=p=>p*Math.tan(val(h.pa,35)*RD)/2+(niveaux(R,h,'col',p).n)*val(h.he,3)<=ht+1e-6;if(!x(e)){for(let p=e;p>=e-1.5;p-=.1)if(x(p))return Math.round(p*10)/10;return e}for(let p=e;p>=e-1.5;p-=.1)if(niveaux(R,h,'col',p).n>n)return Math.round(p*10)/10;return e};
 const recLim=(R,H)=>Math.max(val(R.rl,0),val(R.rh,0)>0?H/+R.rh:0);
-function bati(kind,R,h,po){calage(R,h);po=po||(kind==='col'?val(h.ep,16):val(h.mi?.[0]?.[3],10.15));const m=niveaux(R,h,kind,po),w=val(kind==='col'?h.nc:h.ni),o=kind==='col'?h.cc:h.ci;let n=w==null?m.n??(kind==='col'?3:2):kind==='ind'&&m.n!=null?Math.min(w,m.n):w;
+function bati(kind,R,h,po){calage(R,h);po=po||(kind==='col'?val(h.ep,16):val(h.mi?.[0]?.[3],10.15));const m=niveaux(R,h,kind,po),w=val(kind==='col'?h.nc:h.ni),o=h.cc;let n=w==null?m.n??(kind==='col'?3:2):kind==='ind'&&m.n!=null?Math.min(w,m.n):w;
  // combles comptés seulement s'ils remplacent un niveau que la hauteur à l'égout ne permet pas
- const c=o==='oui'||o==='auto'&&m.c&&(m.n==null||n===m.n)&&!(kind==='ind'&&n>=2);n=Math.max(1,Math.round(n));return{n,c,kf:c?fracT({t:kind,w:30,d:po,n},h):0}}
+ const c=kind==='col'&&(o==='oui'||o==='auto'&&m.c&&(m.n==null||n===m.n));n=Math.max(1,Math.round(n));return{n,c,kf:c?fracT({t:kind,w:30,d:po,n},h):0}}
+
+// les maisons se font uniquement en R+1, sans combles aménagés : vrai si le PLU ne le permet pas (niveaux maximum mis à 1 : choix assumé d'un plain-pied)
+const r1Ko=(R,h)=>{if(val(h.ni,2)<2)return false;calage(R,h);return bati('ind',R,{...h,ni:2}).n<2};
 
 // ---- surfaces
 // sh : surface habitable d'un niveau, connue pour une maison tirée d'un plan type ; sinon ratios
@@ -611,7 +614,7 @@ function genMix1(T,R,h,eo){const q=Math.min(.9,Math.max(.1,val(h.pc,40)/100)),V=
   const oi=obj==null?null:Math.max(1,Math.round(obj*.4)),i2=genInd(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)>t,part:1-q,obj:oi,angles:ang}),c2=i2.n?genCol(T,R,h,{base:i2.els,reg:p=>pr(p)<=t,part:q,obj:obj==null?null:Math.max(1,obj-i2.n),angles:ang,eo}):null;
   for(const[a,b,els]of[[c,i,i.els],...(c2?[[c2,i2,c2.els]]:[])]){const s=(a.n&&b.n?1e5:0)+(a.ok&&b.ok?1e4:0)+a.n+b.n*1.1-coutV(els)*pdsV(h)/10-serre(els)-2*palettes(els)-loinP(els)/4-morcele(T,els)-trapu(els,h);if(!best||s>best.s)best={s,els,n:a.n+b.n,ok:a.ok&&b.ok,pos:k,cut:{d,t}}}}
  return best}
-function generer(mod,T,R,h0){TER=T;let r=null;const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
+function generer(mod,T,R,h0){TER=T;let r=null;if(mod!=='col'&&r1Ko(R,h0))return{els:[],n:0,ok:false,r1:1};const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
  // les cheminements suppriment des places : elles sont prévues d'avance, puis complétées si besoin
  for(let t=0,perte=mod==='ind'?0:1;t<3;t++){const h={...h0,perte,ep:epT(R,h0)};calage(R,h);regle(h);const x=mod==='col'?genCol(T,R,h,{base:keepOld(T,h)}):mod==='ind'?genInd(T,R,h,{base:keepOld(T,h)}):genMix(T,R,h);let i=0;
   const y={...x,els:[...x.els.filter(e=>e.t!=='old'&&e.t!=='ind'),...x.els.filter(e=>e.t==='ind').sort((a,b)=>a.k-b.k||a.u-b.u)].map(({u,i:_,k,grp,...e})=>({...e,id:++i}))};if(!y.els.length)return r||y;let b=bilan(T,R,h0,y.els),man=Math.max(0,b.req-b.pl);

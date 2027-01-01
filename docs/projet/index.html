@@ -1517,7 +1517,7 @@ function makeDxf(cc) {
 </script><script>const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 15,
+  ver: 16,
   or: "eo",
   mv: 15,
   he: 3,
@@ -1548,7 +1548,6 @@ const DEF = {
   stc: "",
   ty: [[0, 0], [6.4, 40], [8.9, 40], [11.4, 20], [0, 0]],
   ni: 2,
-  ci: "auto",
   gm: 2,
   gr: 3,
   ec: 4,
@@ -1711,12 +1710,17 @@ function bati(kind, R, h, po) {
   var _a, _b, _c;
   calage(R, h);
   po = po || (kind === "col" ? val(h.ep, 16) : val((_b = (_a = h.mi) == null ? void 0 : _a[0]) == null ? void 0 : _b[3], 10.15));
-  const m = niveaux(R, h, kind, po), w = val(kind === "col" ? h.nc : h.ni), o = kind === "col" ? h.cc : h.ci;
+  const m = niveaux(R, h, kind, po), w = val(kind === "col" ? h.nc : h.ni), o = h.cc;
   let n = w == null ? (_c = m.n) != null ? _c : kind === "col" ? 3 : 2 : kind === "ind" && m.n != null ? Math.min(w, m.n) : w;
-  const c = o === "oui" || o === "auto" && m.c && (m.n == null || n === m.n) && !(kind === "ind" && n >= 2);
+  const c = kind === "col" && (o === "oui" || o === "auto" && m.c && (m.n == null || n === m.n));
   n = Math.max(1, Math.round(n));
   return { n, c, kf: c ? fracT({ t: kind, w: 30, d: po, n }, h) : 0 };
 }
+const r1Ko = (R, h) => {
+  if (val(h.ni, 2) < 2) return false;
+  calage(R, h);
+  return bati("ind", R, { ...h, ni: 2 }).n < 2;
+};
 const nvU = (e, h) => e.n + (e.c ? fracT(e, h) : 0);
 const shabE = (e, h) => e.t === "col" ? etages(e, h).shab : e.sh ? e.sh * nvU(e, h) : sdpE(e, h) * val(e.t === "col" ? h.ks : h.ksi, 92) / 100;
 const sdpE = (e, h) => e.sh ? e.sh * nvU(e, h) / (val(h.ksi, 93) / 100) : empE(e) * nvU(e, h) * val(e.t === "col" ? h.kp : h.kpi, 85) / 100;
@@ -3882,6 +3886,7 @@ function genMix1(T, R, h, eo) {
 function generer(mod, T, R, h0) {
   TER = T;
   let r = null;
+  if (mod !== "col" && r1Ko(R, h0)) return { els: [], n: 0, ok: false, r1: 1 };
   const regle = (h) => {
     LIBRE = val(h.im, 20);
     BT = val(h.bt, 60);
@@ -4424,7 +4429,7 @@ function dxf(ents, layers) {
 const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
-  ver: 15,
+  ver: 16,
   or: "eo",
   mv: 15,
   he: 3,
@@ -4455,7 +4460,6 @@ const DEF = {
   stc: "",
   ty: [[0, 0], [6.4, 40], [8.9, 40], [11.4, 20], [0, 0]],
   ni: 2,
-  ci: "auto",
   gm: 2,
   gr: 3,
   ec: 4,
@@ -4618,12 +4622,17 @@ function bati(kind, R, h, po) {
   var _a, _b, _c;
   calage(R, h);
   po = po || (kind === "col" ? val(h.ep, 16) : val((_b = (_a = h.mi) == null ? void 0 : _a[0]) == null ? void 0 : _b[3], 10.15));
-  const m = niveaux(R, h, kind, po), w = val(kind === "col" ? h.nc : h.ni), o = kind === "col" ? h.cc : h.ci;
+  const m = niveaux(R, h, kind, po), w = val(kind === "col" ? h.nc : h.ni), o = h.cc;
   let n = w == null ? (_c = m.n) != null ? _c : kind === "col" ? 3 : 2 : kind === "ind" && m.n != null ? Math.min(w, m.n) : w;
-  const c = o === "oui" || o === "auto" && m.c && (m.n == null || n === m.n) && !(kind === "ind" && n >= 2);
+  const c = kind === "col" && (o === "oui" || o === "auto" && m.c && (m.n == null || n === m.n));
   n = Math.max(1, Math.round(n));
   return { n, c, kf: c ? fracT({ t: kind, w: 30, d: po, n }, h) : 0 };
 }
+const r1Ko = (R, h) => {
+  if (val(h.ni, 2) < 2) return false;
+  calage(R, h);
+  return bati("ind", R, { ...h, ni: 2 }).n < 2;
+};
 const nvU = (e, h) => e.n + (e.c ? fracT(e, h) : 0);
 const shabE = (e, h) => e.t === "col" ? etages(e, h).shab : e.sh ? e.sh * nvU(e, h) : sdpE(e, h) * val(e.t === "col" ? h.ks : h.ksi, 92) / 100;
 const sdpE = (e, h) => e.sh ? e.sh * nvU(e, h) / (val(h.ksi, 93) / 100) : empE(e) * nvU(e, h) * val(e.t === "col" ? h.kp : h.kpi, 85) / 100;
@@ -6789,6 +6798,7 @@ function genMix1(T, R, h, eo) {
 function generer(mod, T, R, h0) {
   TER = T;
   let r = null;
+  if (mod !== "col" && r1Ko(R, h0)) return { els: [], n: 0, ok: false, r1: 1 };
   const regle = (h) => {
     LIBRE = val(h.im, 20);
     BT = val(h.bt, 60);
@@ -8584,7 +8594,7 @@ function secteur() {
 }
 function tient(t, k) {
   var _a, _b;
-  const r = R(), h = { ...HP, [t === "col" ? "toc" : "toi"]: k }, po = t === "col" ? epT(r, h) : val((_b = (_a = HP.mi) == null ? void 0 : _a[0]) == null ? void 0 : _b[3], 10.15), b = bati(t, r, { ...h, ep: t === "col" ? po : h.ep }), ht = htR(t, r, h), e = { t, w: 30, d: po, n: b.n, c: b.c }, ok = ht == null || hTot(e, h) <= ht + 0.01;
+  const r = R(), h = { ...HP, [t === "col" ? "toc" : "toi"]: k }, po = t === "col" ? epT(r, h) : val((_b = (_a = HP.mi) == null ? void 0 : _a[0]) == null ? void 0 : _b[3], 10.15), b = bati(t, r, { ...h, ep: t === "col" ? po : h.ep }), ht = htR(t, r, h), e = { t, w: 30, d: po, n: b.n, c: b.c }, ok = (ht == null || hTot(e, h) <= ht + 0.01) && !(t === "ind" && r1Ko(r, h));
   calage(r, HP);
   return ok;
 }
@@ -8636,6 +8646,17 @@ function refaitToit(t) {
     }
   }
 }
+function r1Txt() {
+  const r = R();
+  if (!r1Ko(r, HP)) return "";
+  if (HP.toi !== "tuile") {
+    const v = !r1Ko(r, { ...HP, toi: "tuile" });
+    calage(r, HP);
+    if (v) return "Les maisons sont prévues uniquement en R+1. Avec des ardoises, un R+1 dépasserait la hauteur permise : aucune maison n'est proposée. Choisissez une toiture en tuiles.";
+  }
+  const he = val(HP.he, 3), f = hfR("ind", r, HP), t = htR("ind", r, HP), n = val(r.niv), q = n != null && n < 2 ? "à un seul niveau" : f != null && f < 2 * he - 1e-6 ? nf(f, 1) + " m à l'égout" : nf(t, 1) + " m au total";
+  return `Les maisons sont prévues uniquement en R+1. Le PLU limite ici la hauteur ${q.startsWith("à un") ? q : "à " + q}, ce qui ne permet pas un R+1 : aucune maison n'est proposée.`;
+}
 const phrase = (s) => s[0].toUpperCase() + s.slice(1) + ".";
 function toitTxt(b) {
   const x = choixToit(), a = P.ta || {}, l = [phrase(x.s.txt) + " Toiture du secteur : " + LBL[x.s.k] + "."];
@@ -8646,7 +8667,6 @@ function toitTxt(b) {
     else if (HP.toi !== toitTient("ind", x.s.k).k) l.push("Plan retouché à la main : maisons gardées en " + LBL[HP.toi] + ".");
     else if (q) l.push("Maisons, " + q + ".");
   }
-  if (b.I.length && x.m >= 3 - 1e-6 && !b.I.some((e) => e.c)) l.push("Maisons : le plan type R+1 est gardé, sans combles aménagés.");
   return l;
 }
 </script>
@@ -9305,7 +9325,7 @@ function pageHyp(d) {
   y = H1(d, "Extraits du règlement", 20, y + 3, 11);
   table(d, 20, y, [{ t: "Rubrique", w: 42 }, { t: "Texte lu automatiquement", w: 143 }], T0, { z: 7.5, max: 258, lines: 5 });
   y = H1(d, "Hypothèses de projet", 220, 22);
-  table(d, 220, y, [{ t: "Hypothèse", w: 130 }, { t: "Valeur", w: 50, r: 1 }], HY.flatMap((g) => g.l.map(([k, n, u, o]) => [g.n === "Collectif" || g.n === "Maisons" ? g.n + " : " + n[0].toLowerCase() + n.slice(1) : n, k === "stc" || k === "sti" ? nf(parLog(k === "stc" ? "col" : "ind", R(), HP), 1) + " " + u : HP[k] === "" ? /^aucun/.test(o) ? o : "automatique" : typeof HP[k] === "boolean" ? HP[k] ? "oui" : "non" : (LBL[HP[k]] || String(HP[k]).replace(".", ",")) + (isN(HP[k]) ? " " + u : "")])).concat([["Types en collectif (largeur entre murs, part)", [1, 2, 3].map((i) => `T${i + 1} ${nf(larg(HP)[i - 1], 2)} m, ${nf(pars(HP)[i - 1])} %`).join(" ; ")], ["Maisons (surface, largeur, part)", HP.mi.filter((t) => +t[2]).map((t) => `${String(t[0]).replace(".", ",")} m², ${String(t[1]).replace(".", ",")}${+t[3] ? " x " + String(t[3]).replace(".", ",") : ""} m, ${t[2]} %`).join(" ; ")]]), { z: 7.5, max: 262 });
+  table(d, 220, y, [{ t: "Hypothèse", w: 130 }, { t: "Valeur", w: 50, r: 1 }], (r1Ko(R(), HP) ? [["Maisons groupées et mixte : " + r1Txt(), "non proposées"]] : []).concat(HY.flatMap((g) => g.l.map(([k, n, u, o]) => [g.n === "Collectif" || g.n === "Maisons" ? g.n + " : " + n[0].toLowerCase() + n.slice(1) : n, k === "stc" || k === "sti" ? nf(parLog(k === "stc" ? "col" : "ind", R(), HP), 1) + " " + u : HP[k] === "" ? /^aucun/.test(o) ? o : "automatique" : typeof HP[k] === "boolean" ? HP[k] ? "oui" : "non" : (LBL[HP[k]] || String(HP[k]).replace(".", ",")) + (isN(HP[k]) ? " " + u : "")])).concat([["Types en collectif (largeur entre murs, part)", [1, 2, 3].map((i) => `T${i + 1} ${nf(larg(HP)[i - 1], 2)} m, ${nf(pars(HP)[i - 1])} %`).join(" ; ")], ["Maisons (surface, largeur, part)", HP.mi.filter((t) => +t[2]).map((t) => `${String(t[0]).replace(".", ",")} m², ${String(t[1]).replace(".", ",")}${+t[3] ? " x " + String(t[3]).replace(".", ",") : ""} m, ${t[2]} %`).join(" ; ")]])), { z: 7.5, max: 262 });
 }
 async function dossier() {
   const L = ["col", "ind", "mix"].filter((m) => {
@@ -9513,7 +9533,8 @@ const valide = (j) => j && j.v === 1 && Array.isArray(j.parcels) && j.parcels.le
 const V1 = { ep: 13, lx: 45, ln: 14, db: 8, gr: 4, kpi: 88, ksi: 95, mi: [[75, 6, 20], [90, 6, 60], [110, 7, 20]] };
 function majHyp() {
   if (!P.ta) P.ta = { col: !P.h.toc || P.h.toc === "tuile", ind: !P.h.toi || P.h.toi === "ardoise" };
-  if (P.h.ver >= 15 || P.h.lx == null) return;
+  delete P.h.ci;
+  if (P.h.ver >= 16 || P.h.lx == null) return;
   if (P.h.ver >= 13) {
     delete P.h.ver;
     delete P.tt;
@@ -9880,7 +9901,7 @@ function cotes() {
 const LBL = { tuile: "tuiles", ardoise: "ardoises", attique: "attique et toit terrasse", auto: "automatique", oui: "oui", non: "non", devant: "devant les maisons", groupe: "le long des voies", eo: "est et ouest d'abord", libre: "libre", barre: "bâtiments simples", L: "avec un immeuble en L", voie: "côté voie", fond: "au fond", gauche: "à gauche depuis la voie", droite: "à droite depuis la voie" };
 const HY = [
   { n: "Collectif", m: ["col", "mix"], l: [["toc", "Toiture", "", ["tuile", "ardoise", "attique"]], ["nb", "Nombre maximum d'immeubles", ""], ["lm", "Longueur minimale dès deux immeubles", "m"], ["fo", "Forme des immeubles", "", ["barre", "L"]], ["nc", "Niveaux (RDC compris)", "", "auto"], ["cc", "Dernier niveau en combles ou attique", "", ["auto", "oui", "non"]], ["ep", "Épaisseur maximale", "m"], ["lx", "Longueur maximale", "m"], ["ln", "Longueur minimale", "m"], ["kp", "SDP / emprise bâtie", "%"], ["ss", "Niveaux de sous-sol (parking)", ""], ["ms", "Surface par place en sous-sol", "m²"], ["stc", "Places par logement collectif", "pl.", "st"]] },
-  { n: "Maisons", m: ["ind", "mix"], l: [["toi", "Toiture", "", ["ardoise", "tuile"]], ["ni", "Niveaux maximum (RDC compris)", ""], ["ci", "Combles habitables", "", ["auto", "oui", "non"]], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison", "m"], ["ja", "Profondeur du jardin", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
+  { n: "Maisons", m: ["ind", "mix"], l: [["toi", "Toiture", "", ["ardoise", "tuile"]], ["ni", "Niveaux maximum (RDC compris)", ""], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison", "m"], ["ja", "Profondeur du jardin", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
   { n: "Répartition du terrain", m: ["mix"], l: [["pc", "Part du terrain pour le collectif", "%"], ["pos", "Place du collectif", "", ["auto", "voie", "fond", "gauche", "droite"]]] },
   { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Façades principales", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un étage", "m"], ["pu", "Pente des toits en tuiles", "°"], ["pa", "Pente minimale en ardoises", "°"], ["pb", "Pente maximale en ardoises", "°"], ["kc", "Part comptée dans les combles", "%", "auto"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["ai", "Distance entre immeuble et voie", "m"], ["pp", "Places PMR en collectif", "%"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["hai", "Dessiner les haies", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
 ];
@@ -9909,10 +9930,10 @@ function bilUI() {
     return;
   }
   const els = cur().els, er = els.filter((e) => b.er[e.id]), mq = b.ck.filter((c) => c.ok === null && c.k !== "st" && c.k !== "or" && c.k !== "cr").map((c) => c.n.toLowerCase()), manque = b.req - b.pl, nv = nonVerif(), py = paysage(els);
-  $("bil").innerHTML = `<h2>${NOM[P.vue]}</h2>${!b.n ? `<div class="box r">Aucune implantation trouvée avec ces règles et ces hypothèses. Réduisez les reculs, l'épaisseur ou la longueur minimale, ou placez les bâtiments vous-même.</div>` : ""}
+  $("bil").innerHTML = `<h2>${NOM[P.vue]}</h2>${!b.n && P.vue !== "col" && r1Txt() ? `<div class="box r">${esc(r1Txt())}</div>` : !b.n ? `<div class="box r">Aucune implantation trouvée avec ces règles et ces hypothèses. Réduisez les reculs, l'épaisseur ou la longueur minimale, ou placez les bâtiments vous-même.</div>` : ""}
  ${er.length || manque > 0 || b.ds.ko ? `<div class="box r"><b>À reprendre</b><ul>${er.slice(0, 8).map((e) => `<li>${nomE(els, e)} : ${[...new Set(b.er[e.id])].slice(0, 3).map(esc).join(" ; ")}</li>`).join("")}${er.length > 8 ? `<li>et ${er.length - 8} autres éléments</li>` : ""}${b.ds.isole || b.ds.imp ? `<li>${b.ds.isole ? "Une voie ou un stationnement n'est pas relié à la voie publique." : "Voie en impasse : la boucler, prévoir un carrefour en T ou ajouter une aire de retournement de 18 x 18 m."}</li>` : ""}${manque > 0 ? `<li>Il manque ${manque} place${manque > 1 ? "s" : ""} de stationnement.</li>` : ""}</ul></div>` : ""}
  ${mq.length || b.hyp || nv.length || b.I.some((e) => e.sh && e.n < 2) ? `<div class="box"><b>À contrôler</b><ul>${nv.length ? `<li>${nv.length} règle${nv.length > 1 ? "s" : ""} lue${nv.length > 1 ? "s" : ""} automatiquement dans le PLU et pas encore vérifiée${nv.length > 1 ? "s" : ""} : voir l'onglet Règles.</li>` : ""}${mq.length ? `<li>Règle non renseignée, donc non vérifiée : ${mq.join(", ")}.</li>` : ""}${b.I.some((e) => e.sh && e.n < 2) ? `<li>La maison type est un R+1. La hauteur permise n'autorise qu'un niveau${b.I.some((e) => e.c) ? " et des combles : l'étage est compté à " + nf(fracT(b.I.find((e) => e.c), HP) * 100) + " %" : ""}, le plan est donc à adapter.</li>` : ""}${b.C.length && HP.toc === "attique" ? "<li>Attique : vérifier que le règlement admet un niveau en retrait au-dessus de l'acrotère.</li>" : ""}${b.hyp ? `<li>Stationnement non trouvé dans le règlement. Hypothèse : ${[b.nC ? nf(parLog("col", R(), HP), 1) + " place par logement collectif" : "", b.nI ? nf(parLog("ind", R(), HP), 1) + " par maison" : ""].filter(Boolean).join(", ")}.</li>` : ""}</ul></div>` : ""}
- ${tb(["Règle", "Exigence", ">Projet", ""], b.ck.map((c) => [c.n, esc(c.rule || "non renseignée"), c.v, et(c)]))}
+ ${b.n ? tb(["Règle", "Exigence", ">Projet", ""], b.ck.map((c) => [c.n, esc(c.rule || "non renseignée"), c.v, et(c)])) : ""}
  <h2>Choix de la toiture</h2>${toitTxt(b).map((t) => `<p class="mut">${esc(t)}</p>`).join("")}
  <h2>Programme</h2>${tb(["Donnée", ">Total", ...b.nC && b.nI ? [">Collectif", ">Maisons"] : []], [["Logements", b.n, b.nC, b.nI], ["Surface de plancher", nf(b.sdp) + " m²", nf(b.sdpC) + " m²", nf(b.sdpI) + " m²"], ["Surface habitable", nf(b.shab) + " m²", nf(b.shC) + " m²", nf(b.shI) + " m²"], ["Places exigées", b.req, b.reqC, b.reqI]].map((l) => b.nC && b.nI ? l : l.slice(0, 2)))}
  ${b.nC ? `<p class="mut">Répartition en collectif : ${[1, 2, 3].map((i) => `${b.ty[i]} T${i + 1} (${nf(b.ty[i] / b.nC * 100)} %, visé ${nf(pars(HP)[i - 1] / pars(HP).reduce((a, c) => a + c, 0) * 100)} %)`).join(", ")}. Le détail par étage s'ouvre avec le bouton « Étages ».</p>` : ""}${b.nI ? `<p class="mut">Lots de ${nf(b.lots)} m² en moyenne.</p>` : ""}
@@ -9944,7 +9965,7 @@ function insp(live) {
   d.hidden = !e;
   if (!e) return;
   if (live && d.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
-  const n = (k, l, v, st = "any") => `<label>${l}<input type="number" step="${st}" data-e="${k}" value="${Math.round(v * 100) / 100}"></label>`, ck = `<label style="grid-column:1/-1"><input type="checkbox" data-e="c" ${e.c ? "checked" : ""}> ${plat(e, HP) ? "Dernier niveau en attique" : "Combles habitables"}</label>`;
+  const n = (k, l, v, st = "any") => `<label>${l}<input type="number" step="${st}" data-e="${k}" value="${Math.round(v * 100) / 100}"></label>`, ck = e.t === "ind" && !e.c ? "" : `<label style="grid-column:1/-1"><input type="checkbox" data-e="c" ${e.c ? "checked" : ""}> ${plat(e, HP) ? "Dernier niveau en attique" : "Combles habitables"}</label>`;
   d.innerHTML = `<h3>${nomE(cur().els, e)}<button class="x" data-act="x" aria-label="Fermer">✕</button></h3><div class="grid">${e.t === "vo" ? n("w", "Largeur (m)", e.w) : e.t === "rt" ? n("a", "Angle (°)", (e.a * 180 / Math.PI % 360 + 360) % 360) : e.t === "pk" ? n("pl", "Places", plPk(e), 1) + `<label>Rangées<select data-e="r"><option value="1" ${e.r === 1 ? "selected" : ""}>1</option><option value="2" ${e.r === 2 ? "selected" : ""}>2</option></select></label>` : n("w", e.t === "ind" ? "Largeur (m)" : "Longueur (m)", e.w) + n("d", "Profondeur (m)", e.d) + n("n", "Niveaux", e.n, 1) + n("a", "Angle (°)", (e.a * 180 / Math.PI % 360 + 360) % 360) + (e.t === "ind" ? n("f", "Avant (m)", e.f) + n("g", "Jardin (m)", e.g) : `<label>Forme<select data-e="fo"><option value="0">Barre</option><option value="1" ${enL(e) && (e.s || 1) > 0 ? "selected" : ""}>En L, aile à droite</option><option value="-1" ${enL(e) && e.s < 0 ? "selected" : ""}>En L, aile à gauche</option></select></label>` + (enL(e) ? n("b", "Second côté (m)", e.b) : "")) + (S.topo ? `<label>RDC / terrain moyen (m)<input type="number" step="0.05" data-e="dz" value="${Math.round((e.dz || 0) * 100) / 100}"></label>` : "") + ck}</div>
  ${e.t === "col" || e.t === "ind" ? `<p class="mut">${nivT(e)}, SDP ${nf(sdpE(e, HP))} m², ${e.t === "col" ? logE(e, HP) + " logements" : nf(shabE(e, HP)) + " m² habitables"}${S.topo && assise(e) ? ". Rez-de-chaussée à " + nf(assise(e).z0, 2) + " m NGF" : ""}</p>` : ""}${B.er[e.id] ? `<p class="err">${[...new Set(B.er[e.id])].map(esc).join(" ; ")}</p>` : ""}<div class="row"><button data-act="dup">Dupliquer</button><button data-act="del">Supprimer</button></div>`;
 }
@@ -10157,7 +10178,7 @@ function lignesCmp(L) {
 }
 function cmpUI() {
   const L = ["col", "ind", "mix"].filter((m) => P.m[m]), b = bbox(T.P), v = [b[0] - 4, -b[3] - 4, b[2] - b[0] + 8, b[3] - b[1] + 8].join(" ");
-  $("cmp").innerHTML = L.length ? `<table><tr><th></th>${L.map((m) => `<th>${NOM[m]}</th>`).join("")}</tr><tr><td></td>${L.map((m) => `<td><svg viewBox="${v}">${svgSite("c" + m, P.m[m].els)}${svgEls(P.m[m].els, {}, "c" + m, true)}${svgBords()}</svg></td>`).join("")}</tr>${lignesCmp(L).map((r) => `<tr><td>${r[0]}</td>${r.slice(1).map((c) => `<td${c.ko ? ' class="err"' : ""}>${esc(c.s)}</td>`).join("")}</tr>`).join("")}</table>${formesUI(v)}${toitsUI(v)}` : '<p class="mut">Calcul en cours…</p>';
+  $("cmp").innerHTML = L.length ? `<table><tr><th></th>${L.map((m) => `<th>${NOM[m]}</th>`).join("")}</tr><tr><td></td>${L.map((m) => `<td><svg viewBox="${v}">${svgSite("c" + m, P.m[m].els)}${svgEls(P.m[m].els, {}, "c" + m, true)}${svgBords()}</svg>${m !== "col" && !P.m[m].els.length && r1Txt() ? `<span class="err">${esc(r1Txt())}</span>` : ""}</td>`).join("")}</tr>${lignesCmp(L).map((r) => `<tr><td>${r[0]}</td>${r.slice(1).map((c) => `<td${c.ko ? ' class="err"' : ""}>${esc(c.s)}</td>`).join("")}</tr>`).join("")}</table>${formesUI(v)}${toitsUI(v)}` : '<p class="mut">Calcul en cours…</p>';
 }
 const TT = ["tuile", "ardoise", "attique"], cleT = () => JSON.stringify([R(), P.flip, { ...HP, toc: 0 }]), toitsOk = () => P.tt && P.tt.k === cleT() && TT.every((t) => P.tt[t]) ? P.tt : null;
 const sousToit = (t, f) => {
@@ -10181,7 +10202,7 @@ const lignesT = (t) => {
 const estL = () => HP.fo === "L", cleF = () => JSON.stringify([R(), P.flip, HP]), FM = ["col", "mix"], formesOk = () => P.vf && P.vf.k === cleF() && FM.every((m) => P.vf[m]) ? P.vf : null;
 const formes = () => {
   const f = formesOk();
-  return f ? FM.filter((m) => P.m[m]).flatMap((m) => {
+  return f ? FM.filter((m) => P.m[m] && !(m === "mix" && !P.m[m].els.length && r1Ko(R(), HP))).flatMap((m) => {
     const a = { m, els: P.m[m].els, cur: 1 }, b = { m, els: f[m].els };
     return (estL() ? [b, a] : [a, b]).map((x, i) => ({ ...x, L: i, nom: NOM[m] + (i ? ", avec un L" : ", bâtiments simples"), ok: i ? x.els.some((e) => e.t === "col" && enL(e)) : x.els.some((e) => e.t === "col") }));
   }) : null;

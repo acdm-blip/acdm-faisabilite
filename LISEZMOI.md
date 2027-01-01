@@ -44,4 +44,6 @@ Topographie du plan de masse (`src/projet/topo.js`) : courbes de niveau et point
 
 Tracé des voiries : chaque maison doit avoir une voie devant ses deux places (contrôle du bilan) ; un accès n'est admis que sur une façade sur rue au moins aussi large que la voie ; arrondis de carrefour en courbe à trois centres (3 m, rayon de giration, 3 m) ; fentes de moins de 3 m entre voies et aires comblées au dessin.
 
+Maisons : uniquement en R+1, sans combles aménagés (`r1Ko` dans `src/projet/moteur.js`). Si le PLU ne permet pas un R+1, aucune maison n'est proposée et le bilan dit pourquoi ; « Niveaux maximum » à 1 dans les hypothèses permet d'étudier un plain-pied.
+
 Toiture proposée d'office (`src/projet/contexte.js`) : matériau dominant des toits voisins à 200 m (BD TOPO), sinon ardoises au nord de la Loire et tuiles au sud ; quand le PLU permet 3 m ou plus au-dessus de l'égout, combles ou attique pour les immeubles. Un choix fait à la main est gardé.
