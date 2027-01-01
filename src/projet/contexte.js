@@ -11,7 +11,7 @@ function secteur(){const n=P.env,t=n?n.ardoise+n.tuile:0,mx=n?(n.ardoise>n.tuile
  if(crs!==2154)return{k:'tuile',src:'hors',txt:'terrain hors de France métropolitaine : toiture à choisir'};
  const[lon,lat]=inv(center()),nord=lat>=latLoire(lon);return{k:nord?'ardoise':'tuile',src:'loire',txt:`terrain au ${nord?'nord':'sud'} de la Loire${n?', toits voisins trop peu nombreux ou partagés':', toits voisins non consultés'}`}}
 // une toiture tient-elle sous la hauteur totale permise, à sa pente minimale ?
-function tient(t,k){const r=R(),h={...HP,[t==='col'?'toc':'toi']:k},po=t==='col'?epT(r,h):val(HP.mi?.[0]?.[3],10.15),b=bati(t,r,{...h,ep:t==='col'?po:h.ep}),ht=htR(t,r,h),e={t,w:30,d:po,n:b.n,c:b.c},ok=(ht==null||hTot(e,h)<=ht+.01)&&!(t==='ind'&&r1Ko(r,h));calage(r,HP);return ok}
+function tient(t,k){const r=R(),h={...HP,[t==='col'?'toc':'toi']:k},po=t==='col'?epT(r,h):profM(HP),b=bati(t,r,{...h,ep:t==='col'?po:h.ep}),ht=htR(t,r,h),e={t,w:30,d:po,n:b.n,c:b.c},ok=(ht==null||hTot(e,h)<=ht+.01)&&!(t==='ind'&&r1Ko(r,h));calage(r,HP);return ok}
 // toiture du secteur, ou la première qui tient sous le plafond du PLU
 function toitTient(t,k){const k2=[k,'tuile',...(t==='col'?['attique']:[])].find(x=>tient(t,x))||k;return{k:k2,txt:k2===k?'':`des ${LBL[k]} dépasseraient la hauteur permise : ${LBL[k2]}`}}
 // toiture des immeubles : celle du secteur, ou un attique si elle n'exploite pas le couronnement permis

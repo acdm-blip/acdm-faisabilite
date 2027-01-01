@@ -33,13 +33,15 @@ function coupe(o){const els=o.els,[A,Z]=ligneCoupe(o),L=Math.hypot(Z[0]-A[0],Z[1
   for(let i=0;i+1<X.length;i++){const a=X[i],b=X[i+1];if(b-a<.3||!inPoly(at((a+b)/2),F)||a<0||b>L)continue;const P=[a+.001,...K.filter(k=>k>a+.05&&k<b-.05),b-.001].sort((x,y)=>x-y);const rec=[];if(t.plat&&t.att){const Y=t.att.map((p,i)=>croise(A,Z,p,t.att[(i+1)%t.att.length])).filter(v=>v!=null).map(v=>v*L).sort((p,q)=>p-q);for(let k=0;k+1<Y.length;k++)if(Y[k+1]-Y[k]>.5&&Y[k]>=a-.01&&Y[k+1]<=b+.01&&inPoly(at((Y[k]+Y[k+1])/2),t.att))rec.push([Y[k],Y[k+1]])}
    bat.push({e,a,b,as,he,hf,plat:t.plat,rec,toit:t.plat?[[a,as.z0+he+RELEVE],...rec.flatMap(([p,q])=>[[p,as.z0+hf],[q,as.z0+hf]]),[b,as.z0+he+RELEVE]]:P.map(s=>[s,as.z0+haut(s)])})}}
  bat.sort((x,y)=>x.a-y.a);
+ // garages en saillie, d'un seul niveau
+ const gar=[];for(const e of els)if(e.ga){const q=garage(e),F=foot(q),X=F.map((p,i)=>croise(A,Z,p,F[(i+1)%4])).filter(v=>v!=null).map(v=>v*L).sort((a,b)=>a-b),as=plat?{z0:0}:assise(e);if(as&&X.length>1&&X[X.length-1]-X[0]>.3&&X[0]>0&&X[X.length-1]<L)gar.push({a:X[0],b:X[X.length-1],as})}
  // nature du sol le long de la coupe
- const sol=s=>{const p=at(s);if(!dedans(s))return'x';if(bat.some(b=>s>=b.a&&s<=b.b))return'b';for(const e of els){if((e.t==='pk'||e.t==='rt')&&dRect(e,p)===0||e.t==='ind'&&surDev(e,p)||e.t==='vo'&&dLine(e.pts,p)<=e.w/2)return'v'}return'l'};
+ const sol=s=>{const p=at(s);if(!dedans(s))return'x';if([...bat,...gar].some(b=>s>=b.a&&s<=b.b))return'b';for(const e of els){if((e.t==='pk'||e.t==='rt')&&dRect(e,p)===0||e.t==='ind'&&surDev(e,p)||e.t==='vo'&&dLine(e.pts,p)<=e.w/2)return'v'}return'l'};
  const cl=Array.from({length:N+1},(_,i)=>sol(i*ds)),runs=[];for(let i=0;i<=N;i++){const q=runs[runs.length-1];q&&q.k===cl[i]?q.j=i:runs.push({k:cl[i],i,j:i})}
  // un vide de moins de 40 cm entre deux sols revêtus ou contre une façade n'est pas un espace vert
  for(let r=1;r<runs.length-1;r++)if(runs[r].k==='l'&&runs[r].j-runs[r].i<4&&[runs[r-1].k,runs[r+1].k].includes('v'))runs[r].k='v';
  for(let r=runs.length-1;r>0;r--)if(runs[r].k===runs[r-1].k&&runs[r].k==='v'){runs[r-1].j=runs[r].j;runs.splice(r,1)}
- const tp=[...tn],bAt=s=>bat.find(b=>s>=b.a-.06&&s<=b.b+.06),murs=[];
+ const tp=[...tn],bAt=s=>[...bat,...gar].find(b=>s>=b.a-.06&&s<=b.b+.06),murs=[];
  const seuil=(r,c)=>{const q=runs[r];if(!q||q.k!=='b')return null;return bAt((c?q.i:q.j)*ds)?.as.z0??null};
  runs.forEach((r,n)=>{if(r.k==='b'){for(let i=r.i;i<=r.j;i++)tp[i]=bAt(i*ds)?.as.z0??tn[i];return}if(r.k!=='v')return;
   const w=(r.j-r.i)*ds||ds,za=seuil(n-1,0),zb=seuil(n+1,1),G=.06;let p,q;
@@ -52,7 +54,7 @@ function coupe(o){const els=o.els,[A,Z]=ligneCoupe(o),L=Math.hypot(Z[0]-A[0],Z[1
  for(let i=1;i<=N;i++)if(cl[i]!=='b'&&cl[i-1]!=='b'&&Math.abs(tp[i]-tp[i-1])>.25)murs.push({s:i*ds,a:Math.min(tp[i],tp[i-1]),b:Math.max(tp[i],tp[i-1])});
  // un bord de voie ou d'espace libre plus haut ou plus bas que le sol de l'immeuble voisin
  const J=l=>{const x=l.filter(isFinite);return x.length?[Math.min(...x),Math.max(...x)]:[0,0]},[z1,z2]=J([...tn,...tp,...bat.flatMap(b=>[b.as.z0-PLATE-b.as.ss*SOUS])]),top=Math.max(z2+(plat?3:Math.max(3,val(R().h,0),val(R().hf,0))),...bat.flatMap(b=>b.toit.map(p=>p[1])));
- return{A,Z,d,L,N,ds,at,tn,tp,cl,runs,lim,bat,murs,plat,bas:z1,top,TNs}}
+ return{A,Z,d,L,N,ds,at,tn,tp,cl,runs,lim,bat,gar,murs,plat,bas:z1,top,TNs}}
 // ---- dessin : liste d'éléments simples ; u = hauteur d'un texte courant en mètres
 function dessinCoupe(o,u,{plu=true}={}){const c=coupe(o),O=[],{ds,N,tn,tp,bat,L}=c,f=(p,fi,x={})=>O.push({k:'f',p,f:fi,...x}),l=(p,co='#111111',w=.15,x={})=>O.push({k:'l',p,c:co,w,...x}),t=(x,y,s,x2={})=>O.push({k:'t',x,y,s:String(s),z:1,a:'middle',c:'#111111',...x2}),n2=z=>nf(z,2);
  const allege=P=>{const o=[P[0]];for(let i=1;i<P.length-1;i++){const a=o[o.length-1],b=P[i],e=P[i+1];if(Math.abs((b[0]-a[0])*(e[1]-a[1])-(b[1]-a[1])*(e[0]-a[0]))>.004*Math.hypot(e[0]-a[0],e[1]-a[1]))o.push(b)}o.push(P[P.length-1]);return o},ligne=Q=>allege(Q.map((z,i)=>[i*ds,z])),fond=c.bas-Math.max(1.2,u*1.6);
@@ -64,6 +66,7 @@ function dessinCoupe(o,u,{plu=true}={}){const c=coupe(o),O=[],{ds,N,tn,tp,bat,L}
  for(const[co,si]of[[COU.deb,1],[COU.rem,-1]]){let q=null;const fin=()=>{if(q&&q.length>2){const P=q.map(i=>[i*ds,tn[i]]),Q=q.map(i=>[i*ds,tp[i]-(c.cl[i]==='b'?PLATE:0)]);f([...allege(P),...allege(Q).reverse()],co)}q=null};for(let i=0;i<=N;i++){const y=tp[i]-(c.cl[i]==='b'?PLATE:0);if((tn[i]-y)*si>.02)(q=q||[]).push(i);else fin()}fin()}
   // le gabarit du PLU passera derrière les bâtiments
  const rang=O.length;
+ for(const{a,b,as}of c.gar){const y=as.z0,P=(x0,y0,x1,y1)=>f([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],COU.poche);f([[a,y],[b,y],[b,y+GAR.h],[a,y+GAR.h]],'#ffffff',{c:'#111111',w:.25});P(a,y-PLATE,b,y);P(a,y+GAR.h-.25,b,y+GAR.h);P(a,y,a+.2,y+GAR.h);P(b-.2,y,b,y+GAR.h)}
  // bâtiments
  for(const b of bat){const{e,a,b:z,as,he}=b,z0=as.z0,mur=.35,in1=a+mur,in2=z-mur,n=e.n+as.ss,bas=z0-as.ss*SOUS;
   if(as.ss)f([[a,bas-PLATE],[z,bas-PLATE],[z,z0],[a,z0]],'#ffffff');f(b.plat?[[a,z0],[z,z0],[z,z0+he],[a,z0+he]]:[[a,z0],[z,z0],...[...b.toit].reverse()],'#ffffff',{c:'#111111',w:.25});
