@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:17,or:'eo',mv:15,he:3,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ ver:18,or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40],[8.9,40],[11.4,20],[0,0]],
  ni:2,gm:2,gr:3,ec:4,fr:5.5,ja:8,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur. La première est le modèle T4 R+1 de l'agence (cotes hors tout)
@@ -54,7 +54,7 @@ const inside=(T,F)=>F.every(p=>inP(p,T.P)||Math.min(dEdge(T,p,true),dEdge(T,p,fa
 const shrinkPoly=F=>{const c=[0,1].map(i=>F.reduce((s,p)=>s+p[i],0)/F.length);return F.map(p=>{const l=Math.hypot(p[0]-c[0],p[1]-c[1])||1,m=.08/l;return[p[0]+(c[0]-p[0])*m,p[1]+(c[1]-p[1])*m]})};
 
 // ---- niveaux et hauteurs permis
-const heE=(t,h)=>t==='ind'?Math.min(val(h.he,3),HM.hi):val(h.he,3),hBat=(e,h)=>e.n*heE(e.t,h);
+const heE=(t,h)=>t==='ind'?Math.min(val(h.he,2.72),HM.hi):val(h.he,2.72),hBat=(e,h)=>e.n*heE(e.t,h);
 // ---- toitures : tuiles (pente fixe), ardoises (pente ajustée à la hauteur permise), dernier étage en attique sous toit terrasse
 const RELEVE=.4,RETRAIT=2,HSP=1.8; // relevé d'étanchéité, retrait de l'attique sur chaque façade, hauteur à partir de laquelle une surface compte
 const toitK=(k,h)=>k==='col'?h.toc||'tuile':h.toi==='tuile'?'tuile':'ardoise',plat=(e,h)=>toitK(e.t,h)==='attique';
@@ -68,21 +68,21 @@ const htR=(k,R,h,e)=>{const t=toitK(k,h);return t==='attique'?val(R.hT,val(R.h))
 const penteMin=(R,h)=>Math.max(val(h.pa,35),val(R.pta,0)),penteMax=(R,h)=>Math.max(penteMin(R,h),Math.min(val(h.pb,45),val(R.ptb,90)));
 let HM={hi:9,col:null,ind:null,pa:35,pb:45,R:{}};const calage=(R,h)=>{HM={col:htR('col',R,h),ind:htR('ind',R,h),pa:penteMin(R,h),pb:penteMax(R,h),petit:toitK('col',h)==='ardoise'?val(R.h):null,R,hi:heR1(R,h)}};
 // étage des maisons abaissé, jusqu'à 2,70 m, quand c'est ce qui permet un R+1 sous les hauteurs du règlement
-const heR1=(R,h)=>{const he=val(h.he,3),a=hfR('ind',R,h),b=htR('ind',R,h),p=toitK('ind',h)==='tuile'?val(h.pu,20):penteMin(R,h),x=Math.min(he,a==null?he:a/2,b==null?he:(b-Math.tan(p*RD)*val(h.mi?.[0]?.[3],10.15)/2)/2),v=Math.floor(x*20+1e-6)/20;return v<he&&v>=2.7?v:he};
+const heR1=(R,h)=>{const he=val(h.he,2.72),a=hfR('ind',R,h),b=htR('ind',R,h),p=toitK('ind',h)==='tuile'?val(h.pu,20):penteMin(R,h),x=Math.min(he,a==null?he:a/2,b==null?he:(b-Math.tan(p*RD)*val(h.mi?.[0]?.[3],10.15)/2)/2),v=Math.floor(x*20+1e-6)/20;return x<he-1e-6&&v>=2.7?v:he};
 const axeV=e=>e.t==='col'&&!enL(e)&&e.d>e.w+.05,porteeT=e=>axeV(e)?e.w:e.d,RD=Math.PI/180;
 const penteE=(e,h)=>{if(plat(e,h))return 0;if(toitK(e.t,h)==='tuile')return val(h.pu,20);const mi=HM.pa,ma=HM.pb,ht=e.t==='col'&&!grosE('col',HM.R,e)&&HM.petit!=null?HM.petit:HM[e.t];return ht==null?ma:Math.max(mi,Math.min(ma,Math.atan(Math.max(0,ht-hBat(e,h))/(porteeT(e)/2))/RD))};
 const hFac=(e,h)=>hBat(e,h)+(plat(e,h)?RELEVE:0);
-const hTot=(e,h)=>hBat(e,h)+(plat(e,h)?(e.c?val(h.he,3):0)+RELEVE:Math.tan(penteE(e,h)*RD)*porteeT(e)/2);
+const hTot=(e,h)=>hBat(e,h)+(plat(e,h)?(e.c?val(h.he,2.72):0)+RELEVE:Math.tan(penteE(e,h)*RD)*porteeT(e)/2);
 // emprise de l'attique, et part utile du dernier niveau par rapport au niveau du dessous
 const attE=e=>({...e,w:e.w-2*RETRAIT,d:e.d-2*RETRAIT,...(enL(e)?{b:e.b-2*RETRAIT}:{})}),perduT=(e,h)=>HSP/Math.tan(penteE(e,h)*RD);
 const fracT=(e,h)=>plat(e,h)?empE(attE(e))/empE(e):isN(h.kc)?+h.kc/100:Math.max(0,1-2*perduT(e,h)/porteeT(e));
-function niveaux(R,h,kind='col',po=kind==='col'?val(h.ep,16):10.15){const he=kind==='ind'?heR1(R,h):val(h.he,3),k=toitK(kind,h),hf=hfR(kind,R,h),ht=htR(kind,R,h),nv=val(R.niv),T=k==='attique',mt=T?RELEVE:Math.tan((k==='tuile'?val(h.pu,20):penteMin(R,h))*RD)*po/2,F=v=>Math.floor(v/he+1e-6);let n=null,c=false;
+function niveaux(R,h,kind='col',po=kind==='col'?val(h.ep,16):10.15){const he=kind==='ind'?heR1(R,h):val(h.he,2.72),k=toitK(kind,h),hf=hfR(kind,R,h),ht=htR(kind,R,h),nv=val(R.niv),T=k==='attique',mt=T?RELEVE:Math.tan((k==='tuile'?val(h.pu,20):penteMin(R,h))*RD)*po/2,F=v=>Math.floor(v/he+1e-6);let n=null,c=false;
  if(hf!=null)n=F(hf-(T?RELEVE:0));if(ht!=null)n=n==null?F(ht-mt):Math.min(n,F(ht-mt));if(nv!=null)n=n==null?nv-(R.cr?1:0):Math.min(n,nv-(R.cr?1:0));if(n==null)return{n,c:k!=='tuile'};n=Math.max(1,n);const libre=nv==null||n+1<=nv;
  if(T){if(libre&&(ht==null||(n+1)*he+mt<=ht+1e-6))c=true;else if(n>1){n--;c=true}}else if(k==='ardoise')c=libre;return{n,c}}
 // hauteur permise au-dessus de l'égout ou de la façade
 const couronne=R=>{const f=val(R.hfg,val(R.hf)),t=val(R.hg,val(R.h));return f==null||t==null?null:t-f};
 // une épaisseur réduite, de 3 m au plus, permet parfois un niveau de plus sous un toit d'ardoises
-const epT=(R,h)=>{const e=val(h.ep,16);if(toitK('col',h)!=='ardoise')return e;const n=niveaux(R,h,'col',e).n,ht=htR('col',R,h);if(ht==null||n==null)return e;const x=p=>p*Math.tan(penteMin(R,h)*RD)/2+(niveaux(R,h,'col',p).n)*val(h.he,3)<=ht+1e-6;if(!x(e)){for(let p=e;p>=e-1.5;p-=.1)if(x(p))return Math.round(p*10)/10;return e}for(let p=e;p>=e-3;p-=.1)if(niveaux(R,h,'col',p).n>n)return Math.round(p*10)/10;return e};
+const epT=(R,h)=>{const e=val(h.ep,16);if(toitK('col',h)!=='ardoise')return e;const n=niveaux(R,h,'col',e).n,ht=htR('col',R,h);if(ht==null||n==null)return e;const x=p=>p*Math.tan(penteMin(R,h)*RD)/2+(niveaux(R,h,'col',p).n)*val(h.he,2.72)<=ht+1e-6;if(!x(e)){for(let p=e;p>=e-1.5;p-=.1)if(x(p))return Math.round(p*10)/10;return e}for(let p=e;p>=e-3;p-=.1)if(niveaux(R,h,'col',p).n>n)return Math.round(p*10)/10;return e};
 const recLim=(R,H)=>Math.max(val(R.rl,0),val(R.rh,0)>0?H/+R.rh:0);
 function bati(kind,R,h,po){calage(R,h);po=po||(kind==='col'?val(h.ep,16):val(h.mi?.[0]?.[3],10.15));const m=niveaux(R,h,kind,po),w=val(kind==='col'?h.nc:h.ni),o=h.cc;let n=w==null?m.n??(kind==='col'?3:2):kind==='ind'&&m.n!=null?Math.min(w,m.n):w;
  if(kind==='ind'&&rdcS(R,h))return{n:1,c:!!m.c,kf:m.c?fracT({t:kind,w:30,d:po,n:1},h):0};
@@ -427,7 +427,7 @@ const petitI=(l,h)=>{if(l.length<2)return null;const m=Math.min(val(h.lm,30),val
 const trapu=(l,h)=>l.reduce((s,e)=>s+(e.t==='col'&&!enL(e)?Math.max(0,val(h.lx,35)-3-e.w)*.12:0),0);
 // bâtiments autour d'une voie bordée de stationnement ; la longueur de la voie s'ajuste au nombre de places à fournir
 // o.col : immeubles, o.ind : maisons, les deux pour le modèle mixte (o.regC : secteur des immeubles, o.capC : leur emprise)
-function genMail(T,R,h,o){const{base,rv,ang,capT,obj,vm}=o,vis=n=>val(h.vis,0)>0?Math.ceil(n/+h.vis):0,b=bati('col',R,h),kk=(b.n+b.kf)*.66,rlC=recLim(R,b.n*val(h.he,3)+(h.toc==='attique'?RELEVE:0)),{MT,SQ}=o.ind?typesM(T,R,h):{MT:[],SQ:[]};if(o.ind&&!MT.length)return null;
+function genMail(T,R,h,o){const{base,rv,ang,capT,obj,vm}=o,vis=n=>val(h.vis,0)>0?Math.ceil(n/+h.vis):0,b=bati('col',R,h),kk=(b.n+b.kf)*.66,rlC=recLim(R,b.n*val(h.he,2.72)+(h.toc==='attique'?RELEVE:0)),{MT,SQ}=o.ind?typesM(T,R,h):{MT:[],SQ:[]};if(o.ind&&!MT.length)return null;
  const rlI=o.ind?recLim(R,MT[0].n*heE('ind',h)):0,gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),AV=3,capC=o.capC??capT;let best=null;
  const EP=o.col?[val(h.ep,16)]:[0];
  // un essai : la voie v, les immeubles, puis les rangées de maisons, avec au plus limC et limI logements
@@ -454,7 +454,7 @@ function genMail(T,R,h,o){const{base,rv,ang,capT,obj,vm}=o,vis=n=>val(h.vis,0)>0
  return best}
 // accès direct jusqu'à un carrefour en T : chaque branche porte des maisons ou une nappe de stationnement bordée d'immeubles.
 // L'accès est essayé tout le long de la façade sur voie ; aucune palette n'est nécessaire.
-function genTee(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati('col',R,h),rlC=recLim(R,b.n*val(h.he,3)+(h.toc==='attique'?RELEVE:0)),vw=val(h.vw,5),fr=Math.max(PL_L,val(h.fr,5.5)),gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),{MT,SQ}=o.ind?typesM(T,R,h):{MT:[],SQ:[]};let best=null;if(o.ind&&!MT.length)return null;
+function genTee(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati('col',R,h),rlC=recLim(R,b.n*val(h.he,2.72)+(h.toc==='attique'?RELEVE:0)),vw=val(h.vw,5),fr=Math.max(PL_L,val(h.fr,5.5)),gr=Math.max(1,val(h.gr,3)),gm=Math.min(gr,Math.max(1,val(h.gm,2))),{MT,SQ}=o.ind?typesM(T,R,h):{MT:[],SQ:[]};let best=null;if(o.ind&&!MT.length)return null;
  const MG=Math.max(.6,girM(vw)+.75),BR=BRAS+vw/2+.3,D=2*PL_L+ALLEE,kk=(b.n+b.kf)*.66,L=[];
  for(const th of ang){const g=grid(T,th),{st,nx,ny}=g,libre=somme(g,mask(g,k=>g.dl[k]>=1&&g.dv[k]>=1,base,()=>1)),bras=(u,v,s)=>{const j=Math.round((v-D/2-g.y)/st),q=Math.ceil(D/st-1e-6);let n=0;for(;n*PL_W<BT-BRAS;n++){const a=u+s*(BR+n*PL_W),z=a+s*PL_W,i0=Math.floor((Math.min(a,z)-g.x)/st+1e-6),i1=Math.ceil((Math.max(a,z)-g.x)/st-1e-6);if(i0<0||i1>=nx||j<0||j+q>=ny||!libre(i0,j,i1,j+q))break}return n};
   const U=[];for(const e of T.E)if(e.v){const a=g.R(e.a)[0],c=g.R(e.b)[0],lo=Math.min(a,c)+vw/2+1,hi=Math.max(a,c)-vw/2-1;if(hi<=lo)continue;const n=Math.max(1,Math.ceil((hi-lo)/1.3));for(let i=0;i<=n;i++){const u=lo+(hi-lo)*i/n;if(!U.some(x=>Math.abs(x-u)<1))U.push(u)}}while(U.length>24){for(let i=U.length-2;i>0;i-=2)U.splice(i,1)}
@@ -480,7 +480,7 @@ function genTee(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati('co
  return best}
 // voie principale droite depuis l'accès, et branches droites d'équerre bordées de places des deux côtés, comme les dents d'un peigne.
 // Une première branche sert les immeubles ; les suivantes sont ajoutées une à une, la plus économe en voirie d'abord.
-function genPeigne(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati('col',R,h),rlC=recLim(R,b.n*val(h.he,3)+(h.toc==='attique'?RELEVE:0)),vw=val(h.vw,5),ep=val(h.ep,16),D=2*PL_L+ALLEE,Q0=vw/2+PL_L+.5,kk=(b.n+b.kf)*.66,L=[];let best=null;
+function genPeigne(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati('col',R,h),rlC=recLim(R,b.n*val(h.he,2.72)+(h.toc==='attique'?RELEVE:0)),vw=val(h.vw,5),ep=val(h.ep,16),D=2*PL_L+ALLEE,Q0=vw/2+PL_L+.5,kk=(b.n+b.kf)*.66,L=[];let best=null;
  for(const th of ang){const g=grid(T,th),{st,nx,ny}=g,lib=els=>somme(g,mask(g,k=>g.dl[k]>=1&&g.dv[k]>=1,els,e=>e.t==='col'?AK():e.t==='old'?1:.5)),voi=els=>somme(g,mask(g,k=>g.dl[k]>=.3,els,e=>e.t==='col'?AI-.3:e.t==='old'?1:.3));
   const V0=voi(base),L0=lib(base);
   for(const ax of[1,0]){// ax 1 : voie principale perpendiculaire aux immeubles
@@ -517,7 +517,7 @@ function genPeigne(T,R,h,o){const{base,ang,capT,obj,vm}=o,rv=val(R.rv,0),b=bati(
 // l'orientation est-ouest passe d'abord ; les autres ne servent que si elle ne donne aucune solution
 const oriente=(f,T,R,h,o)=>{if(h.or!=='eo'||o.angles)return f(T,R,h,o);const r=f(T,R,h,{...o,angles:angEO(T),eo:1});if(r.ok)return r;const l=f(T,R,h,{...o,angles:angles(T)});return l.ok||l.s>r.s+1?l:r};
 const genCol=(T,R,h,o={})=>oriente(genCol1,T,R,h,o),genInd=(T,R,h,o={})=>oriente(genInd1,T,R,h,o);
-function genCol1(T,R,h,o){const base=o.base||[],b=bati('col',R,h),H=b.n*val(h.he,3)+(h.toc==='attique'?RELEVE:0),rv=val(R.rv,0),rl=recLim(R,H),part=o.part||1,capT=empMax(T,R)*part-base.reduce((s,e)=>s+(e.t==='old'?area([e.P]):0),0),obj=o.obj??val(h.obj),E0=val(h.ep,16),nU=b.n+b.kf,kk=nU*.66;let best=null;
+function genCol1(T,R,h,o){const base=o.base||[],b=bati('col',R,h),H=b.n*val(h.he,2.72)+(h.toc==='attique'?RELEVE:0),rv=val(R.rv,0),rl=recLim(R,H),part=o.part||1,capT=empMax(T,R)*part-base.reduce((s,e)=>s+(e.t==='old'?area([e.P]):0),0),obj=o.obj??val(h.obj),E0=val(h.ep,16),nU=b.n+b.kf,kk=nU*.66;let best=null;
  const vm=vertMin(T,R)*(o.reg?part:1)-(o.reg?T.Ag*(1-part):0),ang=o.angles||angles(T),PR=h.fo==='barre'||o.eo&&h.fo==='auto'?[[E0,0]]:h.fo==='L'?[[E0,1],[E0,9]]:[[E0,1],[E0,2],[E0,0]];
  if(!base.some(e=>surRue(T,e)))best=genMail(T,R,h,{base,rv,ang,capT,obj,vm,reg:o.reg,col:1});
  if(!o.reg&&!base.some(e=>surRue(T,e))){const x=genTee(T,R,h,{base,ang,capT,obj,vm});if(x&&(!best||x.s>best.s))best=x;const y=genPeigne(T,R,h,{base,ang,capT,obj,vm,mini:best?.s});if(y&&(!best||y.s>best.s))best=y}
@@ -692,7 +692,7 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  if(C.length){const p=petitI(C,h);ck.push({k:'lm',n:'Dimensions des immeubles',rule:`au plus près de ${nf1(val(h.lx,35))} x ${nf1(val(h.ep,16))} m`,v:[...new Set(C.map(e=>enL(e)?'L '+nf1(e.w)+' x '+nf1(e.b)+' m':nf1(Math.max(e.w,e.d))+' x '+nf1(Math.min(e.w,e.d))+' m'))].join(', '),ok:!p});if(p)add(p,`seulement ${nf1(Math.max(p.w,p.d))} m de long pour une cage d'escalier`)}
  {const m=couronne(R);if(C.length&&m!=null&&m>=3-1e-6){const c=C.some(e=>e.c);ck.push({k:'cr',n:'Couronnement des immeubles',rule:'à exploiter (+ '+nf1(m)+' m permis)',v:c?(C.some(e=>e.c&&plat(e,h))?'Attique':'Combles'):'Non exploité',ok:c?true:null})}}
  {const A=C.filter(e=>e.c&&plat(e,h));if(A.length){const q=A.map(e=>Math.round(fracT(e,h)*100)),a=Math.min(...q),b=Math.max(...q);ck.push({k:'at',n:'Attique / niveau inférieur',rule:'retrait de '+nf1(RETRAIT)+' m, 70 % visés',v:(a===b?a:a+' à '+b)+' %',ok:true})}}
- if(I.length&&heE('ind',h)<val(h.he,3)-.01)ck.push({k:'eh',n:'Étage des maisons',rule:'abaissé pour un R+1',v:String(heE('ind',h).toFixed(2)).replace('.',',')+' m',ok:true});
+ if(I.length&&heE('ind',h)<val(h.he,2.72)-.01)ck.push({k:'eh',n:'Étage des maisons',rule:'abaissé pour un R+1',v:String(heE('ind',h).toFixed(2)).replace('.',',')+' m',ok:true});
  if(nv!=null)line('niv','Niveaux',R.cr?(nv>2?'R+'+(nv-2):'RDC')+' + couronnement':nv+' max.',String(Nv),Nv<=nv);
  for(const[k,n]of[['pt','Pleine terre'],['ev','Espaces verts'],['cbs','Surface éco-aménagée']])if(k==='pt'||isN(R[k]))line(k,n,isN(R[k])?nf1(+R[k])+' % min.':null,m2(pt)+' ('+pc(pt)+')',pt>=T.A*+R[k]/100-.5);
  const hyp=(nC&&stHyp('col',R,h))||(nI&&stHyp('ind',R,h));const N1=[...V,...K,...Z],ds=desserte(T,els);if(ds.txt)ck.push({k:'ds',n:'Voie de desserte',rule:'boucle, T ou aire 18 x 18 m',v:ds.txt,ok:!ds.ko});

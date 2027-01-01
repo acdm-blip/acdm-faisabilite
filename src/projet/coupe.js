@@ -68,7 +68,7 @@ function dessinCoupe(o,u,{plu=true}={}){const c=coupe(o),O=[],{ds,N,tn,tp,bat,L}
  for(const b of bat){const{e,a,b:z,as,he}=b,z0=as.z0,mur=.35,in1=a+mur,in2=z-mur,n=e.n+as.ss,bas=z0-as.ss*SOUS;
   if(as.ss)f([[a,bas-PLATE],[z,bas-PLATE],[z,z0],[a,z0]],'#ffffff');f(b.plat?[[a,z0],[z,z0],[z,z0+he],[a,z0+he]]:[[a,z0],[z,z0],...[...b.toit].reverse()],'#ffffff',{c:'#111111',w:.25});
   const P=(x0,y0,x1,y1)=>f([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],COU.poche);
-  P(a,bas-PLATE,z,bas);for(let i=1;i<=as.ss;i++)P(a,z0-(i-1)*SOUS-.25,z,z0-(i-1)*SOUS);const etg=he/e.n;for(let i=1;i<=e.n;i++)P(a,z0+i*etg-.25,z,z0+i*etg);
+  P(a,bas-PLATE,z,bas);for(let i=1;i<=as.ss;i++)P(a,z0-(i-1)*SOUS-.25,z,z0-(i-1)*SOUS);const etg=he/e.n;for(let i=1;i<=e.n;i++)P(a,z0+i*etg-.22,z,z0+i*etg);
   P(a,bas,in1,z0+he);P(in2,bas,z,z0+he);
   for(const x of[a,in2])P(x-.1,bas-PLATE-.5,x+mur+.1,bas-PLATE);
   const T2=b.toit,ep=.28;
