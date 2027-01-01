@@ -33,7 +33,7 @@ function svgEls(els,er={},cid='ct',mini=false){const o=[],g=(e,s)=>`<g data-id="
  for(const e of els)if(e.t==='col'){const p=posT(e);o.push(g(e,`${svgToit(e)}<polygon points="${pj(foot(e))}" fill="none" stroke="${ko(e)}" stroke-width="${kw(e,.2)}"/>${mini?'':txt(e,nivP(e),p[0],2.1,'#111',p[2])+txt(e,'Bât. '+lettre(els.filter(x=>x.t==='col').indexOf(e))+' - '+logE(e,HP)+' logts',p[1],1.6,'#111',p[2])}`))}
  return o.join('')+svgPlantes(els)+svgFleches(els,mini)}
 // textes d'un immeuble : sur un seul pan, hors du faîtage et de l'aile en retour
-const posT=e=>axeV(e)?[1,-2,0]:[e.d/4+1.2,e.d/4-1.4,enL(e)?-(e.s||1)*e.d/2:0];
+const posT=e=>axeV(e)?[1,-2,0]:plat(e,HP)?[1.4,-1.5,enL(e)?-(e.s||1)*e.d/2:0]:[e.d/4+1.2,e.d/4-1.4,enL(e)?-(e.s||1)*e.d/2:0];
 // jardin privatif, derrière la maison
 const jardin=e=>box(e,-e.w/2,-e.d/2-e.g,e.w/2,-e.d/2);
 const dern=e=>plat(e,HP)?'Attique':'Combles';
