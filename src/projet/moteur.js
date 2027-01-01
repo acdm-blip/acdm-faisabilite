@@ -73,7 +73,7 @@ const shabE=(e,h)=>e.t==='col'?etages(e,h).shab:e.sh?e.sh*nvU(e,h):sdpE(e,h)*val
 const sdpE=(e,h)=>e.sh?e.sh*nvU(e,h)/(val(h.ksi,93)/100):empE(e)*nvU(e,h)*val(e.t==='col'?h.kp:h.kpi,85)/100;
 // ---- plans d'étage des immeubles : couloir central, logements de part et d'autre, un noyau (hall, escalier, ascenseur) en façade d'entrée
 // h.ty : largeur entre murs séparatifs et part visée des T1 à T5 ; seuls les T2, T3 et T4 sont utilisés
-const MUR=.2,COUL=1.6,NOYAU=5,HALL=2.2,CLOI=.96,M2V=1.5,DEG=.45,PORTES=1.3; // PORTES : couloir gardé au droit des deux logements d'angle pour leurs entrées
+const MUR=.2,COUL=1.6,NOYAU=5,HALL=2.2,CLOI=.95,M2V=1.5,DEG=.45,PORTES=1.3; // PORTES : couloir gardé au droit des deux logements d'angle pour leurs entrées
 const typeC=m=>m<30?'cel':m<50?'T2':m<66?'T3':'T4'; // // DEG : dégagement par m² de places vélos
 const LT=[0,6.4,8.9,11.4],larg=h=>[1,2,3].map(i=>Math.max(3,val(h.ty[i]?.[0],LT[i])||LT[i])),pars=h=>{const p=[1,2,3].map(i=>Math.max(0,+h.ty[i]?.[1]||0));return p.some(v=>v)?p:[1,1,1]};
 const moy=h=>{const L=larg(h),p=pars(h),t=p[0]+p[1]+p[2];return L.reduce((a,l,i)=>a+l*p[i],0)/t*6.8*CLOI};

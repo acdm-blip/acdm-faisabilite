@@ -1673,7 +1673,7 @@ function bati(kind, R, h) {
 const nvU = (e, h) => e.n + (e.c ? val(h.kc, 60) / 100 : 0);
 const shabE = (e, h) => e.t === "col" ? etages(e, h).shab : e.sh ? e.sh * nvU(e, h) : sdpE(e, h) * val(e.t === "col" ? h.ks : h.ksi, 92) / 100;
 const sdpE = (e, h) => e.sh ? e.sh * nvU(e, h) / (val(h.ksi, 93) / 100) : empE(e) * nvU(e, h) * val(e.t === "col" ? h.kp : h.kpi, 85) / 100;
-const MUR = 0.2, COUL = 1.6, NOYAU = 5, HALL = 2.2, CLOI = 0.96, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
+const MUR = 0.2, COUL = 1.6, NOYAU = 5, HALL = 2.2, CLOI = 0.95, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
 const typeC = (m) => m < 30 ? "cel" : m < 50 ? "T2" : m < 66 ? "T3" : "T4";
 const LT = [0, 6.4, 8.9, 11.4], larg = (h) => [1, 2, 3].map((i) => {
   var _a;
@@ -4223,7 +4223,7 @@ function bati(kind, R, h) {
 const nvU = (e, h) => e.n + (e.c ? val(h.kc, 60) / 100 : 0);
 const shabE = (e, h) => e.t === "col" ? etages(e, h).shab : e.sh ? e.sh * nvU(e, h) : sdpE(e, h) * val(e.t === "col" ? h.ks : h.ksi, 92) / 100;
 const sdpE = (e, h) => e.sh ? e.sh * nvU(e, h) / (val(h.ksi, 93) / 100) : empE(e) * nvU(e, h) * val(e.t === "col" ? h.kp : h.kpi, 85) / 100;
-const MUR = 0.2, COUL = 1.6, NOYAU = 5, HALL = 2.2, CLOI = 0.96, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
+const MUR = 0.2, COUL = 1.6, NOYAU = 5, HALL = 2.2, CLOI = 0.95, M2V = 1.5, DEG = 0.45, PORTES = 1.3;
 const typeC = (m) => m < 30 ? "cel" : m < 50 ? "T2" : m < 66 ? "T3" : "T4";
 const LT = [0, 6.4, 8.9, 11.4], larg = (h) => [1, 2, 3].map((i) => {
   var _a;
@@ -7823,7 +7823,7 @@ function pageEtages(d, m) {
     tx(d, s, a + 8, b, { z: 7.5, c: NOIR });
   });
   y += 22.5;
-  tx(d, `Cotes : largeurs entre murs séparatifs. Surfaces habitables estimées, cloisons déduites. Le couloir s'arrête avant les pignons, avec 1,30 m pour les entrées des logements d'angle.${L.some((e) => e.c) ? " Combles : trait tireté, limite de la partie habitable (" + nf(+HP.kc) + " % de la surface) ; les travées sont réunies pour garder des logements assez grands." : ""} Vélos : 1 place par logement jusqu'à 2 pièces principales, 2 places à partir de 3, 1,5 m² par place hors dégagement (code de la construction et de l'habitation, art. L113-18 à L113-20, arrêté du 30 juin 2022) ; dégagement compté à ${nf(DEG * 100)} % en plus. Plan de principe : gaines, structure et sécurité incendie à étudier.`, x, y, { z: 6.5, w: 126, c: GR });
+  tx(d, `Cotes : largeurs entre murs séparatifs. Surface habitable de chaque logement : surface réelle entre murs, moins 5 %. Le couloir s'arrête avant les pignons, avec 1,30 m pour les entrées des logements d'angle.${L.some((e) => e.c) ? " Combles : trait tireté, limite de la partie habitable (" + nf(+HP.kc) + " % de la surface) ; les travées sont réunies pour garder des logements assez grands." : ""} Vélos : 1 place par logement jusqu'à 2 pièces principales, 2 places à partir de 3, 1,5 m² par place hors dégagement (code de la construction et de l'habitation, art. L113-18 à L113-20, arrêté du 30 juin 2022) ; dégagement compté à ${nf(DEG * 100)} % en plus. Plan de principe : gaines, structure et sécurité incendie à étudier.`, x, y, { z: 6.5, w: 126, c: GR });
   return "1/" + nf(q.sc);
 }
 function dxfEtages(E, o, tr) {
