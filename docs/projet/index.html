@@ -1561,7 +1561,7 @@ const DEF = {
   sti: "",
   // maisons : surface habitable, largeur, part, profondeur, garage. Les deux premières sont les modèles T4 R+1 de l'agence (cotes hors tout),
   // avec garage en saillie puis sans garage ; cg : la seconde complète les rangées là où la première n'entre pas
-  // (auto : seulement si le terrain se remplit mal avec la première seule)
+  // (auto : seulement si elle fait gagner au moins un logement)
   mi: [[83.74, 6.75, 100, 9.24, 1], [84.63, 5.65, 0, 10.15], [75, 6, 0, ""], [110, 7, 0, ""]],
   pc: 40,
   pos: "auto",
@@ -4171,13 +4171,11 @@ function genMix1(T, R, h, eo) {
   }
   return best;
 }
-const DENS = 350;
+const nbLog = (r, h) => r.els.reduce((s, e) => s + (e.t === "ind" ? 1 : e.t === "col" ? logE(e, h) : 0), 0), deuxM = (mod, h) => mod !== "col" && h.cg === "auto" && compl({ ...h, cg: "oui" }) >= 0, mieuxM = (a, b, h) => b.ok && (!a.ok || nbLog(b, h) > nbLog(a, h)) ? b : a;
 function generer(mod, T, R, h0) {
-  if (mod === "ind" && h0.cg === "auto") {
+  if (deuxM(mod, h0)) {
     const a = generer(mod, T, R, { ...h0, cg: "non" });
-    if (a.r1 || a.ok && T.Ag / a.n < DENS || compl({ ...h0, cg: "oui" }) < 0) return a;
-    const b = generer(mod, T, R, { ...h0, cg: "oui" });
-    return b.ok && (!a.ok || b.n > a.n * 1.1) ? b : a;
+    return a.r1 ? a : mieuxM(a, generer(mod, T, R, { ...h0, cg: "oui" }), h0);
   }
   R = { ...R, ptv: "" };
   if (val(R.rc, 0) > 0) {
@@ -4829,7 +4827,7 @@ const DEF = {
   sti: "",
   // maisons : surface habitable, largeur, part, profondeur, garage. Les deux premières sont les modèles T4 R+1 de l'agence (cotes hors tout),
   // avec garage en saillie puis sans garage ; cg : la seconde complète les rangées là où la première n'entre pas
-  // (auto : seulement si le terrain se remplit mal avec la première seule)
+  // (auto : seulement si elle fait gagner au moins un logement)
   mi: [[83.74, 6.75, 100, 9.24, 1], [84.63, 5.65, 0, 10.15], [75, 6, 0, ""], [110, 7, 0, ""]],
   pc: 40,
   pos: "auto",
@@ -7439,13 +7437,11 @@ function genMix1(T, R, h, eo) {
   }
   return best;
 }
-const DENS = 350;
+const nbLog = (r, h) => r.els.reduce((s, e) => s + (e.t === "ind" ? 1 : e.t === "col" ? logE(e, h) : 0), 0), deuxM = (mod, h) => mod !== "col" && h.cg === "auto" && compl({ ...h, cg: "oui" }) >= 0, mieuxM = (a, b, h) => b.ok && (!a.ok || nbLog(b, h) > nbLog(a, h)) ? b : a;
 function generer(mod, T, R, h0) {
-  if (mod === "ind" && h0.cg === "auto") {
+  if (deuxM(mod, h0)) {
     const a = generer(mod, T, R, { ...h0, cg: "non" });
-    if (a.r1 || a.ok && T.Ag / a.n < DENS || compl({ ...h0, cg: "oui" }) < 0) return a;
-    const b = generer(mod, T, R, { ...h0, cg: "oui" });
-    return b.ok && (!a.ok || b.n > a.n * 1.1) ? b : a;
+    return a.r1 ? a : mieuxM(a, generer(mod, T, R, { ...h0, cg: "oui" }), h0);
   }
   R = { ...R, ptv: "" };
   if (val(R.rc, 0) > 0) {
@@ -10490,14 +10486,38 @@ const busy = (t) => {
 function fil() {
   try {
     const u = URL.createObjectURL(new Blob([$("moteurW").textContent + ";onmessage=e=>{const{m,mod,T,R,h}=e.data;try{postMessage({m,r:generer(mod,T,R,h)})}catch(x){postMessage({m,err:String(x)})}}"], { type: "text/javascript" }));
-    const w = new Worker(u);
-    w.onmessage = (e) => recu(e.data);
-    w.onerror = (e) => {
-      var _a;
-      (_a = e.preventDefault) == null ? void 0 : _a.call(e);
-      recu({ m: job, err: "calcul interrompu" });
-    };
-    return w;
+    const cree = () => {
+      const w3 = new Worker(u);
+      w3.onmessage = (e) => w3.fin(e.data);
+      w3.onerror = (e) => {
+        var _a;
+        (_a = e.preventDefault) == null ? void 0 : _a.call(e);
+        w3.fin({ m: job, err: "calcul interrompu" });
+      };
+      return w3;
+    }, w = cree();
+    let w2 = null;
+    return { terminate() {
+      w.terminate();
+      w2 == null ? void 0 : w2.terminate();
+    }, postMessage(d) {
+      if (!deuxM(d.mod, d.h)) {
+        w.fin = recu;
+        return w.postMessage(d);
+      }
+      w2 = w2 || cree();
+      const q = [];
+      [w, w2].forEach((x, i) => {
+        x.fin = (r) => {
+          q[i] = r;
+          if (q[0] && q[1]) {
+            const [a, b] = q;
+            recu(a.err ? b : b.err ? a : { m: a.m, r: mieuxM(a.r, b.r, d.h) });
+          }
+        };
+        x.postMessage({ ...d, h: { ...d.h, cg: i ? "oui" : "non" } });
+      });
+    } };
   } catch (e) {
     return null;
   }

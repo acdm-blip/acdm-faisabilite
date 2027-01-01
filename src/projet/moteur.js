@@ -9,7 +9,7 @@ const DEF={
  ni:2,gm:2,gr:3,ec:3,fr:5.5,ja:8,jn:5,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur, garage. Les deux premières sont les modèles T4 R+1 de l'agence (cotes hors tout),
  // avec garage en saillie puis sans garage ; cg : la seconde complète les rangées là où la première n'entre pas
- // (auto : seulement si le terrain se remplit mal avec la première seule)
+ // (auto : seulement si elle fait gagner au moins un logement)
  mi:[[83.74,6.75,100,9.24,1],[84.63,5.65,0,10.15],[75,6,0,''],[110,7,0,'']],
  pc:40,pos:'auto',pay:true,hai:true,da:8,im:20,bt:60,rg:11,ch:1.5,ai:5,pp:5};
 const STDEF={col:1.5,ind:2}; // hypothèses retenues quand la règle de stationnement n'est pas connue
@@ -700,8 +700,9 @@ function genMix1(T,R,h,eo){const q=Math.min(.9,Math.max(.1,val(h.pc,40)/100)),V=
   const oi=obj==null?null:Math.max(1,Math.round(obj*.4)),i2=genInd(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)>t,part:1-q,obj:oi,angles:ang}),c2=i2.n?genCol(T,R,h,{base:i2.els,reg:p=>pr(p)<=t,part:q,obj:obj==null?null:Math.max(1,obj-i2.n),angles:ang,eo}):null;
   for(const[a,b,els]of[[c,i,i.els],...(c2?[[c2,i2,c2.els]]:[])]){const s=(a.n&&b.n?1e5:0)+(a.ok&&b.ok?1e4:0)+a.n+b.n*1.1-coutV(els)*pdsV(h)/10-serre(els)-2*palettes(els)-loinP(els)/4-morcele(T,els)-trapu(els,h);if(!best||s>best.s)best={s,els,n:a.n+b.n,ok:a.ok&&b.ok,pos:k,cut:{d,t}}}}
  return best}
-const DENS=350; // surface de terrain par maison, en m², au-delà de laquelle le modèle sans garage est essayé en complément
-function generer(mod,T,R,h0){if(mod==='ind'&&h0.cg==='auto'){const a=generer(mod,T,R,{...h0,cg:'non'});if(a.r1||a.ok&&T.Ag/a.n<DENS||compl({...h0,cg:'oui'})<0)return a;const b=generer(mod,T,R,{...h0,cg:'oui'});return b.ok&&(!a.ok||b.n>a.n*1.1)?b:a}
+// maisons avec garage seules (a), ou complétées par le modèle sans garage (b) s'il fait gagner au moins un logement
+const nbLog=(r,h)=>r.els.reduce((s,e)=>s+(e.t==='ind'?1:e.t==='col'?logE(e,h):0),0),deuxM=(mod,h)=>mod!=='col'&&h.cg==='auto'&&compl({...h,cg:'oui'})>=0,mieuxM=(a,b,h)=>b.ok&&(!a.ok||nbLog(b,h)>nbLog(a,h))?b:a;
+function generer(mod,T,R,h0){if(deuxM(mod,h0)){const a=generer(mod,T,R,{...h0,cg:'non'});return a.r1?a:mieuxM(a,generer(mod,T,R,{...h0,cg:'oui'}),h0)}
  R={...R,ptv:''};if(val(R.rc,0)>0){const c=+R.rc;h0={...h0};for(const[k,v]of[['ec',3],['dm',8],['db',16]])h0[k]=Math.max(val(h0[k],v),c)}TER=T;let r=null;if(mod!=='col'&&r1Ko(R,h0)||mod!=='ind'&&rdcS(R,h0))return{els:[],n:0,ok:false,r1:1};const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
  // les cheminements suppriment des places : elles sont prévues d'avance, puis complétées si besoin
  for(let t=0,perte=mod==='ind'?0:1;t<3;t++){const h={...h0,perte,ep:epT(R,h0)};calage(R,h);regle(h);const x=mod==='col'?genCol(T,R,h,{base:keepOld(T,h)}):mod==='ind'?genInd(T,R,h,{base:keepOld(T,h)}):genMix(T,R,h);let i=0;
