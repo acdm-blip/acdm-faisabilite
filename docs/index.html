@@ -1835,6 +1835,10 @@ function analyse(pages0, zone, hint, com) {
     const x = (V.cand.rv || []).find((x2) => x2.lab === "maximum" && /compris entre/i.test(x2.ctx)), m = pick(V, "rv");
     if (x && m && x.ctx === m.ctx) toit.rvm = x.v;
   }
+  {
+    const l = (topics.ptt || []).filter((q) => q.own && !q.sp && /marge de recul/.test(nrm(q.s)) && /au moins \d+ ?% de leur surface/.test(nrm(q.s))).sort((a, b) => (b.tg || 0) - (a.tg || 0))[0];
+    if (l) toit.ptv = { v: +/au moins (\d+) ?%/.exec(nrm(l.s))[1], p: l.p };
+  }
   if (grand) {
     toit.g = { s: grand.s, t: grand.t, ...toits(grand.l) };
     const g = toit.g;
@@ -1894,7 +1898,7 @@ function analyse(pages0, zone, hint, com) {
   }
   return { zone, vz, from, to, topics, syn, renv, toit, lv: LV, off: pageOff(pages0), ...V };
 }
-const LV = 2;
+const LV = 3;
 function renvois(T, sel, vz, zone, com) {
   let big = null;
   const memo = {};

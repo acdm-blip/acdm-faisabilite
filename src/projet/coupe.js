@@ -34,7 +34,7 @@ function coupe(o){const els=o.els,[A,Z]=ligneCoupe(o),L=Math.hypot(Z[0]-A[0],Z[1
    bat.push({e,a,b,as,he,hf,plat:t.plat,rec,toit:t.plat?[[a,as.z0+he+RELEVE],...rec.flatMap(([p,q])=>[[p,as.z0+hf],[q,as.z0+hf]]),[b,as.z0+he+RELEVE]]:P.map(s=>[s,as.z0+haut(s)])})}}
  bat.sort((x,y)=>x.a-y.a);
  // nature du sol le long de la coupe
- const sol=s=>{const p=at(s);if(!dedans(s))return'x';if(bat.some(b=>s>=b.a&&s<=b.b))return'b';for(const e of els){if((e.t==='pk'||e.t==='rt')&&dRect(e,p)===0||e.t==='ind'&&e.f>0&&dRect(e,p,e.d/2,e.d/2+e.f)===0||e.t==='vo'&&dLine(e.pts,p)<=e.w/2)return'v'}return'l'};
+ const sol=s=>{const p=at(s);if(!dedans(s))return'x';if(bat.some(b=>s>=b.a&&s<=b.b))return'b';for(const e of els){if((e.t==='pk'||e.t==='rt')&&dRect(e,p)===0||e.t==='ind'&&surDev(e,p)||e.t==='vo'&&dLine(e.pts,p)<=e.w/2)return'v'}return'l'};
  const cl=Array.from({length:N+1},(_,i)=>sol(i*ds)),runs=[];for(let i=0;i<=N;i++){const q=runs[runs.length-1];q&&q.k===cl[i]?q.j=i:runs.push({k:cl[i],i,j:i})}
  // un vide de moins de 40 cm entre deux sols revêtus ou contre une façade n'est pas un espace vert
  for(let r=1;r<runs.length-1;r++)if(runs[r].k==='l'&&runs[r].j-runs[r].i<4&&[runs[r-1].k,runs[r+1].k].includes('v'))runs[r].k='v';

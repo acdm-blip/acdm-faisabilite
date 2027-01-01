@@ -182,7 +182,7 @@ function grille(T,th){const[c,s]=axes(th),R=p=>[p[0]*c+p[1]*s,-p[0]*s+p[1]*c],G=
  for(let j=0,k=0;j<ny;j++)for(let i=0;i<nx;i++,k++){const p=G([g.x+i*st,g.y+j*st]);g.pt[k]=p;g.ins[k]=inP(p,T.P)?1:0;if(g.ins[k]){g.dv[k]=dEdge(T,p,true);g.dl[k]=dEdge(T,p,false)}}
  return g}
 // distance d'un point à un élément déjà posé (le lot entier pour une maison)
-const dEl=(e,p,whole)=>e.t==='vo'?Math.max(0,dLine(e.pts,p)-e.w/2):e.t==='old'?(inP(p,[e.P])?0:Math.min(...e.P.map(r=>dLine(r,p)))):e.t==='ind'&&whole?dRect(e,p,-e.d/2-e.g,e.d/2+e.f):enL(e)?Math.min(...parts(e).map(q=>dRect(q,p))):dRect(e,p);
+const dEl=(e,p,whole)=>e.t==='vo'?Math.max(0,dLine(e.pts,p)-e.w/2):e.t==='old'?(inP(p,[e.P])?0:Math.min(...e.P.map(r=>dLine(r,p)))):e.t==='ind'&&whole?Math.min(dRect(e,p,-e.d/2-e.g,e.d/2+e.f),...(e.sd?[pmrS(e),stdS(e)].map(F=>inPoly(p,F)?0:dLine([...F,F[0]],p)):[])):enL(e)?Math.min(...parts(e).map(q=>dRect(q,p))):dRect(e,p);
 const coins=e=>e.t==='vo'?e.pts:e.t==='old'?e.P[0]:e.t==='ind'?lot(e):foot(e);
 function mask(g,ok,els,marge){const{nx,ny,st}=g,m=new Uint8Array(nx*ny);for(let k=0;k<m.length;k++)m[k]=g.ins[k]&&ok(k)?1:0;
  for(const e of els){const mg=marge(e);if(mg==null)continue;const q=coins(e).map(g.R),r=mg+(e.t==='vo'?e.w/2:0)+st,X=q.map(p=>p[0]),Y=q.map(p=>p[1]),
@@ -261,19 +261,26 @@ function retourne(g,els,p,sf){const h=Math.ceil(RET/g.st-1e-6),ok=somme(g,mask(g
 // places d'une nappe : rangée s (côté des v positifs ou négatifs) et rang k ; à une seule rangée, l'allée est du côté des v négatifs
 const rangs=e=>e.r===2?[1,-1]:[1];
 const placeB=(e,s,k,m=0)=>{const u=-e.w/2+k*PL_W,b=e.d/2;return box(e,u+m,s>0?b-PL_L+m:-b+m,u+PL_W-m,s>0?b-m:-b+PL_L-m)};
-const placesH=(e,m=0)=>{const n=plFr(e),o=e.po||0,v0=e.d/2+e.f-PL_L+m,v1=e.d/2+e.f-m,b=(u0,u1,pmr)=>({P:box(e,u0+m,v0,u1-m,v1),pmr,c:glo(e,(u0+u1)/2,(v0+v1)/2),a:e.a});return n===2?[b(o-(PL_W+PMR)/2,o-(PL_W+PMR)/2+PL_W,false),b(o+(PL_W+PMR)/2-PMR,o+(PL_W+PMR)/2,true)]:n?[b(o-PMR/2,o+PMR/2,true)]:[]},placesF=(e,m)=>placesH(e,m).map(p=>p.P);
+// places d'une maison l'une derrière l'autre le long du pignon (e.sd : côté, 1 ou -1) : la place PMR devant, l'autre contre le pignon, et un seuil de 1,20 m jusqu'à la porte
+const boxS=(e,u0,v0,u1,v1)=>box(e,Math.min(e.sd*u0,e.sd*u1),v0,Math.max(e.sd*u0,e.sd*u1),v1);
+const pmrS=(e,m=0)=>boxS(e,e.w/2+m,e.d/2+e.f-PL_L+m,e.w/2+PMR-m,e.d/2+e.f-m),stdS=(e,m=0)=>boxS(e,e.w/2+m,e.d/2+e.f-2*PL_L+m,e.w/2+PL_W-m,e.d/2+e.f-PL_L-m);
+const devP=e=>!(e.f>0)?[]:e.sd?[pmrS(e),stdS(e),boxS(e,e.w/2-1.6,e.d/2,e.w/2,e.d/2+1.2)]:[box(e,-e.w/2,e.d/2,e.w/2,e.d/2+e.f)];
+const surDev=(e,p)=>e.sd?e.f>0&&devP(e).some(F=>inPoly(p,F)):e.f>0&&dRect(e,p,e.d/2,e.d/2+e.f)===0;
+const placesH=(e,m=0)=>{if(e.sd)return[{P:stdS(e,m),pmr:false,c:glo(e,e.sd*(e.w/2+PL_W/2),e.d/2+e.f-1.5*PL_L),a:e.a},{P:pmrS(e,m),pmr:true,c:glo(e,e.sd*(e.w/2+PMR/2),e.d/2+e.f-PL_L/2),a:e.a}];const n=plFr(e),o=e.po||0,v0=e.d/2+e.f-PL_L+m,v1=e.d/2+e.f-m,b=(u0,u1,pmr)=>({P:box(e,u0+m,v0,u1-m,v1),pmr,c:glo(e,(u0+u1)/2,(v0+v1)/2),a:e.a});return n===2?[b(o-(PL_W+PMR)/2,o-(PL_W+PMR)/2+PL_W,false),b(o+(PL_W+PMR)/2-PMR,o+(PL_W+PMR)/2,true)]:n?[b(o-PMR/2,o+PMR/2,true)]:[]},placesF=(e,m)=>placesH(e,m).map(p=>p.P);
 const axeC=e=>e.t==='vo'?e.pts:[glo(e,-e.w/2,e.r===1?-PL_L/2:0),glo(e,e.w/2,e.r===1?-PL_L/2:0)],largC=e=>e.t==='vo'?e.w:ALLEE;
 // position du point d'un axe le plus proche de p, comptée depuis le début
 const surAxe=(l,p)=>{let b=null,f=0;for(let i=1;i<l.length;i++){const a=l[i-1],x=l[i][0]-a[0],y=l[i][1]-a[1],L=Math.hypot(x,y),t=L?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/L/L)):0,q=[a[0]+t*x,a[1]+t*y],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(!b||d<b.d-1e-9)b={d,q,s:f+t*L};f+=L}b.L=f;return b};
 const aDist=(l,s)=>{for(let i=1;i<l.length;i++){const L=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(s<=L||i===l.length-1){const t=L?Math.min(1,s/L):0;return[l[i-1][0]+(l[i][0]-l[i-1][0])*t,l[i-1][1]+(l[i][1]-l[i-1][1])*t]}s-=L}return l[0]};
 // carrefours et virages : branches, et zone à dégager à chaque angle pour un engin de secours
 // rayon intérieur R et surlargeur 15/R (arrêté du 31 janvier 1986) ; l'engin utilise toute la largeur des voies
-function noeuds(T,els,R=GIR){const N=els.filter(e=>e.t==='vo'||e.t==='pk'),Z=els.filter(e=>e.t==='rt'),X=[],out=[],E=3+15/R;
+function noeuds(T,els,R0=GIR){const N=els.filter(e=>e.t==='vo'||e.t==='pk'),Z=els.filter(e=>e.t==='rt'),X=[],out=[],E0=3+15/R0;
  N.forEach((e,i)=>{const l=axeC(e);for(const p of[l[0],l[l.length-1]])N.forEach((f,j)=>{if(i===j)return;const q=surAxe(axeC(f),p);if(q.d<=largC(f)/2+.9)X.push(q.q)});if(e.t==='vo')for(let k=1;k<l.length-1;k++)X.push(l[k])});
  const vus=[];for(const x of X){if(vus.some(v=>Math.hypot(v[0]-x[0],v[1]-x[1])<4.5)||Z.some(z=>dRect(z,x)<1.2))continue;vus.push(x);let br=[];
   for(const e of N){const l=axeC(e),q=surAxe(l,x);if(q.d>largC(e)/2+.9)continue;for(const[lg,sg]of[[q.s,-1],[q.L-q.s,1]]){if(lg<3)continue;const p=aDist(l,q.s+sg*Math.min(6,lg)),d=Math.hypot(p[0]-q.q[0],p[1]-q.q[1])||1,fin=sg<0?l[0]:l[l.length-1];
     br.push({e,w:largC(e),lg,d:[(p[0]-q.q[0])/d,(p[1]-q.q[1])/d],long:lg>=BRAS||dEdge(T,fin,true)<1.6||Z.some(z=>dRect(z,fin)<1.2)||N.some(f=>f!==e&&surAxe(axeC(f),fin).d<=largC(f)/2+.9)})}}
   for(const b of br)b.a=Math.atan2(b.d[1],b.d[0]);br.sort((a,b)=>a.a-b.a);br=br.filter((b,i)=>!br.some((c,j)=>j<i&&Math.abs(Math.atan2(Math.sin(b.a-c.a),Math.cos(b.a-c.a)))<.35));if(br.length<2)continue;
+  // branche réservée aux véhicules légers (e.vl) : petit rayon, le retournement des camions se fait à un autre carrefour
+  const vl=br.some(b=>b.e.vl),R=vl?3:R0,E=vl?3:E0;
   const n={x,br,co:[]};br.forEach((a,i)=>{const b=br[(i+1)%br.length];let t=b.a-a.a;if(t<=0)t+=2*Math.PI;if(br.length===2&&t>Math.PI)return;if(t<.8||t>2.3)return;const sn=Math.sin(t),cs=Math.cos(t),da=Math.min(R,R+E-a.w),db=Math.min(R,R+E-b.w),P=(u,v)=>[x[0]+a.d[0]*u+b.d[0]*v,x[1]+a.d[1]*u+b.d[1]*v],C=P(b.w/2/sn,a.w/2/sn),Ov=(a.w/2+da)/sn,Ou=(b.w/2+db)/sn,O=P(Ou,Ov);
    // courbe à trois centres : la trajectoire du véhicule (R) au milieu, raccordée aux deux bords par des rayons de 3 m tangents
    const bord=(d,n,e,r3)=>{const rc=Math.min(r3,e),of=Math.sqrt(Math.max(0,(R-rc)**2-(e-rc)**2)),p=[O[0]-n[0]*e-d[0]*of,O[1]-n[1]*e-d[1]*of],c=[p[0]+n[0]*rc,p[1]+n[1]*rc],l=Math.hypot(c[0]-O[0],c[1]-O[1])||1;return{p,c,rc,q:[O[0]+(c[0]-O[0])/l*R,O[1]+(c[1]-O[1])/l*R]}},tour3=(c,r,p,q,n)=>{const a0=Math.atan2(p[1]-c[1],p[0]-c[0]);let dt=Math.atan2(q[1]-c[1],q[0]-c[0])-a0;dt=Math.atan2(Math.sin(dt),Math.cos(dt));return Array.from({length:n+1},(_,k)=>[c[0]+r*Math.cos(a0+dt*k/n),c[1]+r*Math.sin(a0+dt*k/n)])};
@@ -296,7 +303,7 @@ const dVoirie=(e,n)=>n.t==='vo'?Math.max(0,Math.min(...parts(e).flatMap(q=>n.pts
 // carrefour utilisable pour un retournement en T : trois branches assez longues, avec deux angles voisins dégagés
 function girations(T,els){const n=noeuds(T,els);for(const q of n){for(const c of q.co){c.ok=angleLibre(T,els,q.x,c.P);
   // place comptée : le raccord avec le bord se réduit, la trajectoire du véhicule reste la même
-  if(!c.ok)for(const z of c.serre())if(angleLibre(T,els,q.x,z.P)){Object.assign(c,z,{ok:true});break}delete c.serre}const k=q.br.length;q.T=k>=3&&q.br.some((b,i)=>{const av=(i+k-1)%k,ap=(i+1)%k;return b.long&&q.br[av].long&&q.br[ap].long&&q.co.some(c=>c.i===av&&c.ok)&&q.co.some(c=>c.i===i&&c.ok)})}return n}
+  if(!c.ok)for(const z of c.serre())if(angleLibre(T,els,q.x,z.P)){Object.assign(c,z,{ok:true});break}delete c.serre}const k=q.br.length;q.T=k>=3&&!q.br.some(b=>b.e.vl)&&q.br.some((b,i)=>{const av=(i+k-1)%k,ap=(i+1)%k;return b.long&&q.br[av].long&&q.br[ap].long&&q.co.some(c=>c.i===av&&c.ok)&&q.co.some(c=>c.i===i&&c.ok)})}return n}
 // continuité : une voie ne traverse pas de places et débouche sur une surface roulable d'au moins 3 m de large
 function ruptures(T,els){const N=els.filter(e=>e.t==='vo'||e.t==='pk'||e.t==='rt'),K=els.filter(e=>e.t==='pk'),I=els.filter(e=>e.t==='ind'),out=[],roule=(p,e0)=>N.some(e=>e!==e0&&(e.t==='rt'?dRect(e,p)<.35:e.t==='vo'?dLine(e.pts,p)<=e.w/2+.35:(q=>Math.abs(q[0])<=e.w/2+.35&&Math.abs(q[1]-(e.r===1?-PL_L/2:0))<=ALLEE/2+.2)(loc(e,p))));
  for(const v of els){if(v.t!=='vo')continue;const zone=[...K.flatMap(e=>rangs(e).map(s=>box(e,-e.w/2+.3,s>0?e.d/2-PL_L+.3:-e.d/2+.3,e.w/2-.3,s>0?e.d/2-.3:-e.d/2+PL_L-.3))),...I.filter(e=>dLine(v.pts,[e.x,e.y])<16).flatMap(e=>placesF(e,.3))];if(zone.some(F=>v.pts.some((p,i)=>i&&dPolyLine(F,v.pts[i-1],p)<v.w/2-.3)))out.push(v)}
@@ -664,7 +671,7 @@ function genMix1(T,R,h,eo){const q=Math.min(.9,Math.max(.1,val(h.pc,40)/100)),V=
   const oi=obj==null?null:Math.max(1,Math.round(obj*.4)),i2=genInd(T,R,h,{base:keepOld(T,h),reg:p=>pr(p)>t,part:1-q,obj:oi,angles:ang}),c2=i2.n?genCol(T,R,h,{base:i2.els,reg:p=>pr(p)<=t,part:q,obj:obj==null?null:Math.max(1,obj-i2.n),angles:ang,eo}):null;
   for(const[a,b,els]of[[c,i,i.els],...(c2?[[c2,i2,c2.els]]:[])]){const s=(a.n&&b.n?1e5:0)+(a.ok&&b.ok?1e4:0)+a.n+b.n*1.1-coutV(els)*pdsV(h)/10-serre(els)-2*palettes(els)-loinP(els)/4-morcele(T,els)-trapu(els,h);if(!best||s>best.s)best={s,els,n:a.n+b.n,ok:a.ok&&b.ok,pos:k,cut:{d,t}}}}
  return best}
-function generer(mod,T,R,h0){TER=T;let r=null;if(mod!=='col'&&r1Ko(R,h0)||mod!=='ind'&&rdcS(R,h0))return{els:[],n:0,ok:false,r1:1};const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
+function generer(mod,T,R,h0){R={...R,ptv:''};TER=T;let r=null;if(mod!=='col'&&r1Ko(R,h0)||mod!=='ind'&&rdcS(R,h0))return{els:[],n:0,ok:false,r1:1};const regle=h=>{LIBRE=val(h.im,20);BT=val(h.bt,60);GIR=val(h.rg,11);AI=val(h.ai,5)};
  // les cheminements suppriment des places : elles sont prévues d'avance, puis complétées si besoin
  for(let t=0,perte=mod==='ind'?0:1;t<3;t++){const h={...h0,perte,ep:epT(R,h0)};calage(R,h);regle(h);const x=mod==='col'?genCol(T,R,h,{base:keepOld(T,h)}):mod==='ind'?genInd(T,R,h,{base:keepOld(T,h)}):genMix(T,R,h);let i=0;
   const y={...x,els:[...x.els.filter(e=>e.t!=='old'&&e.t!=='ind'),...x.els.filter(e=>e.t==='ind').sort((a,b)=>a.k-b.k||a.u-b.u)].map(({u,i:_,k,grp,...e})=>({...e,id:++i}))};if(!y.els.length)return r||y;let b=bilan(T,R,h0,y.els),man=Math.max(0,b.req-b.pl);
@@ -697,12 +704,12 @@ function elagueP(T,R,h,els){let E=els,b=bilan(T,R,h,E);if(b.ko)return E;for(let 
    if(L.some(x=>x.t==='vo')&&!c.ko&&c.pl>=c.req&&!c.am.rup.length&&!c.am.sans.length&&nbAcces(T,c.V)>0){E=L;ch=true;break}}}return E}
 // ---- bilan et conformité d'un plan, qu'il soit automatique ou modifié à la main
 // une maison est desservie si une surface roulable borde ses deux places
-const desservie=(e,N)=>[-1,1].every(s=>{const p=glo(e,s*(e.w/2-1.2),e.d/2+e.f);return N.some(n=>n.t==='rt'?dRect(n,p)<.7:dLine(axeC(n),p)<largC(n)/2+.7)});
+const desservie=(e,N)=>[-1,1].every(s=>{const p=glo(e,e.sd?e.sd*(e.w/2+PMR/2)+s*.5:s*(e.w/2-1.2),e.d/2+e.f);return N.some(n=>n.t==='rt'?dRect(n,p)<.7:dLine(axeC(n),p)<largC(n)/2+.7)});
 function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(R,h);const am=amenager(T,els,h);const C=els.filter(e=>e.t==='col'),I=els.filter(e=>e.t==='ind'),K=els.filter(e=>e.t==='pk'),V=els.filter(e=>e.t==='vo'),Z=els.filter(e=>e.t==='rt'),sum=(l,f)=>l.reduce((s,e)=>s+f(e),0),old=h.keep?area(T.old):0,emp=sum([...C,...I],empE)+old;
  const nC=sum(C,e=>logE(e,h)),nI=I.length,sdpC=sum(C,e=>sdpE(e,h)),sdpI=sum(I,e=>sdpE(e,h)),shC=sum(C,e=>shabE(e,h)),shI=sum(I,e=>shabE(e,h)),n=nC+nI;
  const vis=val(h.vis,0)>0?Math.ceil(n/+h.vis):0,reqC=besoin(nC,sdpC,'col',R,h),reqI=besoin(nI,sdpI,'ind',R,h),req=reqC+reqI+vis,ss=Math.floor(sum(C,empE)*val(h.ss,0)/val(h.ms,30)),dev=sum(I,plFr),nap=sum(K,am.nb),pl=ss+dev+nap;
  // occupation du sol mesurée sur une grille de points, sans compter deux fois les recouvrements
- const pts=T.pts=T.pts||sample(T.P,9000),B=[...C,...I],oc={bat:0,park:0,voie:0,jard:0,vert:0};for(const p of pts){const k=B.some(e=>dansE(e,p))||h.keep&&inP(p,T.old)?'bat':K.some(e=>dRect(e,p)===0)?'park':V.some(e=>dLine(e.pts,p)<=e.w/2)||Z.some(e=>dRect(e,p)===0)||am.gir.some(c=>inPoly(p,c.P))||am.chem.some(c=>dLine(c.pts,p)<=c.w/2)?'voie':I.some(e=>e.f>0&&dRect(e,p,e.d/2,e.d/2+e.f)===0)?'park':I.some(e=>dRect(e,p,-e.d/2-e.g,-e.d/2)===0)?'jard':'vert';oc[k]++}
+ const pts=T.pts=T.pts||sample(T.P,9000),B=[...C,...I],oc={bat:0,park:0,voie:0,jard:0,vert:0};for(const p of pts){const k=B.some(e=>dansE(e,p))||h.keep&&inP(p,T.old)?'bat':K.some(e=>dRect(e,p)===0)?'park':V.some(e=>dLine(e.pts,p)<=e.w/2)||Z.some(e=>dRect(e,p)===0)||am.gir.some(c=>inPoly(p,c.P))||am.chem.some(c=>dLine(c.pts,p)<=c.w/2)?'voie':I.some(e=>surDev(e,p))?'park':I.some(e=>dRect(e,p,-e.d/2-e.g,-e.d/2)===0)?'jard':'vert';oc[k]++}
  for(const k in oc)oc[k]*=T.A/(pts.length||1);const pt=oc.jard+oc.vert;
  const er={},add=(e,s)=>(er[e.id]=er[e.id]||[]).push(s),nf1=v=>String(Math.round(v*10)/10).replace('.',','),rv=val(R.rv);let mv=1/0,ml=1/0,needL=0;
  for(const e of B){const F=foot(e);if(!parts(e).every(q=>inside(T,foot(q)))){add(e,'sort du terrain');continue}const dv=dFoot(T,F,true),dl=dFoot(T,F,false),rl=recLim(R,hFac(e,h));mv=Math.min(mv,dv);ml=Math.min(ml,dl);needL=Math.max(needL,rl);if(rv!=null&&dv<rv-.06)add(e,`recul sur voie de ${nf1(dv)} m au lieu de ${nf1(rv)} m`);if(dl<rl-.06)add(e,`recul sur limite de ${nf1(dl)} m au lieu de ${nf1(rl)} m`)}
@@ -715,7 +722,10 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  if(C.length){const E=C.map(e=>etages(e,h)),v=sum(E,x=>x.ve),q=sum(E,x=>x.vp);C.forEach((e,i)=>{if(!E[i].ok)add(e,`locaux vélos et poubelles trop petits (${E[i].ve} vélos à loger)`)});LOC={v,q,ok:E.every(x=>x.ok)}}
  for(const e of C){if(e.w>val(h.lx,35)+.05)add(e,`${nf1(e.w)} m de long (${nf1(val(h.lx,35))} m maximum)`);if(e.d>val(h.ep,16)+.05)add(e,`${nf1(e.d)} m d'épaisseur (${nf1(val(h.ep,16))} m maximum)`);if(enL(e)&&Math.max(e.w,e.b)>CARRE+.05)add(e,`forme en L hors du carré de ${CARRE} m`)}
  {const vu=new Set;for(const e of I){if(vu.has(e))continue;const l=[e];vu.add(e);for(let i=0;i<l.length;i++)for(const f of I)if(!vu.has(f)&&dPoly(foot(l[i]),foot(f))<.15){vu.add(f);l.push(f)}if(l.length<val(h.gm,2))add(e,'maison isolée : à jumeler');else if(l.length>val(h.gr,3))for(const f of l)add(f,`${l.length} maisons accolées (${val(h.gr,3)} maximum)`)}}
+
  for(const e of I)if(surVoieP(T,e,V))add(e,'accès direct sur la voie publique');else if(e.f>0&&!desservie(e,[...V,...K,...Z]))add(e,'aucune voie devant les places');
+ // places le long du pignon : sur le terrain, et libres des autres bâtiments, maisons et stationnements
+ for(const e of I)if(e.sd&&e.f>0){const q=[pmrS(e,.1),stdS(e,.1)];if(!q.every(F=>inside(T,F)))add(e,'places hors du terrain');else if(q.some(F=>B.some(b=>b!==e&&parts(b).some(z=>dPoly(foot(z),F)===0))||K.some(k=>dPoly(foot(k),F)===0)||I.some(b=>b!==e&&b.f>0&&placesH(b,.1).some(z=>dPoly(z.P,F)===0))))add(e,'places gênées par un autre élément')}
  for(const z of Z)for(const e of [...B,...K])if(over(e.t==='pk'&&e.r===1?{t:'pk',...(p=>({x:p[0],y:p[1]}))(glo(e,0,e.d/2-PL_L/2)),a:e.a,w:e.w,d:PL_L}:e,z)){add(e,'empiète sur l\'aire de retournement');add(z,'recouverte par un autre élément')}
  for(const e of B){for(const k of K)if(over(e,k)){add(e,'empiète sur le stationnement');add(k,'empiète sur un bâtiment')}for(const v of V){const S=shr(e,.1);if(v.pts.some((p,i)=>i&&parts(S).some(q=>dPolyLine(foot(q),v.pts[i-1],p)<v.w/2-.1)))add(e,'empiète sur une voie')}}
  if(h.keep)for(const e of[...B,...K])for(const P of T.old)if(dPoly(foot(e),P[0].slice(0,-1))<.01)add(e,'chevauche le bâti conservé');
@@ -733,6 +743,7 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  if(I.length&&heE('ind',h)<val(h.he,2.72)-.01)ck.push({k:'eh',n:'Étage des maisons',rule:'abaissé pour un R+1',v:String(heE('ind',h).toFixed(2)).replace('.',',')+' m',ok:true});
  if(nv!=null)line('niv','Niveaux',R.cr?(nv>2?'R+'+(nv-2):'RDC')+' + couronnement':nv+' max.',String(Nv),Nv<=nv);
  for(const[k,n]of[['pt','Pleine terre'],['ev','Espaces verts'],['cbs','Surface éco-aménagée']])if(k==='pt'||isN(R[k]))line(k,n,isN(R[k])?nf1(+R[k])+' % min.':null,m2(pt)+' ('+pc(pt)+')',pt>=T.A*+R[k]/100-.5);
+ if(isN(R.ptv)&&has){const m=val(R.rv,0)||5,q=margeV(T,els,am,h.keep,m);ck.push({k:'pv',n:'Pleine terre le long des voies',rule:nf1(+R.ptv)+' % min. sur '+nf1(m)+' m',v:m2(q.v)+' ('+nf1(q.pc)+' %)',ok:q.pc>=+R.ptv-.05})}
  const hyp=(nC&&stHyp('col',R,h))||(nI&&stHyp('ind',R,h));const N1=[...V,...K,...Z],ds=desserte(T,els);if(ds.txt)ck.push({k:'ds',n:'Voie de desserte',rule:'boucle, T ou aire 18 x 18 m',v:ds.txt,ok:!ds.ko});
  if(V.length&&ds.txt)ck.push({k:'gi',n:'Rayons de giration',rule:nf1(GIR)+' m intérieur',v:am.gir.some(c=>!c.ok)?'Gênés':'Dégagés',ok:!am.gir.some(c=>!c.ok)});
  if(C.length&&V.length+Z.length){const d=Math.min(...C.flatMap(e=>[...V,...Z,...K.filter(seule)].map(n=>dVoirie(e,n))));ck.push({k:'ai',n:'Immeubles / voirie',rule:nf1(AI)+' m à prévoir',v:nf1(d)+' m',ok:d>=AI-.3||null})}
@@ -743,4 +754,10 @@ function bilan(T,R,h,els){let LOC=null;LIBRE=val(h.im,20);AI=val(h.ai,5);calage(
  if(LOC)ck.push({k:'ve',n:'Vélos des immeubles',rule:LOC.v+' places (CCH)',v:LOC.q+' places',ok:LOC.ok});
  const pmC=K.length&&C.length?Math.ceil(nap*val(h.pp,5)/100-1e-9):0,pmA=am.pmr.length;if(pmC||nI)ck.push({k:'pm',n:'Places PMR (3,30 m)',rule:[pmC?nf1(val(h.pp,5))+' % en collectif, soit '+pmC:'',nI?'1 par maison':''].filter(Boolean).join(', '),v:pmA+(pmC&&nI?` (${am.nPk} + ${pmA-am.nPk})`:'')+' places',ok:am.nPk>=pmC&&pmA-am.nPk>=nI});
  return{C,I,K,V,Z,ds,am,otes:sum(K,plPk)-nap,paves:(nap+dev-am.pmr.length)*PL_W*PL_L,lin:lin(els),n,nC,nI,sdpC,sdpI,sdp:sdpC+sdpI,shC,shI,shab:shC+shI,emp,old,req,reqC,reqI,vis,pl,ss,dev,nap,oc,pt,ck,er,ty:C.reduce((a,e)=>etages(e,h).ty.map((v,i)=>a[i]+v),[0,0,0,0,0]),lots:I.length?sum(I,e=>e.w*(e.d+e.f+e.g))/I.length:0,ko:ck.some(c=>c.ok===false)||Object.keys(er).length>0,hyp}}
+// pleine terre dans la marge de recul le long des voies : voie publique et voies internes, sur l'ensemble de l'opération.
+// Le bâti et la chaussée sont hors du compte ; les places de stationnement et les chemins y restent, comme surfaces sans pleine terre.
+function margeV(T,els,am,keep,m){const V=els.filter(e=>e.t==='vo'),Z=els.filter(e=>e.t==='rt'),K=els.filter(e=>e.t==='pk'),I=els.filter(e=>e.t==='ind'),B=[...I,...els.filter(e=>e.t==='col')];let n=0,v=0;const Q=T.P.flat(2),X=Q.map(p=>p[0]),Y=Q.map(p=>p[1]),x1=Math.max(...X),y1=Math.max(...Y),st=.3;
+ for(let x=Math.min(...X)+st/2;x<x1;x+=st)for(let y=Math.min(...Y)+st/2;y<y1;y+=st){const p=[x,y],d=Math.min(dEdge(T,p,true),...V.map(e=>dLine(e.pts,p)-e.w/2),...Z.map(e=>dRect(e,p)));if(d>m||!inP(p,T.P)||V.some(e=>dLine(e.pts,p)<=e.w/2)||Z.some(e=>dRect(e,p)===0)||am.gir.some(c=>inPoly(p,c.P))||B.some(e=>dansE(e,p))||keep&&inP(p,T.old))continue;n++;
+  if(!K.some(e=>dRect(e,p)===0)&&!am.chem.some(c=>dLine(c.pts,p)<=c.w/2)&&!I.some(e=>surDev(e,p)))v++}
+ const k=st*st;return{s:n*k,v:v*k,pc:n?v/n*100:100}}
 const dPolyLine=(F,a,b)=>{if(inPoly(a,F)||inPoly(b,F))return 0;let d=1/0;for(let i=0;i<F.length;i++)d=Math.min(d,dSS(F[i],F[(i+1)%F.length],a,b));return d};

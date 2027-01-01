@@ -31,7 +31,7 @@ function dessin(els){const cle=JSON.stringify([els,T.c,T.A,HP.ch,HP.rg,HP.keep,H
  const sur=[...V.flatMap(e=>ruban(allonge(e.pts,dEdge(T,e.pts[0],true)<1.6?2:0,dEdge(T,e.pts[e.pts.length-1],true)<1.6?2:0),e.w)),...K.map(e=>{const v=e.r===1?-PL_L/2:0;return poly(box(e,-e.w/2,v-ALLEE/2,e.w/2,v+ALLEE/2))}),...Z.map(e=>poly(foot(e))),...A.gir.filter(c=>c.ok).map(c=>poly(conge(c))),...rac];
  const R0=sur.length?oter(croiser(oter(combler(unir(sur),1.5),bat),ter),pl):[],voirie=net(R0).map(p=>p.map(encoche));
  // seuils des maisons, entre les places et la façade
- const f=I.filter(e=>e.f>0).map(e=>poly(box(e,-e.w/2,e.d/2,e.w/2,e.d/2+e.f))),seuils=f.length?net(oter(unir(f),[...pl,...bat,...(R0.length?[R0]:[])]),.3):[];
+ const f=I.flatMap(e=>devP(e).map(F=>poly(F))),seuils=f.length?net(oter(unir(f),[...pl,...bat,...(R0.length?[R0]:[])]),.3):[];
  // cheminements : arrêtés au bord de la voirie, des places et des façades
  const B=A.chem.flatMap(c=>ruban(allonge(c.pts,.4,.4),c.w)),chemins=B.length?net(oter(croiser(unir(B),ter),[...pl,...bat,...(R0.length?[R0]:[])]),1):[];
  // haies : 90 cm le long des limites, à l'intérieur du terrain, et 60 cm entre les jardins ; interrompues aux accès
