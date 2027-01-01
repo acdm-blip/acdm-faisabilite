@@ -8420,7 +8420,7 @@ function topoPlan(els, u) {
     const B = boite(c, a, w, h);
     return B.every((p) => inP(p, T.P) && dEdge(T, p, true) > 0.5 && dEdge(T, p, false) > 0.5) && !B.some((p) => ha.some((P) => inP(p, [P])) || bat.some((e) => dEl(e, p) < 0.25) || Y.some((t) => Math.hypot(t.x - p[0], t.y - p[1]) < t.r + 0.1) || pl.some((P) => inPoly(p, P)) || fl.some((f) => Math.hypot(f[0] - p[0], f[1] - p[1]) < 2) || noms.some((e) => {
       const q = loc(e, p);
-      return Math.abs(q[0]) < u * 3.4 && Math.abs(q[1]) < 1.3;
+      return Math.abs(q[0]) < u * 3.4 && Math.abs(q[1]) < (e.r === 2 ? 1.3 : 3.8);
     })) && !pris.some((q) => q.some((p) => {
       const [x, y] = axes(a), X = p[0] - c[0], Z = p[1] - c[1];
       return Math.abs(X * x + Z * y) < w / 2 + u * 0.5 && Math.abs(Z * x - X * y) < h / 2 + u * 0.4;
@@ -9151,7 +9151,7 @@ function tab(d, x, y, W, t, rows, z = 6.8, part = 0) {
       d.setFont(d.police, !j || o.b ? "bold" : "normal");
       d.setFontSize(z);
       return { ...o, l: d.splitTextToSize(T1((_a = o.s) != null ? _a : ""), (j ? cw : c1) - 2.4) };
-    }), h = Math.max(z < 6.5 ? 4.3 : 5, Math.max(...cel.map((c) => c.l.length)) * z * 0.42 + 2);
+    }), h = Math.max(z < 6 ? 4 : z < 6.5 ? 4.3 : 5, Math.max(...cel.map((c) => c.l.length)) * z * 0.42 + (z < 6 ? 1.4 : 2));
     cel.forEach((c, j) => tx(d, c.l.join("\n"), j ? x + c1 + cw * (j - 0.5) : x + 0.8, y + h / 2 - (c.l.length - 1) * z * 0.203 + z * 0.125, { z, b: !j || c.b, a: j ? "center" : "left", c: c.w ? RED : NOIR }));
     y += h;
     d.setDrawColor(...NOIR);
@@ -9208,11 +9208,11 @@ function bandeau(d, titre, ech, pg) {
   tx(d, "F" + String(pg).padStart(2, "0"), 403.5, y + 12.4, { z: 10.5, b: 1, a: "center", c: w });
 }
 function pageModele(d, m) {
-  var _a;
+  var _a, _b;
   const els = P.m[m].els, b = bilan(T, R(), HP, els), f = { x: 8, y: 8, w: 304, h: 262 }, sc = echelle(f), F = planPdf(d, f, sc, els), x = 320, W = 92, I = b.I;
   const et = (c) => ({ s: c.v + (c.ok === false ? " - non conforme" : c.ok === null && c.rule ? " - à contrôler" : ""), w: c.ok === false, b: c.ok === false });
   let k = 0;
-  let y = tab(d, x, 9, W, "RECAPITULATIF PLU ET CONFORMITE", [["Zonage PLU", ((_a = P.site.regl) == null ? void 0 : _a.zone) || "-", "Projet"], ...b.ck.map((c) => [++k + " - " + c.n, c.rule || "non renseigné", et(c)])]);
+  let y = tab(d, x, 9, W, "RECAPITULATIF PLU ET CONFORMITE", [["Zonage PLU", ((_a = P.site.regl) == null ? void 0 : _a.zone) || "-", "Projet"], ...b.ck.map((c) => [++k + " - " + c.n, c.rule || "non renseigné", et(c)])], b.nC && b.nI ? 6.2 : 6.8);
   const hs = [...new Set([...b.C, ...I].map(nivC))].join(" / "), R1 = [["- Programme :", b.nC && b.nI ? "Collectif et maisons" : b.nC ? "Logements collectifs" : "Maisons groupées"], ["- Nombre de logements :", { s: nf(b.n) + (b.nC && b.nI ? ` (${b.nC} + ${b.nI})` : ""), b: 1 }]];
   if (b.nC) R1.push(["- Nombre d'immeubles :", b.C.length], ...(() => {
     const g = /* @__PURE__ */ new Map();
@@ -9228,12 +9228,21 @@ function pageModele(d, m) {
   }
   const p = (v) => nf(v) + " m² (" + nf(v / T.A * 100) + " %)";
   R1.push(["- Niveaux :", hs || "-"], ["- Toiture :", nomT([...b.C, ...I])], ["- Surface de plancher estimée :", { s: nf(b.sdp) + " m²", b: 1 }], ["- Surface habitable estimée :", nf(b.shab) + " m²"], ["- Places de stationnement :", { s: b.pl + " pour " + b.req + " exigées", w: b.pl < b.req }], ...b.ss ? [["      En sous-sol :", b.ss]] : [], ["      Devant les maisons :", b.dev], ["      Le long des voies :", b.nap], ["      Dont places PMR (3,30 m) :", b.am.pmr.length], ...b.otes ? [["      Supprimées (piétons, giration) :", b.otes]] : [], ["- Places en pavés enherbés :", nf(b.paves) + " m²"], ["- Voirie créée :", nf(b.lin) + " m"], ["- Surface du terrain :", nf(T.A) + " m²"], ...S.topo ? [["- Altitudes du terrain (NGF) :", nf(S.topo.min, 2) + " à " + nf(S.topo.max, 2) + " m"]] : [], ["- Emprise au sol :", p(b.emp)], ["- Voirie et stationnement :", p(b.oc.park + b.oc.voie)], ["- Jardins des maisons :", p(b.oc.jard)], ["- Espaces verts communs :", p(b.oc.vert)], ["- Pleine terre :", p(b.pt)], ...HP.pay !== false ? [["- Arbres de haute tige :", paysage(els).arbres.length]] : [], ...HP.hai !== false ? [["- Haies (limites / jardins) :", nf(dessin(els).haies.per) + " m / " + nf(dessin(els).haies.jar) + " m"]] : []);
+  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + toitTxt(b).join(" ") + " Plantations : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
+  const hNote = (z) => {
+    d.setFont(d.police, "normal");
+    d.setFontSize(z);
+    return (d.splitTextToSize(T1(av), W).length - 1) * z * 0.41;
+  };
   {
     const l = R1.filter((r) => r[1] !== 0);
-    y = tab(d, x, y + (l.length > 26 ? 3 : 5), W, "CARACTERISTIQUES DU PROJET", l, l.length + b.ck.length > 43 ? 6 : 6.8);
+    y = tab(d, x, y + (l.length > 26 ? 3 : 5), W, "CARACTERISTIQUES DU PROJET", l, ((_b = [[6.8, 5], [6, 4.55]].find(([, p2]) => y + 5 + 5.6 + l.length * p2 + 3 + 4 + hNote(6) < 272)) == null ? void 0 : _b[0]) || 5.8);
   }
-  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type R+1 à adapter à la hauteur permise. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + toitTxt(b).join(" ") + " Plantations : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
-  y = tx(d, av, x, y + 4, { z: 6, c: nb ? RED : GR, w: W });
+  {
+    let z = 6;
+    while (z > 4.7 && y + 4 + hNote(z) > 275.4) z -= 0.2;
+    y = tx(d, av, x, y + 4, { z, c: nb ? RED : GR, w: W });
+  }
   if (y < 238) {
     nord(d, F, x + W - 16, 257);
     echelleG(d, F, x + 6, 264);
