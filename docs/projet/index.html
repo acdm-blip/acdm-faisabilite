@@ -1518,6 +1518,7 @@ function makeDxf(cc) {
 const CARRE = 35;
 const DEF = {
   ver: 21,
+  dg: 2,
   cg: "auto",
   or: "eo",
   mv: 15,
@@ -4263,7 +4264,36 @@ function generer(mod, T, R, h0) {
     if (!man || !y.ok || mod === "ind") break;
     perte += man;
   }
+  if (r && r.ok) r.els = degage(T, R, h0, r.els);
   return r;
+}
+function degage(T, R, h, els) {
+  const D = val(h.dg, 2);
+  if (D < 0.5) return els;
+  let E = els, b0 = bilan(T, R, h, E);
+  if (b0.ko) return E;
+  for (const { id, bout } of E.filter((e) => e.t === "vo" || e.t === "pk").flatMap((e) => [0, 1].map((bout2) => ({ id: e.id, bout: bout2 })))) {
+    const e = E.find((x) => x.id === id), l = bout ? [...axeC(e)].reverse() : axeC(e), p = l[0], L = Math.hypot(p[0] - l[1][0], p[1] - l[1][1]);
+    if (L < 1 || dEdge(T, p, true) < 1.6) continue;
+    if (E.some((f) => f !== e && (f.t === "rt" ? dRect(f, p) < 1.2 : (f.t === "vo" || f.t === "pk") && surAxe(axeC(f), p).d <= largC(f) / 2 + 0.9))) continue;
+    const d = [(p[0] - l[1][0]) / L, (p[1] - l[1][1]) / L], n = Math.floor(e.w / PL_W + 1e-6), pres = (P) => P.some((q) => Math.abs((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]) < 0.9 && Math.hypot(q[0] - p[0], q[1] - p[1]) < ALLEE / 2 + 1.2);
+    if (!(e.t === "pk" && rangs(e).some((s) => !b0.am.otee(e, s, bout ? n - 1 : 0)) || E.some((i) => i.t === "ind" && placesF(i, 0).some(pres)))) continue;
+    const lg = largC(e) / 2;
+    for (const m of [D, D * 0.75, D * 0.5]) {
+      const q = [p[0] + d[0] * m, p[1] + d[1] * m];
+      if ([-lg, 0, lg].some((v) => {
+        const c = [q[0] - d[1] * v, q[1] + d[0] * v];
+        return !inP(c, T.P) || Math.min(dEdge(T, c, true), dEdge(T, c, false)) < 1.2;
+      })) continue;
+      const N = e.t === "vo" ? E.map((x) => x !== e ? x : { ...e, pts: bout ? [...e.pts.slice(0, -1), q] : [q, ...e.pts.slice(1)] }) : [...E, { t: "vo", pts: [p, q], w: ALLEE, id: Math.max(...E.map((x) => x.id)) + 1 }], b = bilan(T, R, h, N);
+      if (!b.ko && b.pl >= Math.min(b0.pl, b.req) && b.nC === b0.nC && b.nI === b0.nI && b.am.rup.length <= b0.am.rup.length && b.am.sans.length <= b0.am.sans.length) {
+        E = N;
+        b0 = b;
+        break;
+      }
+    }
+  }
+  return E;
 }
 function affleure(T, R, h, els) {
   let E = els, b0 = bilan(T, R, h, E);
@@ -4825,6 +4855,7 @@ const PL_W = 2.5, PL_L = 5, ALLEE = 5.5, RET = 18;
 const CARRE = 35;
 const DEF = {
   ver: 21,
+  dg: 2,
   cg: "auto",
   or: "eo",
   mv: 15,
@@ -7570,7 +7601,36 @@ function generer(mod, T, R, h0) {
     if (!man || !y.ok || mod === "ind") break;
     perte += man;
   }
+  if (r && r.ok) r.els = degage(T, R, h0, r.els);
   return r;
+}
+function degage(T, R, h, els) {
+  const D = val(h.dg, 2);
+  if (D < 0.5) return els;
+  let E = els, b0 = bilan(T, R, h, E);
+  if (b0.ko) return E;
+  for (const { id, bout } of E.filter((e) => e.t === "vo" || e.t === "pk").flatMap((e) => [0, 1].map((bout2) => ({ id: e.id, bout: bout2 })))) {
+    const e = E.find((x) => x.id === id), l = bout ? [...axeC(e)].reverse() : axeC(e), p = l[0], L = Math.hypot(p[0] - l[1][0], p[1] - l[1][1]);
+    if (L < 1 || dEdge(T, p, true) < 1.6) continue;
+    if (E.some((f) => f !== e && (f.t === "rt" ? dRect(f, p) < 1.2 : (f.t === "vo" || f.t === "pk") && surAxe(axeC(f), p).d <= largC(f) / 2 + 0.9))) continue;
+    const d = [(p[0] - l[1][0]) / L, (p[1] - l[1][1]) / L], n = Math.floor(e.w / PL_W + 1e-6), pres = (P) => P.some((q) => Math.abs((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]) < 0.9 && Math.hypot(q[0] - p[0], q[1] - p[1]) < ALLEE / 2 + 1.2);
+    if (!(e.t === "pk" && rangs(e).some((s) => !b0.am.otee(e, s, bout ? n - 1 : 0)) || E.some((i) => i.t === "ind" && placesF(i, 0).some(pres)))) continue;
+    const lg = largC(e) / 2;
+    for (const m of [D, D * 0.75, D * 0.5]) {
+      const q = [p[0] + d[0] * m, p[1] + d[1] * m];
+      if ([-lg, 0, lg].some((v) => {
+        const c = [q[0] - d[1] * v, q[1] + d[0] * v];
+        return !inP(c, T.P) || Math.min(dEdge(T, c, true), dEdge(T, c, false)) < 1.2;
+      })) continue;
+      const N = e.t === "vo" ? E.map((x) => x !== e ? x : { ...e, pts: bout ? [...e.pts.slice(0, -1), q] : [q, ...e.pts.slice(1)] }) : [...E, { t: "vo", pts: [p, q], w: ALLEE, id: Math.max(...E.map((x) => x.id)) + 1 }], b = bilan(T, R, h, N);
+      if (!b.ko && b.pl >= Math.min(b0.pl, b.req) && b.nC === b0.nC && b.nI === b0.nI && b.am.rup.length <= b0.am.rup.length && b.am.sans.length <= b0.am.sans.length) {
+        E = N;
+        b0 = b;
+        break;
+      }
+    }
+  }
+  return E;
 }
 function affleure(T, R, h, els) {
   let E = els, b0 = bilan(T, R, h, E);
@@ -10798,7 +10858,7 @@ const HY = [
   { n: "Collectif", m: ["col", "mix"], l: [["toc", "Toiture", "", ["tuile", "ardoise", "attique"]], ["nb", "Nombre maximum d'immeubles", ""], ["lm", "Longueur minimale dès deux immeubles", "m"], ["fo", "Forme des immeubles", "", ["barre", "L"]], ["nc", "Niveaux (RDC compris)", "", "auto"], ["cc", "Dernier niveau en combles ou attique", "", ["auto", "oui", "non"]], ["ep", "Épaisseur maximale", "m"], ["lx", "Longueur maximale", "m"], ["ln", "Longueur minimale", "m"], ["kp", "SDP / emprise bâtie", "%"], ["ss", "Niveaux de sous-sol (parking)", ""], ["ms", "Surface par place en sous-sol", "m²"], ["stc", "Places par logement collectif", "pl.", "st"]] },
   { n: "Maisons", m: ["ind", "mix"], l: [["toi", "Toiture", "", ["ardoise", "tuile"]], ["ni", "Niveaux maximum (RDC compris)", ""], ["cg", "Compléter avec le T4 sans garage", "", ["auto", "non", "oui"]], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison sans garage", "m"], ["ja", "Profondeur du jardin", "m"], ["jn", "Jardin réduit au besoin jusqu'à", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
   { n: "Répartition du terrain", m: ["mix"], l: [["pc", "Part du terrain pour le collectif", "%"], ["pos", "Place du collectif", "", ["auto", "voie", "fond", "gauche", "droite"]]] },
-  { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Orientation des séjours", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un niveau, de sol fini à sol fini", "m"], ["pu", "Pente des toits en tuiles", "°"], ["pa", "Pente minimale en ardoises", "°"], ["pb", "Pente maximale en ardoises", "°"], ["kc", "Part comptée dans les combles", "%", "auto"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["ai", "Distance entre immeuble et voie", "m"], ["pp", "Places PMR en collectif", "%"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["hai", "Dessiner les haies", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
+  { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Orientation des séjours", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un niveau, de sol fini à sol fini", "m"], ["pu", "Pente des toits en tuiles", "°"], ["pa", "Pente minimale en ardoises", "°"], ["pb", "Pente maximale en ardoises", "°"], ["kc", "Part comptée dans les combles", "%", "auto"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["dg", "Dégagement au bout des voies en impasse", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["ai", "Distance entre immeuble et voie", "m"], ["pp", "Places PMR en collectif", "%"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["hai", "Dessiner les haies", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
 ];
 function hypUI() {
   const v = P.vue === "cmp" ? null : P.vue, fl = ([k, n, u, o]) => o === "bool" ? `<label style="grid-column:1/-1"><input type="checkbox" data-h="${k}" ${HP[k] ? "checked" : ""}> ${n}</label>` : Array.isArray(o) ? `<label>${n}<select data-h="${k}">${k === "toc" || k === "toi" ? toitOpt(k) : o.map((x) => `<option value="${x}" ${HP[k] === x ? "selected" : ""}>${LBL[x]}</option>`).join("")}</select></label>` : `<label>${n}${u ? " (" + u + ")" : ""}<input type="number" min="0" step="any" data-h="${k}" value="${esc(HP[k])}" placeholder="${o === "st" ? isN(R().st) ? nf(+R().st, +R().st % 1 ? 1 : 0) + " (PLU)" : isN(R().sm) ? "selon PLU" : nf(STDEF[k === "stc" ? "col" : "ind"], 1) + " (hypothèse)" : o || ""}"></label>`;

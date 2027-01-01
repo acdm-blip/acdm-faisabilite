@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:21,cg:'auto',or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ ver:21,dg:2,cg:'auto',or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40,38,42],[8.9,40,57,63],[11.4,20,70,90],[0,0]],
  ni:2,gm:2,gr:3,ec:3,fr:5.5,ja:8,jn:5,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur, garage. Les deux premières sont les modèles T4 R+1 de l'agence (cotes hors tout),
@@ -726,7 +726,18 @@ function generer(mod,T,R,h0){if(deuxM(mod,h0)){const a=generer(mod,T,R,{...h0,cg
   if(!man&&y.ok)y.els=elagueP(T,R,h0,fusion(T,R,h0,y.els));
   if(y.ok)y.els=affleure(T,R,h0,y.els);
   y.man=man;if(!r||y.ok&&(!r.ok||man<r.man))r=y;if(!man||!y.ok||mod==='ind')break;perte+=man}
- return r}
+ if(r&&r.ok)r.els=degage(T,R,h0,r.els);return r}
+// dégagement au bout d'une voie en impasse : la dernière place garde de quoi reculer (hypothèse dg, 2 m), si le plan reste aussi bon
+function degage(T,R,h,els){const D=val(h.dg,2);if(D<.5)return els;let E=els,b0=bilan(T,R,h,E);if(b0.ko)return E;
+ for(const{id,bout}of E.filter(e=>e.t==='vo'||e.t==='pk').flatMap(e=>[0,1].map(bout=>({id:e.id,bout})))){const e=E.find(x=>x.id===id),l=bout?[...axeC(e)].reverse():axeC(e),p=l[0],L=Math.hypot(p[0]-l[1][0],p[1]-l[1][1]);if(L<1||dEdge(T,p,true)<1.6)continue;
+  if(E.some(f=>f!==e&&(f.t==='rt'?dRect(f,p)<1.2:(f.t==='vo'||f.t==='pk')&&surAxe(axeC(f),p).d<=largC(f)/2+.9)))continue;
+  const d=[(p[0]-l[1][0])/L,(p[1]-l[1][1])/L],n=Math.floor(e.w/PL_W+1e-6),pres=P=>P.some(q=>Math.abs((q[0]-p[0])*d[0]+(q[1]-p[1])*d[1])<.9&&Math.hypot(q[0]-p[0],q[1]-p[1])<ALLEE/2+1.2);
+  if(!(e.t==='pk'&&rangs(e).some(s=>!b0.am.otee(e,s,bout?n-1:0))||E.some(i=>i.t==='ind'&&placesF(i,0).some(pres))))continue;
+  const lg=largC(e)/2;for(const m of[D,D*.75,D*.5]){const q=[p[0]+d[0]*m,p[1]+d[1]*m];
+   // la haie de la limite reste entière : 1,20 m libre au bout de la voie
+   if([-lg,0,lg].some(v=>{const c=[q[0]-d[1]*v,q[1]+d[0]*v];return !inP(c,T.P)||Math.min(dEdge(T,c,true),dEdge(T,c,false))<1.2}))continue;const N=e.t==='vo'?E.map(x=>x!==e?x:{...e,pts:bout?[...e.pts.slice(0,-1),q]:[q,...e.pts.slice(1)]}):[...E,{t:'vo',pts:[p,q],w:ALLEE,id:Math.max(...E.map(x=>x.id))+1}],b=bilan(T,R,h,N);
+   if(!b.ko&&b.pl>=Math.min(b0.pl,b.req)&&b.nC===b0.nC&&b.nI===b0.nI&&b.am.rup.length<=b0.am.rup.length&&b.am.sans.length<=b0.am.sans.length){E=N;b0=b;break}}}
+ return E}
 
 // finition : une voie file droit jusqu'à la limite et s'arrête au droit de la dernière place qu'elle dessert
 function affleure(T,R,h,els){let E=els,b0=bilan(T,R,h,E);const mieux=L=>{const b=bilan(T,R,h,L);if((b.ko&&!b0.ko)||b.pl<Math.min(b0.pl,b.req)||b.am.rup.length>b0.am.rup.length||b.am.sans.length>b0.am.sans.length)return;E=L;b0=b};
