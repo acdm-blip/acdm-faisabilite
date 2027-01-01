@@ -8,6 +8,7 @@ const alea=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)}
 // un immeuble en L a deux toits de même pente, réunis par un arêtier et une noue
 // toit terrasse : relevé d'étanchéité en rive, et volume de l'attique en retrait
 function toit(e){const h=e.w/2,v=e.d/2,G=l=>l.map(q=>glo(e,...q));let pans,lig;
+ if(e.ga&&!plat(e,HP)){const t=toit({...e,ga:0}),s=e.ga,a=s*h,b=s*(h-GAR.w),y=v+GAR.d,c=axes(e.a);t.pans.push({p:G([[a,v],[a,y],[b,y],[b,v]]),clair:c[1]*.62-c[0]*.78>0});t.lig.push(G([[a,v],[b,v]]));return t}
  if(plat(e,HP)){const a=e.c?foot(attE(e)):null,c=l=>[...l,l[0]];return{plat:1,att:a,pans:[{p:foot(e),clair:false},...(a?[{p:a,clair:true}]:[])],lig:[c(retrait(e,.2)),...(a?[c(a),c(retrait(attE(e),.2))]:[])],ar:[]}}
  if(enL(e)){const s=e.s||1,O=[s*h,v],I=[s*(h-e.d),-v],C=[s*(h-v),0],M=[-s*h,0],y=v-e.b,N=[s*(h-v),y];pans=[[[-s*h,v],O,C,M],[M,C,I,[-s*h,-v]],[O,[s*h,y],N,C],[C,N,[s*(h-e.d),y],I]];lig=[[M,C],[C,N],[O,C],[I,C]]}
  else if(axeV(e)){pans=[[[0,-v],[h,-v],[h,v],[0,v]],[[-h,-v],[0,-v],[0,v],[-h,v]]];lig=[[[0,-v],[0,v]]]}
@@ -23,7 +24,7 @@ const hachToit=e=>{const t=toit(e);if(t.plat)return[];return t.pans.flatMap((q,i
 const retrait=(e,m)=>foot({...e,w:e.w-2*m,d:e.d-2*m,...(enL(e)?{b:e.b-2*m}:{})}),filet=e=>retrait(e,.3);
 // ---- ombres portées vers le nord-est, longueur 0,6 fois la hauteur
 const enveloppe=P=>{const p=[...P].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),f=l=>{const o=[];for(const q of l){while(o.length>1&&cross(o[o.length-2],o[o.length-1],q)<=0)o.pop();o.push(q)}o.pop();return o};return[...f(p),...f(p.reverse())]};
-function ombres(e){const t=toit(e),he=hFac(e,HP),hf=hTot(e,HP),dec=(p,h)=>[p[0]+h*.37,p[1]+h*.47];if(t.plat)return[...parts(e).map(q=>{const F=foot(q);return enveloppe([...F,...F.map(p=>dec(p,he))])}),...(e.c?parts(attE(e)).map(q=>{const F=foot(q);return enveloppe([...F,...F.map(p=>dec(p,hf))])}):[])];return parts(e).map((q,i)=>{const F=foot(q);return enveloppe([...F,...F.map(p=>dec(p,he)),...t.ar[i].map(p=>dec(p,hf))])})}
+function ombres(e){const t=toit(e),he=hFac(e,HP),hf=hTot(e,HP),dec=(p,h)=>[p[0]+h*.37,p[1]+h*.47];if(t.plat)return[...parts(e).map(q=>{const F=foot(q);return enveloppe([...F,...F.map(p=>dec(p,he))])}),...(e.c?parts(attE(e)).map(q=>{const F=foot(q);return enveloppe([...F,...F.map(p=>dec(p,hf))])}):[])];return parts(e).map((q,i)=>{const F=foot(q);if(e.ga&&i)return enveloppe([...F,...F.map(p=>dec(p,GAR.h))]);return enveloppe([...F,...F.map(p=>dec(p,he)),...t.ar[i].map(p=>dec(p,hf))])})}
 // ---- symboles : houppier à bord entaillé
 const rond=(x,y,r)=>Array.from({length:28},(_,i)=>[x+r*Math.cos(i*Math.PI/14),y+r*Math.sin(i*Math.PI/14)]);
 const entailles=a=>Array.from({length:13},(_,i)=>{const t=(i+alea(a.k+i*3.1)*.7)*Math.PI*2/13,q=a.r*(.5+.35*alea(a.k*2.3+i)),w=.06;return[[a.x+a.r*Math.cos(t-w),a.y+a.r*Math.sin(t-w)],[a.x+q*Math.cos(t),a.y+q*Math.sin(t)],[a.x+a.r*Math.cos(t+w),a.y+a.r*Math.sin(t+w)]]});
@@ -31,7 +32,7 @@ const entailles=a=>Array.from({length:13},(_,i)=>{const t=(i+alea(a.k+i*3.1)*.7)
 const fleche=(p,d,t)=>[[p[0]+d[0]*t,p[1]+d[1]*t],[p[0]-d[1]*t*.6,p[1]+d[0]*t*.6],[p[0]+d[1]*t*.6,p[1]-d[0]*t*.6]];
 function fleches(els){const o=[],res=els.filter(e=>e.t==='vo'||e.t==='pk'||e.t==='rt'),vu=[];
  for(const e of els)if(e.t==='vo')for(const[p,q]of[[e.pts[0],e.pts[1]],[e.pts[e.pts.length-1],e.pts[e.pts.length-2]]]){if(dEdge(T,p,true)>1.6||vu.some(v=>Math.hypot(v[0]-p[0],v[1]-p[1])<6))continue;vu.push(p);const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,d=[(q[0]-p[0])/l,(q[1]-p[1])/l];o.push({P:fleche([p[0]-d[0]*1.2,p[1]-d[1]*1.2],d,2.4),acces:[p[0]-d[0]*3,p[1]-d[1]*3]})}
- for(const e of els){if(e.t==='ind'){const x=glo(e,.35*e.w-.75,e.d/2+1),c=axes(e.a);o.push({P:fleche(x,[c[1],-c[0]],.9)})}
+ for(const e of els){if(e.t==='ind'){const x=e.ga?glo(e,e.ga*(e.w/2-GAR.w-.65),e.d/2+1.1):glo(e,.35*e.w-.75,e.d/2+1),c=axes(e.a);o.push({P:fleche(x,[c[1],-c[0]],.9)})}
   if(e.t==='col'&&res.length){const m=porte(e,els,HP),c=axes(e.a);o.push({P:fleche(glo(e,m.u,m.s*(e.d/2+1.5)),[c[1]*m.s,-c[0]*m.s],1.5)})}}
  return o}
 // ---- plantation : calculée d'après le plan, donc remise à jour à chaque modification

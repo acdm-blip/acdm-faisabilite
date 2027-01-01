@@ -4,7 +4,7 @@ const PLATE=.3,SOUS=2.8,TALUS=.5; // plate-forme sous le rez-de-chaussée, haute
 const COU={deb:'#f0d28a',rem:'#dca48c',terre:'#efeae3',tn:'#7a5a35',poche:'#3a3a3a'};
 const zTN=p=>S.topo?bil(S.topo.g,T.G(p)):NaN;
 // ---- niveau du rez-de-chaussée : altitude moyenne du terrain sous le bâtiment, plus l'écart choisi (dz)
-function assise(e){const Z=[];for(const q of parts(e)){const n=Math.max(2,Math.round(q.w)),m=Math.max(2,Math.round(q.d));for(let i=0;i<n;i++)for(let j=0;j<m;j++){const z=zTN(glo(q,(i+.5)/n*q.w-q.w/2,(j+.5)/m*q.d-q.d/2));if(isFinite(z))Z.push(z)}}if(!Z.length)return null;
+function assise(e){const Z=[];for(const q of e.ga?[{...e,ga:0}]:parts(e)){const n=Math.max(2,Math.round(q.w)),m=Math.max(2,Math.round(q.d));for(let i=0;i<n;i++)for(let j=0;j<m;j++){const z=zTN(glo(q,(i+.5)/n*q.w-q.w/2,(j+.5)/m*q.d-q.d/2));if(isFinite(z))Z.push(z)}}if(!Z.length)return null;
  const moy=Z.reduce((a,b)=>a+b,0)/Z.length,z0=Math.round((moy+(e.dz||0))*20)/20,ss=e.t==='col'?val(HP.ss,0):0,pf=z0-PLATE-ss*SOUS,A=empE(e)/Z.length,B=foot(e).map(zTN).filter(isFinite),min=Math.min(...Z,...B),max=Math.max(...Z,...B);let deb=0,rem=0;for(const z of Z)z>pf?deb+=(z-pf)*A:rem+=(pf-z)*A;
  return{z0,moy,min,max,ss,pf,deb,rem,aval:z0-min,amont:max-z0}}
 const faite=e=>hTot(e,HP);
@@ -28,7 +28,7 @@ function coupe(o){const els=o.els,[A,Z]=ligneCoupe(o),L=Math.hypot(Z[0]-A[0],Z[1
  const TNs=s=>{const u=Math.max(0,Math.min(N,s/ds)),i=Math.min(N-1,Math.floor(u));return tn[i]+(tn[i+1]-tn[i])*(u-i)};
  const lim=T.E.map(e=>({s:croise(A,Z,e.a,e.b),v:e.v})).filter(x=>x.s!=null&&x.s>=0&&x.s<=1).map(x=>({...x,s:x.s*L})).sort((a,b)=>a.s-b.s),dedans=s=>inP(at(s),T.P);
  // bâtiments coupés : intervalles exacts, profil du toit entre les points remarquables
- const bat=[];for(const e of els)if(e.t==='col'||e.t==='ind'){const F=foot(e),t=toit(e),X=F.map((p,i)=>croise(A,Z,p,F[(i+1)%F.length])).filter(v=>v!=null).map(v=>v*L).sort((a,b)=>a-b),K=t.ar.flatMap(l=>l.map((p,i)=>i?croise(A,Z,l[i-1],p):null)).filter(v=>v!=null).map(v=>v*L),as=plat?{z0:0,min:0,max:0,moy:0,ss:e.t==='col'?val(HP.ss,0):0,aval:0,amont:0,deb:0,rem:0}:assise(e);if(!as)continue;
+ const bat=[];for(const e of els)if(e.t==='col'||e.t==='ind'){const F=foot(e.ga?{...e,ga:0}:e),t=toit(e),X=F.map((p,i)=>croise(A,Z,p,F[(i+1)%F.length])).filter(v=>v!=null).map(v=>v*L).sort((a,b)=>a-b),K=t.ar.flatMap(l=>l.map((p,i)=>i?croise(A,Z,l[i-1],p):null)).filter(v=>v!=null).map(v=>v*L),as=plat?{z0:0,min:0,max:0,moy:0,ss:e.t==='col'?val(HP.ss,0):0,aval:0,amont:0,deb:0,rem:0}:assise(e);if(!as)continue;
   const he=hBat(e,HP),hf=faite(e),haut=s=>{const p=at(s);let h=0;for(const q of parts(e)){const[u,v]=loc(q,p),lon=enL(e)&&q.w<=q.d||axeV(q),tr=(lon?q.w:q.d)/2,x=Math.abs(lon?u:v);if(Math.abs(u)<=q.w/2+.02&&Math.abs(v)<=q.d/2+.02||enL(e)&&x<=tr&&Math.abs(lon?v:u)<=(lon?q.d:q.w)/2+e.d/2&&inPoly(p,F))h=Math.max(h,(hf-he)*(1-x/tr))}return he+Math.max(0,h)};
   for(let i=0;i+1<X.length;i++){const a=X[i],b=X[i+1];if(b-a<.3||!inPoly(at((a+b)/2),F)||a<0||b>L)continue;const P=[a+.001,...K.filter(k=>k>a+.05&&k<b-.05),b-.001].sort((x,y)=>x-y);const rec=[];if(t.plat&&t.att){const Y=t.att.map((p,i)=>croise(A,Z,p,t.att[(i+1)%t.att.length])).filter(v=>v!=null).map(v=>v*L).sort((p,q)=>p-q);for(let k=0;k+1<Y.length;k++)if(Y[k+1]-Y[k]>.5&&Y[k]>=a-.01&&Y[k+1]<=b+.01&&inPoly(at((Y[k]+Y[k+1])/2),t.att))rec.push([Y[k],Y[k+1]])}
    bat.push({e,a,b,as,he,hf,plat:t.plat,rec,toit:t.plat?[[a,as.z0+he+RELEVE],...rec.flatMap(([p,q])=>[[p,as.z0+hf],[q,as.z0+hf]]),[b,as.z0+he+RELEVE]]:P.map(s=>[s,as.z0+haut(s)])})}}
