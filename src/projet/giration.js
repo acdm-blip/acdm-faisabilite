@@ -30,7 +30,7 @@ const rExt=()=>Math.hypot(VEH.R+VEH.w/2,VEH.L-VEH.ro),rInt=()=>VEH.R-VEH.w/2;
 // bande balayée : enveloppes successives du véhicule, réunies par sens de marche
 function balayage(t){const o={av:[],ar:[]};for(let i=0;i<t.length-1;i+=2){const j=Math.min(t.length-1,i+2);let m=i;for(let k=i+1;k<=j;k++)if(t[k].g!==t[i+1].g){m=k-1;break}const e=m>i?m:j,F=enveloppe([...caisse(t[i].s),...caisse(t[e].s)]);o[t[i+1].g>0?'av':'ar'].push(poly(F));if(m>i)i=m-2}return{av:o.av.length?unir(o.av):[],ar:o.ar.length?unir(o.ar):[]}}
 const CGIR={av:[226,112,44],ar:[36,92,170]};
-function pageGiration(d,m,g){const els=P.m[m].els,f={x:8,y:8,w:304,h:262},sc=echelle(f),F=planPdf(d,f,sc,els,{lab:0}),x=320,W=92,op=o=>d.setGState(new d.GState({opacity:o,'stroke-opacity':o}));
+function pageGiration(d,m,g){const els=P.m[m].els,f={x:8,y:8,w:304,h:262},sc=echelle(f),F=planPdf(d,f,sc,els,{lab:0,reg:0}),x=320,W=92,op=o=>d.setGState(new d.GState({opacity:o,'stroke-opacity':o}));
  fenetre(d,f,()=>{op(.45);d.setFillColor(255,255,255);d.rect(f.x,f.y,f.w,f.h,'F');op(1);
   for(const p of dessin(els).voirie){d.setDrawColor(...NOIR);d.setLineWidth(.2);path(d,F,[p.map(r=>r.map(T.G))],'S')}
   if(g.ok){const B=balayage(g.t);for(const k of['av','ar'])if(B[k].length){d.setFillColor(...CGIR[k]);d.setDrawColor(...CGIR[k]);d.setLineWidth(.15);op(.35);path(d,F,B[k].map(p=>p.map(r=>r.map(T.G))),'F');op(1);path(d,F,B[k].map(p=>p.map(r=>r.map(T.G))),'S')}
