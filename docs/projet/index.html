@@ -9515,7 +9515,7 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
         l(allege(P2), PAY.env, 0.15, { d: [1.6, 0.9] });
         G.push(O.pop());
         if (det) t(det.a - 2.2 - u * 1.5, P2[Math.max(0, Math.min(P2.length - 1, Lg(det.a - 3) - Lg(a)))][1] + u * 1.7, no + " " + nf(h2, h2 % 1 ? 1 : 0) + " m", { z: 0.9, c: PAY.env });
-        t(a - u * 0.4, P2[0][1] - u * 0.3, no + " " + nf(h2, h2 % 1 ? 1 : 0) + " m", { a: "end", z: 0.8, c: PAY.env });
+        else t(a - u * 0.4, P2[0][1] - u * 0.3, no + " " + nf(h2, h2 % 1 ? 1 : 0) + " m", { a: "end", z: 0.8, c: PAY.env });
       }
     }
   }
@@ -9690,9 +9690,9 @@ const maisonDet = (o) => {
   return m == null ? void 0 : m.b;
 };
 function pageCoupeM(d, m) {
-  const B = coupeBB(P.m[m]), o = B ? B.o : P.m[m], b = B ? B.b : maisonDet(o), f = { x: 8, y: 8, w: 404, h: 252 }, sc = [40, 50, 75, 100].find((s) => (b.b - b.a + 5) * 1e3 / s < f.w && (b.hf + (B ? 2.4 : 4.2)) * 1e3 / s < f.h) || 100, k = 1e3 / sc, u = 2.9 * sc / 1e3, D = dessinCoupe(o, u, { det: b }), cx = Math.max(f.w / 2 / k - 6, Math.min(D.c.L + 6 - f.w / 2 / k, (b.a + b.b) / 2)), y0 = b.as.z0 - (B ? 1.75 : 2), X = (x) => f.x + f.w / 2 + (x - cx) * k, Y = (y) => f.y + f.h - (y - y0) * k;
+  const B = coupeBB(P.m[m]), o = B ? B.o : P.m[m], b = B ? B.b : maisonDet(o), f = { x: 8, y: 38, w: 404, h: 190 }, sc = 100, k = 1e3 / sc, u = 2.5 * sc / 1e3, D = dessinCoupe(o, u, { det: b }), cx = Math.max(f.w / 2 / k - 6, Math.min(D.c.L + 6 - f.w / 2 / k, (b.a + b.b) / 2)), y0 = b.as.z0 - 4, X = (x) => f.x + f.w / 2 + (x - cx) * k, Y = (y) => f.y + f.h - (y - y0) * k;
   fenetre(d, f, () => pdfO(d, D.O, X, Y, u * k / 0.3528));
-  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. ${plafC(b.toit, TOITURE / Math.cos(penteE(b.e, HP) * RD), b.as.z0 + b.e.n * heE("ind", HP) + PLAF, b.a + 0.35, b.b - 0.35).length ? `Faux plafond à ${nf(PLAF, 2)} m dans les combles.` : `Combles trop bas pour un faux plafond à ${nf(PLAF, 2)} m.`}` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} ${b.e.ga && B ? `Coupe dans l'axe du garage : 5,17 m de profondeur intérieure, porte sectionnelle de ${nf(HPG, 2)} m de haut. ` : ""}Coupe de principe, maison ${o.els.filter((x) => x.t === "ind").indexOf(b.e) + 1}.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
+  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. ${plafC(b.toit, TOITURE / Math.cos(penteE(b.e, HP) * RD), b.as.z0 + b.e.n * heE("ind", HP) + PLAF, b.a + 0.35, b.b - 0.35).length ? `Faux plafond à ${nf(PLAF, 2)} m dans les combles.` : `Combles trop bas pour un faux plafond à ${nf(PLAF, 2)} m.`}` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} ${b.e.ga && B ? `Coupe dans l'axe du garage : 5,17 m de profondeur intérieure, porte sectionnelle de ${nf(HPG, 2)} m de haut. ` : ""}Coupe de principe, maison ${o.els.filter((x) => x.t === "ind").indexOf(b.e) + 1}.`, f.x + 2, f.y + f.h + 6, { z: 7.5, w: f.w - 4, c: GR });
   return "1/" + nf(sc);
 }
 function dxfCoupe(E, o, tr) {
@@ -10264,7 +10264,9 @@ const CAL_ETAGES = [["ETAGES_MURS", 7], ["ETAGES_BAIES", 9], ["ETAGES_TRAITS", 8
         v: [["Garage", [0.22, -0.87, 2.95, 4.3]], ["", [0.32, 4.45, 3.05, 5.35]], ["Séjour cuisine", [0.32, 5.42, 6.4, 8.86]], ["", [0.32, 5.35, 1.17, 5.42]], ["", [3.05, 5.3, 3.11, 5.42]], ["", [3.11, 3.86, 6.4, 5.42]], ["Entrée", [3.11, 0.36, 4.42, 3.86]], ["", [4.5, 3.22, 5.78, 3.86]], ["Gaine", [5.84, 3.22, 6.4, 3.8]], ["", [4.49, 2.26, 5.12, 3.13]], ["Salle d'eau", [4.49, 0.36, 6.4, 2.2]], ["", [5.19, 2.2, 6.4, 3.13]]],
         po: [[3.03, 1.74, "N", 0.83, "E"], [4.455, 0.95, "N", 0.83, "O"], [3.08, 4.5, "N", 0.73, "E"]],
         fe: [["av", 3.17, 4.12, "porte", "Entrée"], ["av", 5.22, 5.82, "haut", "Salle d'eau"], ["ar", 1.2, 3.6, "pf", "Séjour"], ["ar", 4.2, 5.08, "pf", "Cuisine"]],
-        tx: [["Garage", 1.58, 2.3, 14.03, "2,73 x 5,17 m"], ["Entrée", 3.77, 2.9, 4.15], ["Séjour cuisine", 3.3, 6.02, 28.13], ["Salle d'eau", 5.45, 1.72, 4.69]],
+        tx: [["Garage", 1.65, 2.3, 14.03], ["Entrée", 3.77, 2.9, 4.15], ["Séjour cuisine", 2.9, 5.84, 28.13], ["Salle d'eau", 5.5, 1.74, 4.69]],
+        ch: [[0.22, 2.95, 0.1, "2,73", 1.6], [3.11, 4.42, 2.1, "1,30", 3.9], [0.32, 6.4, 6.27, "6,11", 2.3], [4.49, 6.4, 1.12, "1,92", 5.98]],
+        cv: [[-0.87, 4.3, 0.75, "5,17", 3.2], [0.36, 4.48, 4.3, "4,12", 3.55], [4.46, 8.86, 4.22, "4,40", 5.1], [0.36, 3.14, 5.5, "2,78", 2.67]],
         mk: [["r", 0.34, 6.75, 0.82, 7.95], ["r", 1.55, 6.75, 2.4, 7.9], ["r", 3.15, 6.4, 3.95, 8.55], ["r", 3.15, 6.4, 3.4, 8.55], ["r", 4.85, 6.6, 5.65, 8.2], ["r", 4.45, 6.75, 4.8, 7.2], ["r", 4.45, 7.5, 4.8, 7.95], ["r", 5.7, 6.75, 6.05, 7.2], ["r", 5.7, 7.5, 6.05, 7.95], ["r", 5.8, 3.86, 6.4, 5.1], ["r", 5.88, 3.95, 6.3, 4.4], ["r", 4.52, 3.24, 5.12, 3.84], ["r", 5.16, 3.24, 5.76, 3.84], ["c", 4.8, 2.7, 0.27], ["r", 4.55, 0.4, 5.1, 0.82], ["c", 4.83, 0.6, 0.14], ["r", 5.72, 0.55, 6.08, 0.95], ["r", 6.08, 0.5, 6.38, 1], ["r", 5.22, 2.24, 6.38, 3.1]],
         ma: [[4.48, 3.18, 4.5, 3.86], [5.78, 3.18, 5.84, 3.86], [5.84, 3.8, 6.4, 3.86]],
         l: [[[1.17, 5.35], [1.17, 6.03]], [[0.32, 6.03], [1.17, 6.03]], [[0.32, 5.8], [1.17, 5.8]], [[0.32, 5.57], [1.17, 5.57]], [[1.17, 5.35], [0.32, 5.3]], [[1.17, 5.35], [0.32, 4.85]], [[1.17, 5.35], [0.75, 4.47]], [[1.17, 5.35], [1.17, 4.47]], [[1.42, 5.35], [1.42, 4.47]], [[1.67, 5.35], [1.67, 4.47]], [[1.92, 5.35], [1.92, 4.47]], [[2.05, 5.35], [2.25, 4.47]], [[2.12, 5.35], [2.32, 4.47]], [[0.34, 8.78], [0.34, 8.78]]]
@@ -10273,7 +10275,9 @@ const CAL_ETAGES = [["ETAGES_MURS", 7], ["ETAGES_BAIES", 9], ["ETAGES_TRAITS", 8
         v: [["Chambre 2", [0.32, 5.48, 3.45, 8.86]], ["Dressing", [3.52, 6.62, 6.4, 8.86]], ["Escalier", [0.32, 4.47, 3.5, 5.42]], ["Dégagement", [3.5, 3.32, 4.62, 6.55]], ["Chambre 1", [0.32, 0.36, 3.13, 4.4]], ["", [3.13, 3.32, 3.45, 4.4]], ["Chambre 3", [3.2, 0.36, 6.4, 3.25]], ["WC", [4.69, 3.32, 6.02, 4.23]], ["Gaine", [6.07, 3.32, 6.4, 4.23]], ["Salle de bains", [4.69, 4.3, 6.4, 6.55]]],
         po: [[3.48, 5.6, "N", 0.83, "O"], [3.48, 4.35, "S", 0.83, "O"], [4.5, 3.285, "O", 0.83, "S"], [3.62, 6.585, "E", 0.83, "N"], [4.655, 6.48, "S", 0.83, "O"], [4.655, 4.18, "S", 0.73, "O"]],
         fe: [["av", 1.2, 2.1, "fe", "Chambre 1"], ["av", 4.58, 5.48, "fe", "Chambre 3"], ["ar", 1.52, 2.42, "fe", "Chambre 2"], ["ar", 4.88, 5.78, "fe", "Dressing"]],
-        tx: [["Chambre 1", 1.3, 3.3, 11.64, "2,80 x 4,05 m"], ["Chambre 2", 2.55, 6.45, 10.5, "3,12 x 3,38 m"], ["Chambre 3", 5.5, 2.85, 9.35], ["Dressing", 5, 7.8, 6.51], ["Salle de bains", 5.45, 5.75, 3.9], ["WC", 5.01, 3.95, 1.2], ["Dgt", 4.07, 4.98, 3.67]],
+        tx: [["Chambre 1", 1.3, 3.3, 11.64], ["Chambre 2", 1.75, 6.5, 10.5], ["Chambre 3", 5.5, 2.85, 9.35], ["Dressing", 4.9, 7.73, 6.51], ["Salle de bains", 5.45, 5.8, 3.9], ["WC", 5, 3.95, 1.2], ["Dgt", 4.03, 4.98, 3.67]],
+        ch: [[0.32, 3.13, 0.85, "2,80", 1.3], [0.32, 3.45, 8.5, "3,12", 1.5], [3.2, 6.4, 0.66, "3,24", 4.9], [3.52, 6.4, 8.18, "2,92", 4.3], [4.69, 6.4, 5.16, "1,72", 4.95], [4.69, 6.02, 3.44, "1,32", 5.38], [3.52, 4.62, 4.3, "1,10", 4.03]],
+        cv: [[0.36, 4.4, 2.78, "4,05", 1.9], [5.48, 8.86, 2.75, "3,38", 7.6], [0.36, 3.25, 4.2, "2,90", 1.5], [6.62, 8.86, 6.15, "2,23", 7.5], [4.3, 6.55, 6.28, "2,27", 6.28], [3.32, 4.23, 5.62, "0,91", 3.93], [3.32, 6.55, 4.5, "3,23", 3.72]],
         mk: [["r", 0.34, 6.95, 2.24, 8.35], ["r", 0.34, 6.95, 0.8, 7.6], ["r", 0.34, 7.7, 0.8, 8.35], ["r", 0.34, 1.4, 2.24, 2.8], ["r", 0.34, 1.4, 0.8, 2.05], ["r", 0.34, 2.15, 0.8, 2.8], ["r", 4.5, 0.95, 6.38, 2.35], ["r", 5.92, 0.95, 6.38, 1.6], ["r", 5.92, 1.7, 6.38, 2.35], ["r", 0.32, 5.5, 1.55, 6.1], ["r", 0.32, 3.78, 1.55, 4.38], ["r", 3.22, 0.38, 3.82, 1.6], ["r", 4.72, 4.34, 6.38, 5], ["c", 6.05, 4.67, 0.05], ["r", 5.92, 5.1, 6.38, 5.6], ["r", 5.35, 3.58, 5.78, 3.98], ["r", 5.78, 3.52, 6, 4.04]],
         l: [[[1.17, 5.42], [1.17, 4.47]], [[1.17, 5.42], [0.75, 4.47]], [[1.17, 5.42], [0.32, 4.85]], [[1.17, 5.42], [0.32, 5.3]], ...[1.42, 1.67, 1.92, 2.17, 2.42, 2.67, 2.92, 3.17, 3.42].map((x) => [[x, 4.47], [x, 5.42]]), [[0.9, 4.95], [3.4, 4.95]], [[3.25, 4.85], [3.4, 4.95], [3.25, 5.05]]]
       }
@@ -10291,7 +10295,9 @@ const CAL_ETAGES = [["ETAGES_MURS", 7], ["ETAGES_BAIES", 9], ["ETAGES_TRAITS", 8
         v: [["Séjour cuisine", [0.33, 3.53, 5.32, 9.8]], ["Salle d'eau", [0.33, 0.35, 2.3, 3.45]], ["", [2.3, 0.35, 2.64, 1]], ["", [2.37, 2.05, 3.02, 3.45]], ["Entrée", [3.08, 0.35, 4.27, 3.53]], ["", [2.37, 1.08, 3.08, 1.98]], ["", [2.7, 0.35, 3.08, 1.08]], ["Escalier", [4.33, 0.35, 5.32, 3.53]], ["", [4.27, 0.35, 4.33, 1.25]]],
         po: [[2.335, 1.1, "N", 0.83, "E"], [3.05, 2.1, "N", 1.3, ""]],
         fe: [["av", 3.15, 4.1, "porte", "Entrée"], ["av", 0.82, 1.42, "haut", "Salle d'eau"], ["pg", 6.65, 9.15, "pf", "Séjour, en pignon"], ["ar", 3.2, 4.12, "fe", "Séjour"]],
-        tx: [["Entrée", 3.67, 2.75, 4.54], ["Salle d'eau", 1.2, 1.75, 6.34], ["Séjour cuisine", 2.75, 6.3, 30.96, "4,98 x 6,29 m"], ["Pl.", 2.7, 2.75, 0.97]],
+        tx: [["Entrée", 3.62, 2.75, 4.54], ["Salle d'eau", 1.02, 1.75, 6.34], ["Séjour cuisine", 2.9, 6.35, 30.96], ["Pl.", 2.67, 2.72, 0.97]],
+        ch: [[0.33, 2.3, 2.2, "1,97", 1.2], [3.08, 4.27, 2.12, "1,20", 3.6], [0.33, 5.32, 9.03, "4,98", 4.3], [2.37, 3.02, 2.25, "0,65", 2.69]],
+        cv: [[0.35, 3.5, 1.86, "3,15", 1.05], [0.35, 3.53, 4.14, "3,22", 3.2], [3.53, 9.8, 1.3, "6,29", 7.2], [2.05, 3.45, 2.93, "1,40", 3.17]],
         mk: [["r", 0.9, 9.3, 2.1, 9.78], ["r", 2.4, 7.55, 3.25, 8.7], ["r", 4.5, 6.8, 5.3, 8.95], ["r", 5.08, 6.8, 5.3, 8.95], ["r", 2.3, 4.75, 4, 5.55], ["r", 2.45, 4.35, 2.9, 4.7], ["r", 3.35, 4.35, 3.8, 4.7], ["r", 2.45, 5.6, 2.9, 5.95], ["r", 3.35, 5.6, 3.8, 5.95], ["r", 0.98, 3.55, 2.95, 4.15], ["r", 1.05, 3.63, 1.75, 4.05], ["c", 2.55, 3.72, 0.09], ["c", 2.8, 3.72, 0.09], ["c", 2.55, 3.98, 0.09], ["c", 2.8, 3.98, 0.09], ["r", 0.35, 4.2, 0.95, 5.4], ["r", 0.35, 2.55, 1.55, 3.43], ["r", 1.7, 3.05, 2.26, 3.43], ["r", 0.35, 0.62, 0.58, 1.05], ["r", 0.58, 0.66, 0.98, 1.02], ["r", 2.02, 0.38, 2.62, 0.98]],
         ma: [[0.93, 3.53, 0.98, 4.18], [0.33, 4.15, 0.98, 4.18], [1.55, 2.55, 1.6, 3.45]],
         l: [[[4.33, 1.1], [5.32, 0.35]], [[4.33, 1.1], [4.85, 0.35]], [[4.33, 1.1], [5.32, 0.8]], ...[1.1, 1.36, 1.63, 1.89].map((y) => [[4.33, y], [5.32, y]]), [[4.33, 2.2], [5.32, 2.45]], [[4.33, 2.28], [5.32, 2.53]]]
@@ -10300,7 +10306,9 @@ const CAL_ETAGES = [["ETAGES_MURS", 7], ["ETAGES_BAIES", 9], ["ETAGES_TRAITS", 8
         v: [["Chambre 2", [0.33, 5.08, 2.79, 9.8]], ["Chambre 3", [2.86, 5.08, 5.32, 9.8]], ["Dégagement", [1.82, 4, 5.32, 5.02]], ["WC", [0.33, 4.2, 1.75, 5.02]], ["", [0.95, 3.55, 1.75, 4.2]], ["Gaine", [0.33, 3.55, 0.9, 4.15]], ["Chambre 1", [1.82, 0.35, 4.27, 3.93]], ["", [0.33, 0.35, 1.82, 3.48]], ["Escalier", [4.33, 0.35, 5.32, 4]]],
         po: [[2.74, 5.05, "O", 0.83, "N"], [2.92, 5.05, "E", 0.83, "N"], [1.785, 4.98, "S", 0.73, "E"], [2.9, 3.965, "O", 0.83, "S"]],
         fe: [["av", 2.15, 3.07, "fe", "Chambre 1"], ["ar", 0.97, 1.89, "fe", "Chambre 2"], ["ar", 3.03, 3.95, "fe", "Chambre 3"]],
-        tx: [["Chambre 1", 1.25, 2.75, 13.35, "3,88 x 3,62 m"], ["Chambre 2", 1.55, 6.5, 11.64, "2,45 x 4,75 m"], ["Chambre 3", 4.1, 6.5, 11.69, "2,46 x 4,75 m"], ["Dgt", 3.9, 4.6, 3.53], ["WC", 1.25, 4.3, 1.61]],
+        tx: [["Chambre 1", 1.15, 2.75, 13.35], ["Chambre 2", 1.5, 6.5, 11.64], ["Chambre 3", 4.15, 6.5, 11.69], ["Dgt", 3.9, 4.6, 3.53], ["WC", 1.27, 4.32, 1.61]],
+        ch: [[0.33, 4.27, 0.8, "3,88", 1.2], [0.33, 2.79, 9.25, "2,45", 1.2], [2.86, 5.32, 9.25, "2,46", 4.3], [1.82, 5.32, 4.16, "3,53", 3.2], [0.33, 1.75, 4.7, "1,38", 1.4]],
+        cv: [[0.35, 3.93, 2.15, "3,62", 3.05], [5.08, 9.8, 2.58, "4,75", 8.55], [5.08, 9.8, 3.2, "4,75", 8.55], [4, 5.02, 5.1, "1,00", 4.55], [3.55, 5.02, 1.66, "1,47", 3.88]],
         mk: [["r", 0.35, 7.1, 2.25, 8], ["r", 0.35, 7.1, 0.8, 8], ["r", 3.4, 7.1, 5.3, 8], ["r", 4.85, 7.1, 5.3, 8], ["r", 2.35, 1.1, 4.25, 2.5], ["r", 3.78, 1.1, 4.25, 1.75], ["r", 3.78, 1.85, 4.25, 2.5], ["r", 0.35, 4.45, 0.55, 4.9], ["r", 0.55, 4.5, 0.95, 4.85], ["r", 1.15, 3.57, 1.65, 3.8]],
         l: [[[4.33, 1.1], [5.32, 0.35]], [[4.33, 1.1], [4.85, 0.35]], [[4.33, 1.1], [5.32, 0.8]], ...Array.from({ length: 11 }, (_, i) => 1.1 + i * 0.264).map((y) => [[4.33, y], [5.32, y]]), [[4.82, 1], [4.82, 3.9]], [[4.72, 3.75], [4.82, 3.9], [4.92, 3.75]]]
       }
@@ -10333,7 +10341,7 @@ function dessinMaison(k, i, e, u, terr = 3) {
   }
   if (ga && i) {
     f(R([0, -GAR.d, GAR.w, 0]), "#eeeeec", { c: G, w: 0.13 });
-    t(GAR.w / 2, -GAR.d / 2, 0.8, "Toiture du garage", { c: "#555555", co: 1 });
+    t(GAR.w / 2, -GAR.d * 0.72, 0.8, "Toiture du garage", { c: "#555555", co: 1 });
   }
   f(ga && !i ? [[0, -GAR.d], [GAR.w, -GAR.d], [GAR.w, 0], [M.w, 0], [M.w, M.d], [0, M.d]] : R([0, 0, M.w, M.d]), N);
   for (const [n, r] of q.v) f(R(r), n === "Garage" ? "#f4f4f2" : n === "Gaine" ? "#b9bcc0" : "#ffffff");
@@ -10391,7 +10399,15 @@ function dessinMaison(k, i, e, u, terr = 3) {
       l([[m - 0.39, y - 0.5], [m + 0.39, y + 0.5]], 0.06, "#4f6b85");
     }
   }
-  for (let [n, x, y, s, c] of q.tx) {
+  const RC = "#b3261e", piece = (a, b, s, m) => {
+    l([a, b], 0.09, RC);
+    for (const p of [a, b]) l([[p[0] - u * 0.2, p[1] - u * 0.2], [p[0] + u * 0.2, p[1] + u * 0.2]], 0.2, RC);
+    const v = a[0] === b[0];
+    t(m[0] - (v ? u * 0.55 : 0), m[1] + (v ? 0 : u * 0.55), 0.72, s, { c: RC, h: 1, co: 1, ...v ? { r: 90 } : {} });
+  };
+  for (const [a, b, y, s, x] of q.ch) piece([a, y], [b, y], s, [x, y]);
+  for (const [a, b, x, s, y] of q.cv) piece([x, a], [x, b], s, [x, y]);
+  for (let [n, x, y, s] of q.tx) {
     if (C) for (const f2 of q.fe) {
       const Y = f2[0] === "av" ? M.d * 0.25 : M.d * 0.75;
       if (Math.abs(y - Y) < 0.5 + u * 0.8 && x > f2[1] - 0.9 && x < f2[2] + 0.9) y = Y + (f2[0] === "av" ? 1 : -1) * (0.5 + u * 0.9);
@@ -10405,7 +10421,6 @@ function dessinMaison(k, i, e, u, terr = 3) {
     T2(C ? 0 : 0.6, z, n, { b: 1 });
     if (!C) {
       T2(-0.6, 0.85, nf(s, 2) + " m²");
-      if (c) T2(-1.65, 0.75, c, { c: "#555555" });
     }
   }
   const cote = (a, b, s) => {
@@ -10438,34 +10453,44 @@ function typesDossier(L) {
   }
   return o;
 }
-function pageMaison(d, q) {
-  const M = PTM[q.k], sc = 50, mm = 1e3 / sc, u = 2.5 * sc / 1e3, N = q.n > 1 || q.c ? [0, 1] : [0], ba = 261, pos = [22, 22 + M.w * mm + 19];
-  tx(d, nomTM(q) + " - " + q.par.map(([m, n]) => n + " " + (n > 1 ? "maisons" : "maison") + " (" + NOM[m].toLowerCase() + ")").join(", "), 10, 13, { z: 11, b: 1, c: NOIR });
-  const D = N.map((i) => dessinMaison(q.k, i, q.e, u, 1.2)), yb = ba + D[0].cadre[1] * mm;
+const SCM = 100;
+function planchesMaison(L) {
+  const o = [], t = typesDossier(L);
+  while (t.length) o.push(t.splice(0, 2));
+  return o;
+}
+function pageMaisons(d, l) {
+  l.forEach((q, i) => blocMaison(d, q, 10 + i * 203));
+  return "1/" + SCM;
+}
+function blocMaison(d, q, x0) {
+  const M = PTM[q.k], mm = 1e3 / SCM, u = 2.5 * SCM / 1e3, N = q.n > 1 || q.c ? [0, 1] : [0], ba = 160, pos = [x0 + 14, x0 + 14 + M.w * mm + 25], FW = 197;
+  tx(d, nomTM(q) + " - " + q.par.map(([m, n]) => n + " " + (n > 1 ? "maisons" : "maison") + " (" + NOM[m].toLowerCase() + ")").join(", "), x0, 14, { z: 11, b: 1, c: NOIR });
+  const D = N.map((i) => dessinMaison(q.k, i, q.e, u)), yb = ba + D[0].cadre[1] * mm;
   N.forEach((i, n) => {
     const X = (a) => pos[n] + a * mm, Y = (b2) => yb - b2 * mm;
     pdfO(d, D[n].O, X, Y, u * mm / 0.3528);
-    tx(d, i ? q.c ? "Combles" : "Étage" : "Rez-de-chaussée", X(M.w / 2), ba + 7, { z: 10, b: 1, c: NOIR, a: "center" });
-    const x2 = X(M.xc), h = Y(M.d) - 5, b = Y(M.niv[i].v.length && q.k === "g" && !i ? -GAR.d : 0) + 4;
+    tx(d, i ? q.c ? "Combles" : "Étage" : "Rez-de-chaussée", X(M.w / 2), ba + 4, { z: 10, b: 1, c: NOIR, a: "center" });
+    const x3 = X(M.xc), h = Y(M.d) - 4, b = Y(M.niv[i].v.length && q.k === "g" && !i ? -GAR.d : 0) + 4;
     d.setDrawColor(...RED);
     d.setLineWidth(0.2);
     d.setLineDashPattern([4, 0.8, 0.8, 0.8], 0);
-    d.line(x2, h, x2, h + 5);
-    d.line(x2, b - 4, x2, b);
+    d.line(x3, h, x3, h + 4);
+    d.line(x3, b - 4, x3, b);
     d.setLineDashPattern([], 0);
-    tx(d, "B'", x2 + 1.2, h + 2, { z: 9, b: 1, c: RED });
-    tx(d, "B", x2 + 1.2, b, { z: 9, b: 1, c: RED });
+    tx(d, "B'", x3 + 1.2, h + 2, { z: 9, b: 1, c: RED });
+    tx(d, "B", x3 + 1.2, b, { z: 9, b: 1, c: RED });
   });
-  const x = pos[N.length - 1] + M.w * mm + 10, W = 410 - x, rdc = M.niv[0].tx.filter((t) => t[0] !== "Garage"), et = M.niv[1].tx, S2 = (l) => l.reduce((s, t) => s + t[3], 0), L = (t) => [{ Dgt: "Dégagement", "Pl.": "Placard" }[t[0]] || t[0], nf(t[3], 2) + " m²"], tot = shabE(q.e, HP);
+  const W1 = 82, x = x0, x2 = x0 + W1 + 6, W = FW - W1 - 6, Y0 = 170, rdc = M.niv[0].tx.filter((t) => t[0] !== "Garage"), et = M.niv[1].tx, S2 = (l) => l.reduce((s, t) => s + t[3], 0), L = (t) => [{ Dgt: "Dégagement", "Pl.": "Placard" }[t[0]] || t[0], nf(t[3], 2) + " m²"], tot = shabE(q.e, HP);
   const R1 = [...rdc.map(L), [{ s: "Rez-de-chaussée" }, { s: nf(S2(rdc), 2) + " m²", b: 1 }], ...q.c ? [["Combles, partie de plus de 1,80 m de haut", "environ " + nf(Math.max(0, tot - S2(rdc))) + " m²"]] : N.length > 1 ? [...et.map(L), [{ s: "Étage" }, { s: nf(S2(et), 2) + " m²", b: 1 }]] : [], [{ s: "Surface habitable" }, { s: q.c ? "environ " + nf(tot) + " m²" : nf(N.length > 1 ? M.sh : S2(rdc), 2) + " m²", b: 1 }], ...q.k === "g" ? [["Garage", "14,03 m²"]] : [], ["Terrasse", "12,00 m²"]];
-  let y = tab(d, x, 22, W, "SURFACES", R1, 7.6) + 5;
+  tab(d, x, Y0, W1, "SURFACES", R1, 7);
+  let y = Y0;
   const B = baiesM(q), mq = B.min - B.tot, n2 = (v) => v.toFixed(2).replace(".", ",");
-  y = tab(d, x, y, W, "SURFACE DES BAIES (RE2020)", [...B.o.map((b) => [b.n + ", " + b.t, n2(b.w) + " x " + n2(b.h) + " m", n2(b.s) + " m²"]), [{ s: "Total des baies" }, "", { s: n2(B.tot) + " m²", b: 1 }], [{ s: "Minimum : 1/6 de la surface habitable" }, nf(B.sh, 2) + " / 6", { s: n2(B.min) + " m²", b: 1 }], [{ s: "Résultat" }, "1/" + nf(B.sh / B.tot, 1), { s: B.ok ? "Respecté" : "Manque " + n2(mq) + " m²", b: 1 }]], 7.2, 0.5) + 5;
-  y = tx(d, "Baies mesurées en tableau, porte d'entrée comprise. Largeurs du plan type, hauteurs supposées : 2,15 m pour les portes, 1,25 m pour les fenêtres, 0,75 m pour la salle d'eau." + (q.c ? " Fenêtres de toit supposées de 0,78 x 1,18 m." : "") + (!B.ok && q.k === "n" ? " Correction possible : porte-fenêtre de 1,80 x 2,15 m à la place de la fenêtre du séjour, soit " + n2(B.tot - 1.15 + 3.87) + " m² au total." : ""), x, y, { z: 7.5, w: W, c: B.ok ? GR : RED }) + 2;
+  y = tab(d, x2, y, W, "SURFACE DES BAIES (RE2020)", [...B.o.map((b) => [b.n + ", " + b.t, n2(b.w) + " x " + n2(b.h) + " m", n2(b.s) + " m²"]), [{ s: "Total des baies" }, "", { s: n2(B.tot) + " m²", b: 1 }], [{ s: "Minimum : 1/6 de la surface habitable" }, nf(B.sh, 2) + " / 6", { s: n2(B.min) + " m²", b: 1 }], [{ s: "Résultat" }, "1/" + nf(B.sh / B.tot, 1), { s: B.ok ? "Respecté" : "Manque " + n2(mq) + " m²", b: 1 }]], 7, 0.56) + 4;
+  y = tx(d, "Baies mesurées en tableau, porte d'entrée comprise. Largeurs du plan type, hauteurs supposées : 2,15 m pour les portes, 1,25 m pour les fenêtres, 0,75 m pour la salle d'eau." + (q.c ? " Fenêtres de toit supposées de 0,78 x 1,18 m." : "") + (!B.ok && q.k === "n" ? " Correction possible : porte-fenêtre de 1,80 x 2,15 m à la place de la fenêtre du séjour, soit " + n2(B.tot - 1.15 + 3.87) + " m² au total." : ""), x2, y, { z: 6.6, w: W, c: B.ok ? GR : RED }) + 1;
   const mi = q.k === "n" ? q.par.reduce((s, [m]) => s + P.m[m].els.filter((e) => typeM(e) === "n" && !!e.c === q.c && !pigLib(e, P.m[m].els, 1) && !pigLib(e, P.m[m].els, -1)).length, 0) : 0;
-  if (mi) y = tx(d, mi + (mi > 1 ? " maisons sont placées" : " maison est placée") + " entre deux voisines, sans pignon libre : la porte-fenêtre de 2,50 m passe côté jardin, à la place de la fenêtre du séjour, soit " + n2(B.tot - B.o.find((b) => b.n === "Séjour").s) + " m² de baies. La correction ci-dessus ne suffit alors pas.", x, y, { z: 7.5, w: W, c: RED }) + 2;
-  for (const s of [q.k === "g" ? "Le garage se place à gauche ou à droite selon la position de la maison : le plan est alors inversé." : "La baie en pignon suppose une maison en bout de rangée, côté libre. Sinon, le séjour s'ouvre sur la façade du jardin.", q.c ? "Plan type prévu en R+1, à adapter ici en RDC + combles : chambres et pièces d'eau à redistribuer sous la toiture." : "", "BB' : position de la coupe détaillée" + (q.k === "g" ? ", dans l'axe du garage." : "."), "Plan de principe redessiné d'après le plan type de l'agence, mobilier à titre indicatif."]) if (s) y = tx(d, s, x, y, { z: 7.5, w: W, c: GR }) + 2;
-  return "1/" + sc;
+  if (mi) y = tx(d, mi + (mi > 1 ? " maisons sont placées" : " maison est placée") + " entre deux voisines, sans pignon libre : la porte-fenêtre de 2,50 m passe côté jardin, à la place de la fenêtre du séjour, soit " + n2(B.tot - B.o.find((b) => b.n === "Séjour").s) + " m² de baies. La correction ci-dessus ne suffit alors pas.", x2, y, { z: 6.6, w: W, c: RED }) + 1;
+  for (const s of [q.k === "g" ? "Le garage se place à gauche ou à droite selon la position de la maison : le plan est alors inversé." : "La baie en pignon suppose une maison en bout de rangée, côté libre. Sinon, le séjour s'ouvre sur la façade du jardin.", q.c ? "Plan type prévu en R+1, à adapter ici en RDC + combles : chambres et pièces d'eau à redistribuer sous la toiture." : "", "BB' : position de la coupe détaillée" + (q.k === "g" ? ", dans l'axe du garage." : "."), "Plan de principe redessiné d'après le plan type de l'agence, mobilier à titre indicatif."]) if (s) y = tx(d, s, x2, y, { z: 6.6, w: W, c: GR }) + 1;
 }
 function svgMaison(q, W, H) {
   const N = q.n > 1 || q.c ? [0, 1] : [0], tour = (O) => O.map((r) => {
@@ -10476,7 +10501,8 @@ function svgMaison(q, W, H) {
   const mes = () => {
     D = N.map((i) => {
       const d = dessinMaison(q.k, i, q.e, u), [a, b, c, e] = d.cadre;
-      return { O: tour(d.O), c: [b, -c, e, -a] };
+      const Z = tour(d.O), rg = (r) => r.k === "t" && r.c === "#b3261e";
+      return { O: [...Z.filter((r) => !rg(r)), ...Z.filter(rg)], c: [b, -c, e, -a] };
     });
     w = D.reduce((s, d) => s + d.c[2] - d.c[0] + u * 2, 0);
     y0 = Math.min(...D.map((d) => d.c[1]));
@@ -10484,7 +10510,7 @@ function svgMaison(q, W, H) {
   };
   mes();
   for (let i = 0; i < 3; i++) {
-    u = Math.max(w / W, (y1 - y0) / H) * 11;
+    u = Math.max(w / W, (y1 - y0) / H) * 9.5;
     mes();
   }
   let x = 0;
@@ -12018,7 +12044,7 @@ async function dossier() {
     if (S.topo) pg("COUPE DE PRINCIPE AA' - " + NOM[m], () => pageCoupe(d, m));
     if (S.topo && (coupeBB(P.m[m]) || maisonDet(P.m[m]))) pg((coupeBB(P.m[m]) ? "COUPE BB' SUR UNE MAISON - " : "COUPE SUR UNE MAISON - ") + NOM[m], () => pageCoupeM(d, m));
   }
-  for (const q of typesDossier(L)) pg("PLANS TYPES - " + nomTM(q).replace(/,.*/, ""), () => pageMaison(d, q));
+  for (const l of planchesMaison(L)) pg("PLANS TYPES DES MAISONS", () => pageMaisons(d, l));
   pg("REGLES ET HYPOTHESES", () => pageHyp(d));
   for (const m of L) pg("VUE AXONOMETRIQUE - " + NOM[m], () => pageAxo(d, m, AX[m]));
   return d.output("blob");

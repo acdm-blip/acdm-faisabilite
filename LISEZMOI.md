@@ -67,7 +67,7 @@ Maisons en RDC + combles : la façade monte à 3,50 m à l'égout quand le PLU l
 
 Combles aménagés (maisons et immeubles) : les coupes montrent un faux plafond à 2,50 m, là où la toiture le permet.
 
-Plans types des maisons (`src/projet/maison.js`) : les deux modèles (T4 avec garage, T4 sans garage) sont décrits pièce par pièce, et cette même description sert à la planche au 1/50, au panneau des plans à l'écran, au DXF, à la coupe détaillée BB' et aux menuiseries de la vue 3D. La coupe BB' passe dans l'axe d'un garage dès qu'il y en a un (profondeur, porte sectionnelle).
+Plans types des maisons (`src/projet/maison.js`) : les deux modèles (T4 avec garage, T4 sans garage) sont décrits pièce par pièce, et cette même description sert à la planche au 1/100 (deux modèles par page, deux cotes par pièce), au panneau des plans à l'écran, au DXF, à la coupe détaillée BB' et aux menuiseries de la vue 3D. La coupe BB' passe dans l'axe d'un garage dès qu'il y en a un (profondeur, porte sectionnelle).
 
 Surface des baies : total mesuré en tableau, porte d'entrée comprise, comparé à 1/6 de la surface habitable (arrêté du 4 août 2021, article 23). Les hauteurs de baies sont des hypothèses, les plans types ne les donnent pas.
 
