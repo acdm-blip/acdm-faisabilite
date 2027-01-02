@@ -60,3 +60,5 @@ Toiture proposée d'office (`src/projet/contexte.js`) : matériau dominant des t
 Planche de giration (`src/projet/giration.js`) : après chaque plan de masse, le dossier PDF montre le demi-tour d'un véhicule de service de 9,50 m sur la chaussée dessinée. Gabarit de principe, à faire valider par les secours et la collecte. Elle ne simule ni la sortie de chaque place, ni la desserte du bout de chaque voie.
 
 Coupes et axonométrie (`coupe.js`, `axono.js`) : planchers de 22 cm, charpente et couverture des maisons de 47 cm mesurées perpendiculairement à la pente, silhouettes, coupe cotée sur une maison, vue axonométrique de chaque modèle en fin de dossier. Les 47 cm sont aussi déduits de la surface des combles des maisons (réglage « Épaisseur de toiture déduite des combles », 0 pour l'annuler).
+
+Maisons R+1 : faux plafond à 2,50 m à l'étage, toiture relevée en conséquence (égout à 5,60 m en ardoises, 5,64 m en tuiles à 20°) ; la pente des ardoises baisse si le faîtage atteint le maximum du PLU. La vue axonométrique est une image calculée, insérée en fin de dossier.

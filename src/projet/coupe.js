@@ -1,7 +1,7 @@
 // Coupe de principe : terrain naturel (altitudes IGN), adaptation des bâtiments au sol, terrain projeté
 // La coupe est décrite en mètres (distance, altitude) puis dessinée à l'écran, dans le PDF et dans le DXF.
-const PLATE=.3,SOUS=2.8,TALUS=.5,PLA=.22,TOITURE=.47; // plate-forme sous le rez-de-chaussée, hauteur d'un sous-sol, pente des talus (1 pour 2), épaisseur des planchers, charpente et couverture des maisons
-const COU={deb:'#f0d28a',rem:'#dca48c',terre:'#efeae3',tn:'#7a5a35',poche:'#3a3a3a',forme:'#b9b2a6',isol:'#e6d3b1'};
+const PLATE=.3,SOUS=2.8,TALUS=.5,PLA=.22; // plate-forme sous le rez-de-chaussée, hauteur d'un sous-sol, pente des talus (1 pour 2), épaisseur des planchers
+const COU={deb:'#f0d28a',rem:'#dca48c',terre:'#efeae3',tn:'#7a5a35',poche:'#3a3a3a',forme:'#b9b2a6',isol:'#e6d3b1',plaf:'#9aa0a6'};
 const zTN=p=>S.topo?bil(S.topo.g,T.G(p)):NaN;
 // ---- niveau du rez-de-chaussée : altitude moyenne du terrain sous le bâtiment, plus l'écart choisi (dz)
 function assise(e){const Z=[];for(const q of e.ga?[{...e,ga:0}]:parts(e)){const n=Math.max(2,Math.round(q.w)),m=Math.max(2,Math.round(q.d));for(let i=0;i<n;i++)for(let j=0;j<m;j++){const z=zTN(glo(q,(i+.5)/n*q.w-q.w/2,(j+.5)/m*q.d-q.d/2));if(isFinite(z))Z.push(z)}}if(!Z.length)return null;
@@ -31,10 +31,12 @@ const memS=[];function silhouette(k){if(memS[k])return memS[k];
  const sac=[...femme,[[.19,.86],[.35,.86],[.37,.55],[.17,.55]]];
  [homme,femme,marche,enfant,sac].forEach((s,i)=>memS[i]=s);return memS[k]}
 // cotes d'une maison dessinée en grand : hauteurs libres, planchers, épaisseur de toiture
-function coteM(b,bat,t,l,u){b=bat.find(x=>x.e===b.e&&Math.abs(x.a-b.a)<.01);const{e,a,b:z,as,he}=b,z0=as.z0,etg=he/e.n,x=a+.35+u*2.6,co='#b3261e',tr=(x,y0,y1)=>{l([[x,y0],[x,y1]],co,.13);for(const y of[y0,y1])l([[x-u*.32,y-u*.32],[x+u*.32,y+u*.32]],co,.25)},v=(x,y0,y1)=>{tr(x,y0,y1);t(x-u*.75,(y0+y1)/2,nf(y1-y0,2),{r:90,z:.9,c:co})},T2=b.toit,pen=penteE(e,HP)*RD,ep=TOITURE/Math.cos(pen),zt=s=>{for(let i=1;i<T2.length;i++)if(s<=T2[i][0]+1e-6){const[p,q]=[T2[i-1],T2[i]];return p[1]+(q[1]-p[1])*(s-p[0])/((q[0]-p[0])||1)}return T2[T2.length-1][1]};
+function coteM(b,bat,t,l,u){b=bat.find(x=>x.e===b.e&&Math.abs(x.a-b.a)<.01);const{e,a,b:z,as,he}=b,z0=as.z0,etg=heE(e.t,HP),x=a+.35+u*2.6,co='#b3261e',tr=(x,y0,y1)=>{l([[x,y0],[x,y1]],co,.13);for(const y of[y0,y1])l([[x-u*.32,y-u*.32],[x+u*.32,y+u*.32]],co,.25)},v=(x,y0,y1)=>{tr(x,y0,y1);t(x-u*.75,(y0+y1)/2,nf(y1-y0,2),{r:90,z:.9,c:co})},T2=b.toit,pen=penteE(e,HP)*RD,ep=TOITURE/Math.cos(pen),zt=s=>{for(let i=1;i<T2.length;i++)if(s<=T2[i][0]+1e-6){const[p,q]=[T2[i-1],T2[i]];return p[1]+(q[1]-p[1])*(s-p[0])/((q[0]-p[0])||1)}return T2[T2.length-1][1]};
  for(let i=0;i<e.n+(e.c?1:0);i++){const y=z0+i*etg,h=i<e.n-(e.c?0:1)?y+etg-PLA:null;if(h!=null)v(x,y,h);if(h!=null){tr(x+u*2.6,h,h+PLA);t(x+u*3.3,h-u*.75,'Plancher '+nf(PLA*100)+' cm',{a:'start',z:.9,c:co})}}
- // hauteur sous rampant : contre le mur et au faîtage
- const y=z0+(e.c?he:(e.n-1)*etg),som=T2.reduce((m,p)=>p[1]>m[1]?p:m);if(!e.c){const s=a+.35;v(s+u*1.7,y,zt(s)-ep)}v(som[0]+u*(e.c?5:3.4),y,zt(som[0]+u*(e.c?5:3.4))-ep);
+ // dernier étage : hauteur sous faux plafond ; combles : hauteur sous rampant près du faîtage
+ const y=z0+(e.c?he:(e.n-1)*etg),som=T2.reduce((m,p)=>p[1]>m[1]?p:m);if(!e.c){v(x,y,y+PLAF);t(x+u*3.3,y+PLAF-u*.75,'Faux plafond',{a:'start',z:.9,c:co})}else v(som[0]+u*5,y,zt(som[0]+u*5)-ep);
+ // hauteur à l'égout, depuis le rez-de-chaussée
+ v(z+u*7.5,z0,z0+he);
  // toiture : cote perpendiculaire à la pente
  {const s=a+(som[0]-a)*.52,y1=zt(s),g=som[0]>s?1:-1,n=[-Math.sin(pen)*g,Math.cos(pen)],q=[s-n[0]*TOITURE,y1-n[1]*TOITURE];l([[s+n[0]*u*3.2,y1+n[1]*u*3.2],q],co,.13);for(const p of[[s,y1],q])l([[p[0]-u*.32,p[1]-u*.32],[p[0]+u*.32,p[1]+u*.32]],co,.25);t(s+n[0]*u*3.6,y1+n[1]*u*3.2+u*.7,'Charpente + couverture '+nf(TOITURE*100)+' cm',{a:g>0?'end':'start',c:co})}}
 // ---- calcul de la coupe
@@ -90,7 +92,8 @@ function dessinCoupe(o,u,{plu=true,det=null}={}){const c=coupe(o),O=[],{ds,N,tn,
   const P=(x0,y0,x1,y1)=>f([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],COU.poche);
   f([[a,bas-PLATE],[z,bas-PLATE],[z,bas-PLA],[a,bas-PLA]],COU.forme);P(a,bas-PLA,z,bas);for(let i=1;i<=as.ss;i++)P(a,z0-(i-1)*SOUS-PLA,z,z0-(i-1)*SOUS);
   // maison sans combles : pas de plancher haut, la toiture ferme directement l'étage
-  const etg=he/e.n,ramp=e.t==='ind'&&!b.plat,libre=ramp&&!e.c;for(let i=1;i<=(libre?e.n-1:e.n);i++)P(a,z0+i*etg-PLA,z,z0+i*etg);
+  const etg=heE(e.t,HP),ramp=e.t==='ind'&&!b.plat,libre=ramp&&!e.c;for(let i=1;i<=(libre?e.n-1:e.n);i++)P(a,z0+i*etg-PLA,z,z0+i*etg);
+  if(libre)f([[in1,z0+(e.n-1)*etg+PLAF],[in2,z0+(e.n-1)*etg+PLAF],[in2,z0+(e.n-1)*etg+PLAF+EPF],[in1,z0+(e.n-1)*etg+PLAF+EPF]],COU.plaf,{c:'#111111',w:.08});
   P(a,bas,in1,z0+he);P(in2,bas,z,z0+he);
   for(const x of[a,in2])P(x-.1,bas-PLATE-.5,x+mur+.1,bas-PLATE);
   const T2=b.toit,ep=ramp?TOITURE/Math.cos(penteE(e,HP)*RD):.28;
@@ -102,7 +105,7 @@ function dessinCoupe(o,u,{plu=true,det=null}={}){const c=coupe(o),O=[],{ds,N,tn,
    bd(0,ep,a,z,COU.isol);bd(0,.1*k,a,z,COU.poche);bd(ep-.03*k,ep,in1,in2,COU.poche);l(T2.map(p=>[p[0],p[1]]),'#111111',.2)}
   else f([...T2,...[...T2].reverse().map(p=>[p[0],Math.max(z0+he-.02,p[1]-ep)])],COU.poche);
   const mi=(a+z)/2,zt=Math.min(1,(z-a)/u/9),h=Math.min(1,etg/u/2.6);
-  for(let i=0;i<e.n;i++)t(mi,z0+i*etg+(etg-PLA)/2,i?'R+'+i:'RDC  '+n2(z0),{z:h*zt});for(let i=1;i<=as.ss;i++)t(mi,z0-i*SOUS+(SOUS-PLA)/2,'Sous-sol',{z:h*zt});
+  for(let i=0;i<e.n;i++)t(mi,z0+i*etg+(libre&&i===e.n-1?PLAF:etg-PLA)/2,i?'R+'+i:'RDC  '+n2(z0),{z:h*zt});for(let i=1;i<=as.ss;i++)t(mi,z0-i*SOUS+(SOUS-PLA)/2,'Sous-sol',{z:h*zt});
   const ft=Math.max(...T2.map(p=>p[1]));if(b.plat)for(const[p,q]of b.rec)t((p+q)/2,z0+he+(b.hf-he-RELEVE-PLA)/2,'Attique',{z:h*Math.min(1,(q-p)/u/5)});else if(e.c&&ft-z0-he>1.6)t(mi,z0+he+(ft-z0-he-(ramp?ep:0))*(ramp?.42:.36),'Combles',{z:h*zt*.9});
   b.ft=ft;const num=o.els.filter(x=>x.t==='ind').indexOf(e)+1;t(mi,ft+u*.95,e.t==='col'?'Bât. '+lettre(o.els.filter(x=>x.t==='col').indexOf(e)):(z-a>u*5.5?'Maison ':'')+num,{b:1,h:1})}
  // maisons mitoyennes coupées dans leur longueur : un seul repère d'altitude par côté libre
@@ -116,7 +119,7 @@ function dessinCoupe(o,u,{plu=true,det=null}={}){const c=coupe(o),O=[],{ds,N,tn,
  {const per=(s,z,k,m,co)=>{for(const P of silhouette(k))f(P.map(q=>[s+q[0]*m,z+q[1]]),co,{ly:'COUPE_PERSONNAGES'})};let k=0;
   const Lb=c.runs.filter(r=>(r.k==='l'||r.k==='v')&&(r.j-r.i)*ds>4).sort((a,b)=>(b.j-b.i)-(a.j-a.i)).slice(0,5).sort((a,b)=>a.i-b.i);
   for(const r of Lb){const w=(r.j-r.i)*ds,g=GROUPES[k%GROUPES.length],s0=r.i*ds+w*(k%2?.74:.2);let x=Math.max(r.i*ds+.6,Math.min(r.j*ds-.6-g.length*.75,s0));g.forEach((q,n)=>{const s=x+n*.72;per(s,tp[Lg(s)],q,(k+n)%2?-1:1,PERS.dehors)});k++}
-  const nb=bat.reduce((s,b)=>s+b.e.n,0),un=nb>10?3:2;let j=0;for(const b of bat){const{e,a,b:z,as,he}=b,etg=he/e.n;if(z-a<4.5)continue;for(let i=0;i<e.n+(e.c&&(b.plat||b.hf-he>3)?1:0);i++){j++;if(det?0:j%un)continue;const x=a+(z-a)*(i===e.n?(b.plat?.36:.27):j%4<2?.27:.74);if(i===e.n&&b.plat&&!b.rec.some(([p,q])=>x>p+.6&&x<q-.6))continue;const q=det?(i?4:0):[0,1,4,2][j%4];per(x,as.z0+i*etg,q,j%3?1:-1,PERS.dedans);if(det&&i===1)per(x+(e.c?.7:.75),as.z0+i*etg,3,-1,PERS.dedans)}}}
+  const nb=bat.reduce((s,b)=>s+b.e.n,0),un=nb>10?3:2;let j=0;for(const b of bat){const{e,a,b:z,as,he}=b,etg=heE(e.t,HP);if(z-a<4.5)continue;for(let i=0;i<e.n+(e.c&&(b.plat||b.hf-he>3)?1:0);i++){j++;if(det?0:j%un)continue;const x=a+(z-a)*(i===e.n?(b.plat?.36:.27):j%4<2?.27:.74);if(i===e.n&&b.plat&&!b.rec.some(([p,q])=>x>p+.6&&x<q-.6))continue;const q=det?(i?4:0):[0,1,4,2][j%4];per(x,as.z0+i*etg,q,j%3?1:-1,PERS.dedans);if(det&&i===1)per(x+(e.c?.7:.75),as.z0+i*etg,3,-1,PERS.dedans)}}}
  // gabarit du PLU au-dessus du terrain naturel, entre les limites
  const G=[],ty=[...new Set(bat.map(b=>b.e.t))],H=[];for(const k of ty.length?ty:['col'])for(const[h,no]of[[htR(k,R(),HP),'Hauteur maximale'],[hfR(k,R(),HP),toitK(k,HP)==='attique'?'Acrotère':'Égout ou façade']])if(h!=null&&!H.some(x=>x[0]===h))H.push([h,no]);const i0=c.cl.findIndex(k=>k!=='x'),i1=c.cl.length-1-[...c.cl].reverse().findIndex(k=>k!=='x');if(i0>=0){const a=i0*ds,b=i1*ds;for(const x of c.lim){const i=Lg(x.s),y=Math.max(tn[i],tp[i]);l([[x.s,Math.min(tn[i],tp[i])-u*1.2],[x.s,c.top+u*2.4]],PAY.lim,.3,{d:x.v?null:[3,.8,.6,.8]})}
   const g=c.lim.find(x=>Math.abs(x.s-a)<.3),h=c.lim.find(x=>x!==g&&Math.abs(x.s-b)<.3);if(g)t(g.s-u*.4,c.top+u*1.7,g.v?'Limite sur voie':'Limite séparative',{a:'end',z:.85,c:PAY.lim});if(h)t(h.s+u*.4,c.top+u*1.7,h.v?'Limite sur voie':'Limite séparative',{a:'start',z:.85,c:PAY.lim});
@@ -161,7 +164,7 @@ function pageCoupe(d,m){const o=P.m[m],f={x:6,y:8,w:408,h:150},{sc,c}=pdfCoupe(d
 // coupe agrandie sur une maison : celle que la ligne de coupe traverse le mieux, en travers du faîtage
 const maisonDet=o=>{let m=null;for(const b of coupe(o).bat)if(b.e.t==='ind'&&!b.plat){const Z=b.toit.map(p=>p[1]-b.as.z0),q=(Math.max(...Z)-b.he)/(b.hf-b.he||1)*10+Math.min(b.b-b.a,10)+(Math.abs(Z[0]-b.he)<.15?4:0);if(!m||q>m.q)m={q,b}}return m?.b};
 function pageCoupeM(d,m){const o=P.m[m],b=maisonDet(o),f={x:8,y:8,w:404,h:252},sc=[40,50,75,100].find(s=>(b.b-b.a+5)*1000/s<f.w&&(b.hf+4.2)*1000/s<f.h)||100,k=1000/sc,u=2.9*sc/1000,D=dessinCoupe(o,u,{det:b}),cx=Math.max(f.w/2/k-6,Math.min(D.c.L+6-f.w/2/k,(b.a+b.b)/2)),y0=b.as.z0-2,X=x=>f.x+f.w/2+(x-cx)*k,Y=y=>f.y+f.h-(y-y0)*k;
- fenetre(d,f,()=>pdfO(d,D.O,X,Y,u*k/.3528));tx(d,`Niveaux de ${nf(b.he/b.e.n,2)} m de sol fini à sol fini, planchers de ${nf(PLA*100)} cm, charpente et couverture de ${nf(TOITURE*100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e,HP))}°). ${b.e.c?'Le rampant ferme les combles.':'Pas de plancher haut : la toiture ferme directement l\'étage.'} Coupe de principe.`,f.x+2,267,{z:7.5,w:f.w-4,c:GR});return'1/'+nf(sc)}
+ fenetre(d,f,()=>pdfO(d,D.O,X,Y,u*k/.3528));tx(d,`Niveaux de ${nf(heE('ind',HP),2)} m de sol fini à sol fini, planchers de ${nf(PLA*100)} cm, charpente et couverture de ${nf(TOITURE*100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e,HP))}°). ${b.e.c?'Le rampant ferme les combles.':`Faux plafond à ${nf(PLAF,2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he,2)} m.`} Coupe de principe.`,f.x+2,267,{z:7.5,w:f.w-4,c:GR});return'1/'+nf(sc)}
 // ---- DXF : coupe posée au sud du terrain, à l'échelle 1, ordonnée = altitude moins l'altitude de base
 function dxfCoupe(E,o,tr){const D=dessinCoupe(o,.65),b=bbox(T.P),p0=tr(T.G([b[0],b[1]])),z0=D.cadre[3]+15,g=p=>[p0[0]+p[0],p0[1]+p[1]-z0];for(const q of D.O){if(q.k==='t')E.push({t:'tx',l:'COUPE_TEXTES',p:g([q.x-(q.a==='middle'?q.s.length*.27*q.z*.65:q.a==='end'?q.s.length*.55*q.z*.65:0),q.y-q.z*.25]),s:q.s,h:q.z*.65*.75});else E.push({t:'pl',l:q.ly?q.ly:q.k==='l'?(q.c===COU.tn?'COUPE_TERRAIN_NATUREL':q.w===.45?'COUPE_TERRAIN_PROJETE':q.c===PAY.env?'COUPE_PLU':q.c===PAY.lim?'COUPE_LIMITES':'COUPE_TRAITS'):q.f===COU.deb?'COUPE_DEBLAI':q.f===COU.rem?'COUPE_REMBLAI':q.f===COU.terre?'COUPE_SOL':q.f===PAY.arbre?'COUPE_ARBRES':'COUPE_BATIMENTS',c:q.k==='f'?1:0,p:q.p.map(g)})}
  const t=traitCoupe(o);E.push({t:'pl',l:'COUPE_REPERE',c:0,p:[t.a,t.b].map(p=>tr(T.G(p)))},{t:'tx',l:'COUPE_REPERE',p:tr(T.G(t.a)),s:'A',h:2},{t:'tx',l:'COUPE_REPERE',p:tr(T.G(t.b)),s:"A'",h:2})}
