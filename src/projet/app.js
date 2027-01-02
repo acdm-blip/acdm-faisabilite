@@ -11,7 +11,9 @@ const R=()=>{const r={...P.site.rules},d=deuxPans();for(const f in d)r[f]=d[f].v
 const vieux=()=>!!Object.keys(P.site.regl?.syn||{}).length&&!(P.site.regl.lv>=2),VIEUX='Règles du PLU lues par une ancienne version de l\'outil d\'urbanisme, qui pouvait se tromper de secteur : rouvrez l\'étude dans cet outil, cliquez sur « Relire », puis reprenez-la ici.';
 // une impasse où l'on peut se retourner est une impasse autorisée : elle crée la bande constructible principale (David, 1er janvier 2027)
 const impOK=b=>{const d=b?.ds;return!!(d&&d.txt&&!d.ko&&b.V.length)};
-const bandes=(b=B)=>/bande (constructible )?secondaire/i.test(['hf','ht'].map(k=>texteR(k)).join(' '))?impOK(b)?'':'Le PLU fixe une hauteur plus faible dans la bande secondaire, au fond du terrain. Le logiciel applique partout celle de la bande principale : à vérifier pour les bâtiments éloignés de la voie.':'';
+const bandeS=()=>/bande (constructible )?secondaire|(au-delà|au delà) de la bande/i.test(['hf','ht','rl','rv','emp'].map(k=>texteR(k)).join(' '));
+// pas de bande secondaire quand la voie intérieure respecte le PLU ; valable pour tous les PLU (David, 2 janvier 2027)
+const bandes=(b=B)=>bandeS()&&!impOK(b)?'Le PLU prévoit une bande secondaire au fond du terrain. Elle ne s\'applique pas quand la voie intérieure est conforme, ce qui n\'est pas le cas ici'+(b?.V?.length?' : voie ou retournement à reprendre.':' : aucune voie intérieure.')+' Les reculs et hauteurs de la bande principale sont donc à vérifier au fond du terrain.':'';
 const cur=()=>P.m[P.vue]||{els:[]};
 const newId=()=>cur().els.reduce((m,e)=>Math.max(m,e.id),0)+1;
 const nomP=()=>P.name||P.site.project?.name||P.site.addr?.label||P.site.parcels[0]?.commune||'Projet';

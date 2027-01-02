@@ -66,3 +66,11 @@ Maisons R+1 : faux plafond à 2,50 m à l'étage, toiture relevée en conséquen
 Maisons en RDC + combles : la façade monte à 3,50 m à l'égout quand le PLU le permet, et la pente diminue pour garder à peu près la même hauteur au faîtage, sans passer sous la pente minimale du PLU. Sous 30°, la toiture devient métallique à joint debout et le bilan demande de vérifier que le PLU l'admet. Hauteur de façade et pente se règlent dans « Hypothèses ».
 
 Combles aménagés (maisons et immeubles) : les coupes montrent un faux plafond à 2,50 m, là où la toiture le permet.
+
+Plans types des maisons (`src/projet/maison.js`) : les deux modèles (T4 avec garage, T4 sans garage) sont décrits pièce par pièce, et cette même description sert à la planche au 1/50, au panneau des plans à l'écran, au DXF, à la coupe détaillée BB' et aux menuiseries de la vue 3D. La coupe BB' passe dans l'axe d'un garage dès qu'il y en a un (profondeur, porte sectionnelle).
+
+Surface des baies : total mesuré en tableau, porte d'entrée comprise, comparé à 1/6 de la surface habitable (arrêté du 4 août 2021, article 23). Les hauteurs de baies sont des hypothèses, les plans types ne les donnent pas.
+
+Reculs sur limites (`src/projet/reculs.js`) : pointillés et cotes sur le plan de masse, à l'écran, en PDF et en DXF.
+
+Immeubles en L : admis avec quelques logements au nord ; l'implantation retenue limite la façade et les logements exposés au nord (`auNord` dans `moteur.js`). Impasse avec retournement : toujours admise, et pas de bande secondaire quand la voie intérieure est conforme.

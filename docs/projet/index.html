@@ -3162,7 +3162,15 @@ function acces(T, w) {
     return { t: "vo", w: w + 1, pts: [p, [p[0] - e.out[0] * 22, p[1] - e.out[1] * 22]] };
   });
 }
-function placeL(g, m, ep, Lx, capA, eo) {
+function placeL(g, m, ep, Lx, capA, eo, b0, h) {
+  const vN = /* @__PURE__ */ new Map(), pN = (w, b, a, s) => {
+    const k = [w, b, a, s].join();
+    if (!vN.has(k)) {
+      const e2 = caleL({ t: "col", x: 0, y: 0, a: g.th + a, w, d: ep, b, s, n: b0.n, c: b0.c }, h);
+      vN.set(k, e2 ? auNord(e2, h) * 40 : 0);
+    }
+    return vN.get(k);
+  };
   const ok = somme(g, m), { st } = g, e = Math.ceil(ep / st - 1e-6);
   let best = null;
   const T0 = [35, 31, 27].filter((v) => v <= Math.max(Lx, 0) + 1e-6);
@@ -3173,14 +3181,14 @@ function placeL(g, m, ep, Lx, capA, eo) {
     for (let j = 0; j + Q < g.ny; j += 2) for (let i = 0; i + W < g.nx; i += 2) for (const haut of [1, 0]) for (const s of [1, -1]) {
       const j1 = haut ? j + Q - e : j, ia = s > 0 ? i + W - e : i;
       if (!ok(i, j1, i + W, j1 + e) || !ok(ia, j, ia + e, j + Q)) continue;
-      const k = (j + (Q >> 1)) * g.nx + i + (W >> 1), sc = A - g.dv[k] * 2;
+      const k = (j + (Q >> 1)) * g.nx + i + (W >> 1), sc = A - g.dv[k] * 2 - pN(w, b, haut ? 0 : Math.PI, haut ? s : -s);
       if (!best || sc > best.sc) best = { sc, A, w, b, u: g.x + (i + W / 2) * st, v: g.y + (j1 + e / 2) * st, a: haut ? 0 : Math.PI, s: haut ? s : -s };
     }
   }
   return best;
 }
 const poseL = (g, m, ep, reste, b, h, eo) => {
-  const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, eo);
+  const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, eo, b, h);
   if (!q) return null;
   const p = g.G([q.u, q.v]);
   return caleL({ t: "col", x: p[0], y: p[1], a: g.th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
@@ -3242,7 +3250,21 @@ const petitI = (l, h) => {
   const m = Math.min(val(h.lm, 30), val(h.lx, 35) * 0.9), q = l.filter((e) => !enL(e)).sort((a, b) => Math.max(a.w, a.d) - Math.max(b.w, b.d))[0];
   return q && Math.max(q.w, q.d) < m - 0.05 ? q : null;
 };
-const trapu = (l, h) => l.reduce((s, e) => s + (e.t === "col" && !enL(e) ? Math.max(0, val(h.lx, 35) - 3 - e.w) * 0.12 : 0), 0);
+const facN = (e) => {
+  const F = foot(e);
+  let A = 0, s = 0;
+  F.forEach((p, i) => {
+    const q = F[(i + 1) % F.length];
+    A += p[0] * q[1] - q[0] * p[1];
+  });
+  F.forEach((p, i) => {
+    const q = F[(i + 1) % F.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (l > 0.1 && -(q[0] - p[0]) / l * Math.sign(A) > 0.5) s += l;
+  });
+  return s;
+};
+const auNord = (e, h) => enL(e) ? nordC(e, h) * 0.4 + facN(e) * 0.05 : 0;
+const trapu = (l, h) => l.reduce((s, e) => s + (e.t === "col" ? enL(e) ? auNord(e, h) : Math.max(0, val(h.lx, 35) - 3 - e.w) * 0.12 : 0), 0);
 function genMail(T, R, h, o) {
   var _a;
   const { base, rv, ang, capT, obj, vm } = o, vis = (n) => val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0, b = bati("col", R, h), kk = (b.n + b.kf) * 0.66, rlC = recLim(R, b.n * val(h.he, 2.72) + (h.toc === "attique" ? RELEVE : 0)), { MT, SQ } = o.ind ? typesM(T, R, h, 1) : { MT: [], SQ: [] };
@@ -3692,7 +3714,7 @@ function genCol1(T, R, h, o) {
           const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, ac && !deja ? [...els, ac] : els, (e2) => e2.t === "vo" ? deja ? Math.max(ac, AI) : AI - 0.5 : e2.t === "rt" ? AI : e2.t === "pk" ? AK(e2) : e2.t === "ind" ? val(h.dm, 8) : val(h.db, 16));
           let e = null;
           if (l < nL) {
-            const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo);
+            const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo, b, h);
             if (q) {
               const p = g.G([q.u, q.v]);
               e = caleL({ t: "col", x: p[0], y: p[1], a: th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
@@ -6534,7 +6556,15 @@ function acces(T, w) {
     return { t: "vo", w: w + 1, pts: [p, [p[0] - e.out[0] * 22, p[1] - e.out[1] * 22]] };
   });
 }
-function placeL(g, m, ep, Lx, capA, eo) {
+function placeL(g, m, ep, Lx, capA, eo, b0, h) {
+  const vN = /* @__PURE__ */ new Map(), pN = (w, b, a, s) => {
+    const k = [w, b, a, s].join();
+    if (!vN.has(k)) {
+      const e2 = caleL({ t: "col", x: 0, y: 0, a: g.th + a, w, d: ep, b, s, n: b0.n, c: b0.c }, h);
+      vN.set(k, e2 ? auNord(e2, h) * 40 : 0);
+    }
+    return vN.get(k);
+  };
   const ok = somme(g, m), { st } = g, e = Math.ceil(ep / st - 1e-6);
   let best = null;
   const T0 = [35, 31, 27].filter((v) => v <= Math.max(Lx, 0) + 1e-6);
@@ -6545,14 +6575,14 @@ function placeL(g, m, ep, Lx, capA, eo) {
     for (let j = 0; j + Q < g.ny; j += 2) for (let i = 0; i + W < g.nx; i += 2) for (const haut of [1, 0]) for (const s of [1, -1]) {
       const j1 = haut ? j + Q - e : j, ia = s > 0 ? i + W - e : i;
       if (!ok(i, j1, i + W, j1 + e) || !ok(ia, j, ia + e, j + Q)) continue;
-      const k = (j + (Q >> 1)) * g.nx + i + (W >> 1), sc = A - g.dv[k] * 2;
+      const k = (j + (Q >> 1)) * g.nx + i + (W >> 1), sc = A - g.dv[k] * 2 - pN(w, b, haut ? 0 : Math.PI, haut ? s : -s);
       if (!best || sc > best.sc) best = { sc, A, w, b, u: g.x + (i + W / 2) * st, v: g.y + (j1 + e / 2) * st, a: haut ? 0 : Math.PI, s: haut ? s : -s };
     }
   }
   return best;
 }
 const poseL = (g, m, ep, reste, b, h, eo) => {
-  const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, eo);
+  const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, eo, b, h);
   if (!q) return null;
   const p = g.G([q.u, q.v]);
   return caleL({ t: "col", x: p[0], y: p[1], a: g.th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
@@ -6614,7 +6644,21 @@ const petitI = (l, h) => {
   const m = Math.min(val(h.lm, 30), val(h.lx, 35) * 0.9), q = l.filter((e) => !enL(e)).sort((a, b) => Math.max(a.w, a.d) - Math.max(b.w, b.d))[0];
   return q && Math.max(q.w, q.d) < m - 0.05 ? q : null;
 };
-const trapu = (l, h) => l.reduce((s, e) => s + (e.t === "col" && !enL(e) ? Math.max(0, val(h.lx, 35) - 3 - e.w) * 0.12 : 0), 0);
+const facN = (e) => {
+  const F = foot(e);
+  let A = 0, s = 0;
+  F.forEach((p, i) => {
+    const q = F[(i + 1) % F.length];
+    A += p[0] * q[1] - q[0] * p[1];
+  });
+  F.forEach((p, i) => {
+    const q = F[(i + 1) % F.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (l > 0.1 && -(q[0] - p[0]) / l * Math.sign(A) > 0.5) s += l;
+  });
+  return s;
+};
+const auNord = (e, h) => enL(e) ? nordC(e, h) * 0.4 + facN(e) * 0.05 : 0;
+const trapu = (l, h) => l.reduce((s, e) => s + (e.t === "col" ? enL(e) ? auNord(e, h) : Math.max(0, val(h.lx, 35) - 3 - e.w) * 0.12 : 0), 0);
 function genMail(T, R, h, o) {
   var _a;
   const { base, rv, ang, capT, obj, vm } = o, vis = (n) => val(h.vis, 0) > 0 ? Math.ceil(n / +h.vis) : 0, b = bati("col", R, h), kk = (b.n + b.kf) * 0.66, rlC = recLim(R, b.n * val(h.he, 2.72) + (h.toc === "attique" ? RELEVE : 0)), { MT, SQ } = o.ind ? typesM(T, R, h, 1) : { MT: [], SQ: [] };
@@ -7064,7 +7108,7 @@ function genCol1(T, R, h, o) {
           const m = mask(g, (k) => g.reg[k] && g.dv[k] >= rv && g.dl[k] >= rl, ac && !deja ? [...els, ac] : els, (e2) => e2.t === "vo" ? deja ? Math.max(ac, AI) : AI - 0.5 : e2.t === "rt" ? AI : e2.t === "pk" ? AK(e2) : e2.t === "ind" ? val(h.dm, 8) : val(h.db, 16));
           let e = null;
           if (l < nL) {
-            const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo);
+            const q = placeL(g, m, ep, Math.min(CARRE, val(h.lx, 35)), reste, o.eo, b, h);
             if (q) {
               const p = g.G([q.u, q.v]);
               e = caleL({ t: "col", x: p[0], y: p[1], a: th + q.a, w: q.w, d: ep, b: q.b, s: q.s, n: b.n, c: b.c }, h);
@@ -9053,6 +9097,13 @@ function silhouette(k) {
   [homme, femme, marche, enfant, sac].forEach((s, i) => memS[i] = s);
   return memS[k];
 }
+const zToit = (T2, x) => {
+  for (let i = 1; i < T2.length; i++) if (x <= T2[i][0] + 1e-6) {
+    const [p, q] = [T2[i - 1], T2[i]];
+    return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0] || 1);
+  }
+  return T2[T2.length - 1][1];
+};
 function plafC(T2, ep, y, x0, x1) {
   const zt = (x) => {
     for (let i = 1; i < T2.length; i++) if (x <= T2[i][0] + 1e-6) {
@@ -9074,7 +9125,7 @@ function plafC(T2, ep, y, x0, x1) {
 }
 function coteM(b, bat, t, l, u) {
   b = bat.find((x2) => x2.e === b.e && Math.abs(x2.a - b.a) < 0.01);
-  const { e, a, b: z, as, he } = b, z0 = as.z0, etg = heE(e.t, HP), x = a + 0.35 + u * 2.6, co = "#b3261e", tr = (x2, y0, y1) => {
+  const { e, a, b: z, as, he } = b, z0 = as.z0, etg = heE(e.t, HP), gd = b.I && b.I.g ? -1 : 1, x = b.I ? b.I.S(b.I.M.d - 0.35 - u * 2.2) : a + 0.35 + u * 2.6, co = "#b3261e", tr = (x2, y0, y1) => {
     l([[x2, y0], [x2, y1]], co, 0.13);
     for (const y2 of [y0, y1]) l([[x2 - u * 0.32, y2 - u * 0.32], [x2 + u * 0.32, y2 + u * 0.32]], co, 0.25);
   }, v = (x2, y0, y1) => {
@@ -9091,22 +9142,22 @@ function coteM(b, bat, t, l, u) {
     const y2 = z0 + i * etg, h = i < e.n - (e.c ? 0 : 1) ? y2 + etg - PLA : null;
     if (h != null) v(x, y2, h);
     if (h != null) {
-      tr(x + u * 2.6, h, h + PLA);
-      t(x + u * 3.3, h - u * 0.75, "Plancher " + nf(PLA * 100) + " cm", { a: "start", z: 0.9, c: co });
+      tr(x + gd * u * 2.6, h, h + PLA);
+      t(x + gd * u * 3.3, h - u * 0.75, "Plancher " + nf(PLA * 100) + " cm", { a: gd > 0 ? "start" : "end", z: 0.9, c: co });
     }
   }
   const y = z0 + (e.c ? e.n : e.n - 1) * etg, som = T2.reduce((m, p) => p[1] > m[1] ? p : m);
   if (!e.c) {
     v(x, y, y + PLAF);
-    t(x + u * 3.3, y + PLAF - u * 0.75, "Faux plafond", { a: "start", z: 0.9, c: co });
+    t(x + gd * u * 3.3, y + PLAF + u * 0.95, "Faux plafond", { a: gd > 0 ? "start" : "end", z: 0.9, c: co });
   } else {
     const q = plafC(T2, ep, y + PLAF, a + 0.35, z - 0.35)[0], s = q ? Math.min(q[1] - u * 1.5, som[0] + u * 5) : som[0] + u * 5;
     v(s, y, q ? y + PLAF : zt(s) - ep);
     if (q) t(som[0], y + PLAF + EPF + u * 0.95, "Faux plafond", { z: 0.9, c: co });
   }
-  v(z + u * 7.5, z0, z0 + he);
+  v(b.I ? b.I.g ? z + u * 4.5 : a - u * 4.5 : z + u * 7.5, z0, z0 + he);
   {
-    const s = a + (som[0] - a) * 0.52, y1 = zt(s), g = som[0] > s ? 1 : -1, n = [-Math.sin(pen) * g, Math.cos(pen)], q = [s - n[0] * TOITURE, y1 - n[1] * TOITURE];
+    const s = a + (som[0] - a) * (b.I && e.c ? 0.8 : 0.52), y1 = zt(s), g = som[0] > s ? 1 : -1, n = [-Math.sin(pen) * g, Math.cos(pen)], q = [s - n[0] * TOITURE, y1 - n[1] * TOITURE];
     l([[s + n[0] * u * 3.2, y1 + n[1] * u * 3.2], q], co, 0.13);
     for (const p of [[s, y1], q]) l([[p[0] - u * 0.32, p[1] - u * 0.32], [p[0] + u * 0.32, p[1] + u * 0.32]], co, 0.25);
     t(s + n[0] * u * 3.6, y1 + n[1] * u * 3.2 + u * 0.7, "Charpente + couverture " + nf(TOITURE * 100) + " cm", { a: g > 0 ? "end" : "start", c: co });
@@ -9155,7 +9206,7 @@ function coupe(o) {
   const gar = [];
   for (const e of els) if (e.ga) {
     const q = garage(e), F = foot(q), X = F.map((p, i) => croise(A, Z, p, F[(i + 1) % 4])).filter((v) => v != null).map((v) => v * L).sort((a, b) => a - b), as = plat2 ? { z0: 0 } : assise(e);
-    if (as && X.length > 1 && X[X.length - 1] - X[0] > 0.3 && X[0] > 0 && X[X.length - 1] < L) gar.push({ a: X[0], b: X[X.length - 1], as });
+    if (as && X.length > 1 && X[X.length - 1] - X[0] > 0.3 && X[0] > 0 && X[X.length - 1] < L) gar.push({ e, a: X[0], b: X[X.length - 1], as });
   }
   const sol = (s) => {
     const p = at(s);
@@ -9249,6 +9300,7 @@ function coupe(o) {
   return { A, Z, d, L, N, ds, at, tn, tp, cl, runs, lim, bat, gar, murs, plat: plat2, bas: z1, top, TNs };
 }
 function dessinCoupe(o, u, { plu = true, det = null } = {}) {
+  var _a, _b;
   const c = coupe(o), O = [], { ds, N, tn, tp, bat, L } = c, f = (p, fi, x = {}) => O.push({ k: "f", p, f: fi, ...x }), l = (p, co = "#111111", w = 0.15, x = {}) => O.push({ k: "l", p, c: co, w, ...x }), t = (x, y2, s, x2 = {}) => O.push({ k: "t", x, y: y2, s: String(s), z: 1, a: "middle", c: "#111111", ...x2 }), n2 = (z) => nf(z, 2);
   const allege = (P2) => {
     const o2 = [P2[0]];
@@ -9290,7 +9342,12 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
     fin();
   }
   const rang = O.length;
-  for (const { a, b, as } of c.gar) {
+  for (const b of bat) b.I = intM(b, c, o.els);
+  for (const { e, a, b, as } of c.gar) {
+    if (bat.some((x) => {
+      var _a2;
+      return x.e === e && ((_a2 = x.I) == null ? void 0 : _a2.gar);
+    })) continue;
     const y2 = as.z0, P2 = (x0, y02, x1, y1) => f([[x0, y02], [x1, y02], [x1, y1], [x0, y1]], COU.poche);
     f([[a, y2], [b, y2], [b, y2 + GAR.h], [a, y2 + GAR.h]], "#ffffff", { c: "#111111", w: 0.25 });
     P2(a, y2 - PLA, b, y2);
@@ -9307,10 +9364,17 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
     P2(a, bas - PLA, z, bas);
     for (let i = 1; i <= as.ss; i++) P2(a, z0 - (i - 1) * SOUS - PLA, z, z0 - (i - 1) * SOUS);
     const etg = heE(e.t, HP), ramp = e.t === "ind" && !b.plat, libre = ramp && !e.c;
-    for (let i = 1; i <= (libre ? e.n - 1 : e.n); i++) P2(a, z0 + i * etg - PLA, z, z0 + i * etg);
+    if (!b.I) for (let i = 1; i <= (libre ? e.n - 1 : e.n); i++) P2(a, z0 + i * etg - PLA, z, z0 + i * etg);
+    if (b.I) {
+      b.libre = libre;
+      const E1 = TOITURE / Math.cos(penteE(e, HP) * RD);
+      dessinInt(b, b.I, { f, l, t, u, det: det && det.e === e, zt: (s) => zToit(b.toit, s) - E1 });
+    }
     if (libre) f([[in1, z0 + (e.n - 1) * etg + PLAF], [in2, z0 + (e.n - 1) * etg + PLAF], [in2, z0 + (e.n - 1) * etg + PLAF + EPF], [in1, z0 + (e.n - 1) * etg + PLAF + EPF]], COU.plaf, { c: "#111111", w: 0.08 });
-    P2(a, bas, in1, z0 + he);
-    P2(in2, bas, z, z0 + he);
+    if (!b.I) {
+      P2(a, bas, in1, z0 + he);
+      P2(in2, bas, z, z0 + he);
+    }
     for (const x of [a, in2]) P2(x - 0.1, bas - PLATE - 0.5, x + mur + 0.1, bas - PLATE);
     const T2 = b.toit, ep = ramp ? TOITURE / Math.cos(penteE(e, HP) * RD) : 0.28;
     if (b.plat) {
@@ -9351,15 +9415,19 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
       bd(0, 0.1 * k, a, z, COU.poche);
       bd(ep - 0.03 * k, ep, in1, in2, COU.poche);
       l(T2.map((p) => [p[0], p[1]]), "#111111", 0.2);
+      if (b.I) toitM(b, b.I, { f, l, zh: (s) => zToit(T2, s), zb: (s) => zToit(T2, s) - ep });
     } else f([...T2, ...[...T2].reverse().map((p) => [p[0], Math.max(z0 + he - 0.02, p[1] - ep)])], COU.poche);
     const sc = z0 + e.n * etg, pfc = e.c && !b.plat ? plafC(T2, ep, sc + PLAF, in1, in2) : [];
     for (const [p, q] of pfc) f([[p, sc + PLAF], [q, sc + PLAF], [q, sc + PLAF + EPF], [p, sc + PLAF + EPF]], COU.plaf, { c: "#111111", w: 0.08 });
     const mi = (a + z) / 2, zt = Math.min(1, (z - a) / u / 9), h = Math.min(1, etg / u / 2.6);
-    for (let i = 0; i < e.n; i++) t(mi, z0 + i * etg + (libre && i === e.n - 1 ? PLAF : etg - PLA) / 2, i ? "R+" + i : "RDC  " + n2(z0), { z: h * zt });
+    const dt = b.I && det && det.e === e, xl = b.I && b.I.gar ? b.I.S(7.1) : mi, zl = b.I && b.I.gar ? 0.55 / zt : 1;
+    if (((_a = b.I) == null ? void 0 : _a.gar) && !dt && u < 1) t(b.I.S(1.7), z0 + 1.2, "Garage", { z: h * 0.6 });
+    for (let i = 0; i < e.n; i++) if (!dt) t(i ? mi : xl, z0 + i * etg + (libre && i === e.n - 1 ? PLAF : etg - PLA) / 2, i ? "R+" + i : "RDC  " + n2(z0), { z: h * zt * (i ? 1 : Math.min(1, zl)) });
+    else if (!i) t(b.I.S(b.I.k === "g" ? 7.14 : 6.67), z0 + 2 - u * 1.2, "RDC " + n2(z0), { z: 0.9 });
     for (let i = 1; i <= as.ss; i++) t(mi, z0 - i * SOUS + (SOUS - PLA) / 2, "Sous-sol", { z: h * zt });
     const ft = Math.max(...T2.map((p) => p[1]));
     if (b.plat) for (const [p, q] of b.rec) t((p + q) / 2, z0 + he + (b.hf - he - RELEVE - PLA) / 2, "Attique", { z: h * Math.min(1, (q - p) / u / 5) });
-    else if (e.c && ft - z0 - he > 1.6) {
+    else if (!dt && e.c && ft - z0 - he > 1.6) {
       const s = ramp ? z0 + e.n * etg : z0 + he;
       t(mi, pfc.length ? s + PLAF / 2 : s + (ft - s - (ramp ? ep : 0)) * (ramp ? 0.42 : 0.36), "Combles", { z: h * zt * 0.9 });
     }
@@ -9414,6 +9482,11 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
       if (z - a < 4.5) continue;
       for (let i = 0; i < e.n + (e.c && (b.plat || b.hf - he > 3) ? 1 : 0); i++) {
         j++;
+        if (det && b.I && b.e === det.e) {
+          if (i < 2) for (const [y2, q2, m] of i ? [[2.5, 4, 1], [3.2, 3, -1]] : [[b.I.k === "g" ? 5.85 : 5.95, 0, 1]]) per(b.I.S(y2), as.z0 + i * etg, q2, m, PERS.dedans);
+          continue;
+        }
+        if (((_b = b.I) == null ? void 0 : _b.gar) && !i) continue;
         if (det ? 0 : j % un) continue;
         const x = a + (z - a) * (i === e.n ? b.plat ? 0.36 : 0.27 : j % 4 < 2 ? 0.27 : 0.74);
         if (i === e.n && b.plat && !b.rec.some(([p, q2]) => x > p + 0.6 && x < q2 - 0.6)) continue;
@@ -9441,7 +9514,7 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
       if (P2.length > 1) {
         l(allege(P2), PAY.env, 0.15, { d: [1.6, 0.9] });
         G.push(O.pop());
-        if (det) t(det.a - 3, P2[Math.max(0, Math.min(P2.length - 1, Lg(det.a - 3) - Lg(a)))][1] + u * 1.7, no + " " + nf(h2, h2 % 1 ? 1 : 0) + " m", { z: 0.9, c: PAY.env });
+        if (det) t(det.a - 2.2 - u * 1.5, P2[Math.max(0, Math.min(P2.length - 1, Lg(det.a - 3) - Lg(a)))][1] + u * 1.7, no + " " + nf(h2, h2 % 1 ? 1 : 0) + " m", { z: 0.9, c: PAY.env });
         t(a - u * 0.4, P2[0][1] - u * 0.3, no + " " + nf(h2, h2 % 1 ? 1 : 0) + " m", { a: "end", z: 0.8, c: PAY.env });
       }
     }
@@ -9461,12 +9534,12 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
   });
   l([[-u * 9, y0 - lg * 3], [L, y0 - lg * 3]], "#111111", 0.08);
   pr.forEach((k, i) => {
-    var _a;
+    var _a2;
     const j = Lg(k.s);
     l([[k.s, y0], [k.s, y0 - lg * 3]], "#999999", 0.06);
     const e = (x) => c.plat ? "-" : n2(x);
     t(k.s, y0 - lg * 0.6, e(tn[j]), { z: 0.8, h: 1 });
-    t(k.s, y0 - lg * 1.6, e((_a = k.z) != null ? _a : tp[j]), { z: 0.8, h: 1 });
+    t(k.s, y0 - lg * 1.6, e((_a2 = k.z) != null ? _a2 : tp[j]), { z: 0.8, h: 1 });
     if (i) t((k.s + pr[i - 1].s) / 2, y0 - lg * 2.6, nf(k.s - pr[i - 1].s, 1), { z: 0.8 });
   });
   const y = c.top + u * 2.4;
@@ -9617,9 +9690,9 @@ const maisonDet = (o) => {
   return m == null ? void 0 : m.b;
 };
 function pageCoupeM(d, m) {
-  const o = P.m[m], b = maisonDet(o), f = { x: 8, y: 8, w: 404, h: 252 }, sc = [40, 50, 75, 100].find((s) => (b.b - b.a + 5) * 1e3 / s < f.w && (b.hf + 4.2) * 1e3 / s < f.h) || 100, k = 1e3 / sc, u = 2.9 * sc / 1e3, D = dessinCoupe(o, u, { det: b }), cx = Math.max(f.w / 2 / k - 6, Math.min(D.c.L + 6 - f.w / 2 / k, (b.a + b.b) / 2)), y0 = b.as.z0 - 2, X = (x) => f.x + f.w / 2 + (x - cx) * k, Y = (y) => f.y + f.h - (y - y0) * k;
+  const B = coupeBB(P.m[m]), o = B ? B.o : P.m[m], b = B ? B.b : maisonDet(o), f = { x: 8, y: 8, w: 404, h: 252 }, sc = [40, 50, 75, 100].find((s) => (b.b - b.a + 5) * 1e3 / s < f.w && (b.hf + (B ? 2.4 : 4.2)) * 1e3 / s < f.h) || 100, k = 1e3 / sc, u = 2.9 * sc / 1e3, D = dessinCoupe(o, u, { det: b }), cx = Math.max(f.w / 2 / k - 6, Math.min(D.c.L + 6 - f.w / 2 / k, (b.a + b.b) / 2)), y0 = b.as.z0 - (B ? 1.75 : 2), X = (x) => f.x + f.w / 2 + (x - cx) * k, Y = (y) => f.y + f.h - (y - y0) * k;
   fenetre(d, f, () => pdfO(d, D.O, X, Y, u * k / 0.3528));
-  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. ${plafC(b.toit, TOITURE / Math.cos(penteE(b.e, HP) * RD), b.as.z0 + b.e.n * heE("ind", HP) + PLAF, b.a + 0.35, b.b - 0.35).length ? `Faux plafond à ${nf(PLAF, 2)} m dans les combles.` : `Combles trop bas pour un faux plafond à ${nf(PLAF, 2)} m.`}` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} Coupe de principe.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
+  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. ${plafC(b.toit, TOITURE / Math.cos(penteE(b.e, HP) * RD), b.as.z0 + b.e.n * heE("ind", HP) + PLAF, b.a + 0.35, b.b - 0.35).length ? `Faux plafond à ${nf(PLAF, 2)} m dans les combles.` : `Combles trop bas pour un faux plafond à ${nf(PLAF, 2)} m.`}` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} ${b.e.ga && B ? `Coupe dans l'axe du garage : 5,17 m de profondeur intérieure, porte sectionnelle de ${nf(HPG, 2)} m de haut. ` : ""}Coupe de principe, maison ${o.els.filter((x) => x.t === "ind").indexOf(b.e) + 1}.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
   return "1/" + nf(sc);
 }
 function dxfCoupe(E, o, tr) {
@@ -10085,7 +10158,17 @@ const resumeE = (e) => {
   return [2, 3, 4].map((k) => E.ty[k - 1] ? E.ty[k - 1] + " T" + k : "").filter(Boolean).join(", ");
 };
 function etagesUI(c) {
-  const o = cur(), L = immDe(o.els);
+  const o = cur(), L = immDe(o.els), Q = typesP(o.els), bt = (i2) => [...L.map((x, j) => ["Bât. " + lettre(j), j]), ...Q.map((q, j) => [PTM[q.k].nom.replace("T4", "Maison T4"), L.length + j])].map(([s, j], _, l) => l.length > 1 ? `<button class="sm${j === i2 ? " on" : ""}" data-et="${j}">${s}</button>` : "").join("");
+  {
+    const s = o.els.find((e2) => e2.id === sel), k = s && typeM(s);
+    if (k) etB = L.length + Math.max(0, Q.findIndex((q) => q.k === k));
+  }
+  if (Q.length && (etB >= L.length || !L.length)) {
+    etB = Math.max(L.length, Math.min(etB, L.length + Q.length - 1));
+    const q = Q[etB - L.length];
+    c.innerHTML = `<div><b>Plans types des maisons</b>${bt(etB)}<span class="mut">${q.nb} ${q.nb > 1 ? "maisons" : "maison"}, ${nf(shabE(q.e, HP))} m² habitables${q.c ? ", plan à adapter en RDC + combles" : ""}.</span><button class="sm" data-c="x" aria-label="Fermer">✕</button></div>${svgMaison(q, c.clientWidth || 900, Math.max(150, (c.clientHeight || 350) - 60))}`;
+    return;
+  }
   if (!L.length) {
     c.innerHTML = `<div><b>Plans d'étage</b><span class="mut">Ce modèle ne comporte pas d'immeuble.</span><button class="sm" data-c="x" aria-label="Fermer">✕</button></div>`;
     return;
@@ -10094,7 +10177,7 @@ function etagesUI(c) {
   if (i >= 0) etB = i;
   etB = Math.min(etB, L.length - 1);
   const e = L[etB], E = etages(e, HP);
-  c.innerHTML = `<div><b>Plans d'étage de principe</b>${L.length > 1 ? L.map((x, i2) => `<button class="sm${i2 === etB ? " on" : ""}" data-et="${i2}">Bât. ${lettre(i2)}</button>`).join("") : ""}<span class="mut">${E.n} logements : ${resumeE(e)}. ${E.ve} vélos exigés, ${E.vp} places.</span><span class="lgd">${legende().map(([k, s]) => `<i style="background:${k}"></i>${s}`).join(" ")}</span><button class="sm" data-c="x" aria-label="Fermer">✕</button></div>${svgEtages(o, c.clientWidth || 900, Math.max(150, (c.clientHeight || 350) - 60))}`;
+  c.innerHTML = `<div><b>Plans d'étage de principe</b>${bt(etB)}<span class="mut">${E.n} logements : ${resumeE(e)}. ${E.ve} vélos exigés, ${E.vp} places.</span><span class="lgd">${legende().map(([k, s]) => `<i style="background:${k}"></i>${s}`).join(" ")}</span><button class="sm" data-c="x" aria-label="Fermer">✕</button></div>${svgEtages(o, c.clientWidth || 900, Math.max(150, (c.clientHeight || 350) - 60))}`;
 }
 function pageEtages(d, m) {
   const els = P.m[m].els, L = immDe(els), G = [];
@@ -10167,6 +10250,458 @@ function dxfEtages(E, o, tr) {
   });
 }
 const CAL_ETAGES = [["ETAGES_MURS", 7], ["ETAGES_BAIES", 9], ["ETAGES_TRAITS", 8], ["ETAGES_T2", 2], ["ETAGES_T3", 3], ["ETAGES_T4", 5], ["ETAGES_HALL", 1], ["ETAGES_LOCAL_2_ROUES", 6], ["ETAGES_POUBELLES", 30], ["ETAGES_CIRCULATIONS", 8], ["ETAGES_TEXTES", 7]];
+</script>
+<script>const PTM = {
+  g: {
+    nom: "T4 avec garage",
+    w: 6.75,
+    d: 9.24,
+    sh: 83.74,
+    xc: 1.7,
+    esc: { t: "x", r: [0.32, 4.47, 3.5, 5.35], d: [1.17, 3.5], h0: 1.17 },
+    niv: [
+      {
+        v: [["Garage", [0.22, -0.87, 2.95, 4.3]], ["", [0.32, 4.45, 3.05, 5.35]], ["Séjour cuisine", [0.32, 5.42, 6.4, 8.86]], ["", [0.32, 5.35, 1.17, 5.42]], ["", [3.05, 5.3, 3.11, 5.42]], ["", [3.11, 3.86, 6.4, 5.42]], ["Entrée", [3.11, 0.36, 4.42, 3.86]], ["", [4.5, 3.22, 5.78, 3.86]], ["Gaine", [5.84, 3.22, 6.4, 3.8]], ["", [4.49, 2.26, 5.12, 3.13]], ["Salle d'eau", [4.49, 0.36, 6.4, 2.2]], ["", [5.19, 2.2, 6.4, 3.13]]],
+        po: [[3.03, 1.74, "N", 0.83, "E"], [4.455, 0.95, "N", 0.83, "O"], [3.08, 4.5, "N", 0.73, "E"]],
+        fe: [["av", 3.17, 4.12, "porte", "Entrée"], ["av", 5.22, 5.82, "haut", "Salle d'eau"], ["ar", 1.2, 3.6, "pf", "Séjour"], ["ar", 4.2, 5.08, "pf", "Cuisine"]],
+        tx: [["Garage", 1.58, 2.3, 14.03, "2,73 x 5,17 m"], ["Entrée", 3.77, 2.9, 4.15], ["Séjour cuisine", 3.3, 6.02, 28.13], ["Salle d'eau", 5.45, 1.72, 4.69]],
+        mk: [["r", 0.34, 6.75, 0.82, 7.95], ["r", 1.55, 6.75, 2.4, 7.9], ["r", 3.15, 6.4, 3.95, 8.55], ["r", 3.15, 6.4, 3.4, 8.55], ["r", 4.85, 6.6, 5.65, 8.2], ["r", 4.45, 6.75, 4.8, 7.2], ["r", 4.45, 7.5, 4.8, 7.95], ["r", 5.7, 6.75, 6.05, 7.2], ["r", 5.7, 7.5, 6.05, 7.95], ["r", 5.8, 3.86, 6.4, 5.1], ["r", 5.88, 3.95, 6.3, 4.4], ["r", 4.52, 3.24, 5.12, 3.84], ["r", 5.16, 3.24, 5.76, 3.84], ["c", 4.8, 2.7, 0.27], ["r", 4.55, 0.4, 5.1, 0.82], ["c", 4.83, 0.6, 0.14], ["r", 5.72, 0.55, 6.08, 0.95], ["r", 6.08, 0.5, 6.38, 1], ["r", 5.22, 2.24, 6.38, 3.1]],
+        ma: [[4.48, 3.18, 4.5, 3.86], [5.78, 3.18, 5.84, 3.86], [5.84, 3.8, 6.4, 3.86]],
+        l: [[[1.17, 5.35], [1.17, 6.03]], [[0.32, 6.03], [1.17, 6.03]], [[0.32, 5.8], [1.17, 5.8]], [[0.32, 5.57], [1.17, 5.57]], [[1.17, 5.35], [0.32, 5.3]], [[1.17, 5.35], [0.32, 4.85]], [[1.17, 5.35], [0.75, 4.47]], [[1.17, 5.35], [1.17, 4.47]], [[1.42, 5.35], [1.42, 4.47]], [[1.67, 5.35], [1.67, 4.47]], [[1.92, 5.35], [1.92, 4.47]], [[2.05, 5.35], [2.25, 4.47]], [[2.12, 5.35], [2.32, 4.47]], [[0.34, 8.78], [0.34, 8.78]]]
+      },
+      {
+        v: [["Chambre 2", [0.32, 5.48, 3.45, 8.86]], ["Dressing", [3.52, 6.62, 6.4, 8.86]], ["Escalier", [0.32, 4.47, 3.5, 5.42]], ["Dégagement", [3.5, 3.32, 4.62, 6.55]], ["Chambre 1", [0.32, 0.36, 3.13, 4.4]], ["", [3.13, 3.32, 3.45, 4.4]], ["Chambre 3", [3.2, 0.36, 6.4, 3.25]], ["WC", [4.69, 3.32, 6.02, 4.23]], ["Gaine", [6.07, 3.32, 6.4, 4.23]], ["Salle de bains", [4.69, 4.3, 6.4, 6.55]]],
+        po: [[3.48, 5.6, "N", 0.83, "O"], [3.48, 4.35, "S", 0.83, "O"], [4.5, 3.285, "O", 0.83, "S"], [3.62, 6.585, "E", 0.83, "N"], [4.655, 6.48, "S", 0.83, "O"], [4.655, 4.18, "S", 0.73, "O"]],
+        fe: [["av", 1.2, 2.1, "fe", "Chambre 1"], ["av", 4.58, 5.48, "fe", "Chambre 3"], ["ar", 1.52, 2.42, "fe", "Chambre 2"], ["ar", 4.88, 5.78, "fe", "Dressing"]],
+        tx: [["Chambre 1", 1.3, 3.3, 11.64, "2,80 x 4,05 m"], ["Chambre 2", 2.55, 6.45, 10.5, "3,12 x 3,38 m"], ["Chambre 3", 5.5, 2.85, 9.35], ["Dressing", 5, 7.8, 6.51], ["Salle de bains", 5.45, 5.75, 3.9], ["WC", 5.01, 3.95, 1.2], ["Dgt", 4.07, 4.98, 3.67]],
+        mk: [["r", 0.34, 6.95, 2.24, 8.35], ["r", 0.34, 6.95, 0.8, 7.6], ["r", 0.34, 7.7, 0.8, 8.35], ["r", 0.34, 1.4, 2.24, 2.8], ["r", 0.34, 1.4, 0.8, 2.05], ["r", 0.34, 2.15, 0.8, 2.8], ["r", 4.5, 0.95, 6.38, 2.35], ["r", 5.92, 0.95, 6.38, 1.6], ["r", 5.92, 1.7, 6.38, 2.35], ["r", 0.32, 5.5, 1.55, 6.1], ["r", 0.32, 3.78, 1.55, 4.38], ["r", 3.22, 0.38, 3.82, 1.6], ["r", 4.72, 4.34, 6.38, 5], ["c", 6.05, 4.67, 0.05], ["r", 5.92, 5.1, 6.38, 5.6], ["r", 5.35, 3.58, 5.78, 3.98], ["r", 5.78, 3.52, 6, 4.04]],
+        l: [[[1.17, 5.42], [1.17, 4.47]], [[1.17, 5.42], [0.75, 4.47]], [[1.17, 5.42], [0.32, 4.85]], [[1.17, 5.42], [0.32, 5.3]], ...[1.42, 1.67, 1.92, 2.17, 2.42, 2.67, 2.92, 3.17, 3.42].map((x) => [[x, 4.47], [x, 5.42]]), [[0.9, 4.95], [3.4, 4.95]], [[3.25, 4.85], [3.4, 4.95], [3.25, 5.05]]]
+      }
+    ]
+  },
+  n: {
+    nom: "T4 sans garage",
+    w: 5.65,
+    d: 10.15,
+    sh: 84.63,
+    xc: 3.6,
+    esc: { t: "y", r: [4.33, 0.35, 5.32, 4], d: [1.1, 4], h0: 0.58 },
+    niv: [
+      {
+        v: [["Séjour cuisine", [0.33, 3.53, 5.32, 9.8]], ["Salle d'eau", [0.33, 0.35, 2.3, 3.45]], ["", [2.3, 0.35, 2.64, 1]], ["", [2.37, 2.05, 3.02, 3.45]], ["Entrée", [3.08, 0.35, 4.27, 3.53]], ["", [2.37, 1.08, 3.08, 1.98]], ["", [2.7, 0.35, 3.08, 1.08]], ["Escalier", [4.33, 0.35, 5.32, 3.53]], ["", [4.27, 0.35, 4.33, 1.25]]],
+        po: [[2.335, 1.1, "N", 0.83, "E"], [3.05, 2.1, "N", 1.3, ""]],
+        fe: [["av", 3.15, 4.1, "porte", "Entrée"], ["av", 0.82, 1.42, "haut", "Salle d'eau"], ["pg", 6.65, 9.15, "pf", "Séjour, en pignon"], ["ar", 3.2, 4.12, "fe", "Séjour"]],
+        tx: [["Entrée", 3.67, 2.75, 4.54], ["Salle d'eau", 1.2, 1.75, 6.34], ["Séjour cuisine", 2.75, 6.3, 30.96, "4,98 x 6,29 m"], ["Pl.", 2.7, 2.75, 0.97]],
+        mk: [["r", 0.9, 9.3, 2.1, 9.78], ["r", 2.4, 7.55, 3.25, 8.7], ["r", 4.5, 6.8, 5.3, 8.95], ["r", 5.08, 6.8, 5.3, 8.95], ["r", 2.3, 4.75, 4, 5.55], ["r", 2.45, 4.35, 2.9, 4.7], ["r", 3.35, 4.35, 3.8, 4.7], ["r", 2.45, 5.6, 2.9, 5.95], ["r", 3.35, 5.6, 3.8, 5.95], ["r", 0.98, 3.55, 2.95, 4.15], ["r", 1.05, 3.63, 1.75, 4.05], ["c", 2.55, 3.72, 0.09], ["c", 2.8, 3.72, 0.09], ["c", 2.55, 3.98, 0.09], ["c", 2.8, 3.98, 0.09], ["r", 0.35, 4.2, 0.95, 5.4], ["r", 0.35, 2.55, 1.55, 3.43], ["r", 1.7, 3.05, 2.26, 3.43], ["r", 0.35, 0.62, 0.58, 1.05], ["r", 0.58, 0.66, 0.98, 1.02], ["r", 2.02, 0.38, 2.62, 0.98]],
+        ma: [[0.93, 3.53, 0.98, 4.18], [0.33, 4.15, 0.98, 4.18], [1.55, 2.55, 1.6, 3.45]],
+        l: [[[4.33, 1.1], [5.32, 0.35]], [[4.33, 1.1], [4.85, 0.35]], [[4.33, 1.1], [5.32, 0.8]], ...[1.1, 1.36, 1.63, 1.89].map((y) => [[4.33, y], [5.32, y]]), [[4.33, 2.2], [5.32, 2.45]], [[4.33, 2.28], [5.32, 2.53]]]
+      },
+      {
+        v: [["Chambre 2", [0.33, 5.08, 2.79, 9.8]], ["Chambre 3", [2.86, 5.08, 5.32, 9.8]], ["Dégagement", [1.82, 4, 5.32, 5.02]], ["WC", [0.33, 4.2, 1.75, 5.02]], ["", [0.95, 3.55, 1.75, 4.2]], ["Gaine", [0.33, 3.55, 0.9, 4.15]], ["Chambre 1", [1.82, 0.35, 4.27, 3.93]], ["", [0.33, 0.35, 1.82, 3.48]], ["Escalier", [4.33, 0.35, 5.32, 4]]],
+        po: [[2.74, 5.05, "O", 0.83, "N"], [2.92, 5.05, "E", 0.83, "N"], [1.785, 4.98, "S", 0.73, "E"], [2.9, 3.965, "O", 0.83, "S"]],
+        fe: [["av", 2.15, 3.07, "fe", "Chambre 1"], ["ar", 0.97, 1.89, "fe", "Chambre 2"], ["ar", 3.03, 3.95, "fe", "Chambre 3"]],
+        tx: [["Chambre 1", 1.25, 2.75, 13.35, "3,88 x 3,62 m"], ["Chambre 2", 1.55, 6.5, 11.64, "2,45 x 4,75 m"], ["Chambre 3", 4.1, 6.5, 11.69, "2,46 x 4,75 m"], ["Dgt", 3.9, 4.6, 3.53], ["WC", 1.25, 4.3, 1.61]],
+        mk: [["r", 0.35, 7.1, 2.25, 8], ["r", 0.35, 7.1, 0.8, 8], ["r", 3.4, 7.1, 5.3, 8], ["r", 4.85, 7.1, 5.3, 8], ["r", 2.35, 1.1, 4.25, 2.5], ["r", 3.78, 1.1, 4.25, 1.75], ["r", 3.78, 1.85, 4.25, 2.5], ["r", 0.35, 4.45, 0.55, 4.9], ["r", 0.55, 4.5, 0.95, 4.85], ["r", 1.15, 3.57, 1.65, 3.8]],
+        l: [[[4.33, 1.1], [5.32, 0.35]], [[4.33, 1.1], [4.85, 0.35]], [[4.33, 1.1], [5.32, 0.8]], ...Array.from({ length: 11 }, (_, i) => 1.1 + i * 0.264).map((y) => [[4.33, y], [5.32, y]]), [[4.82, 1], [4.82, 3.9]], [[4.72, 3.75], [4.82, 3.9], [4.92, 3.75]]]
+      }
+    ]
+  }
+};
+const PORTG = [0.34, 2.83], HPG = 2.2, HAUTB = { porte: [0, 2.15], pf: [0, 2.15], fe: [0.9, 2.15], haut: [1.4, 2.15] }, FTOIT = [0.78, 1.18];
+const typeM = (e) => e.t !== "ind" || plat(e, HP) || e.n > 2 ? null : ["g", "n"].find((k) => !!e.ga === (k === "g") && Math.abs(e.w - PTM[k].w) < 0.06 && Math.abs(e.d - PTM[k].d) < 0.06) || null;
+const pigLib = (e, els, s) => {
+  const p = glo(e, s * (e.w / 2 + 0.3), 0);
+  return !els.some((f) => f !== e && f.t === "ind" && dRect({ ...f, ga: 0 }, p) < 0.02);
+};
+const sgM = (e, els) => e.ga || (els && !pigLib(e, els, 1) && pigLib(e, els, -1) ? -1 : 1);
+function baiesM(q) {
+  const M = PTM[q.k], o = [], N = q.n > 1 || q.c ? 2 : 1;
+  for (let i = 0; i < N; i++) for (const [, a, b, t, n] of M.niv[i].fe) {
+    const c = i && q.c, w = c ? FTOIT[0] : b - a, h = c ? FTOIT[1] : HAUTB[t][1] - HAUTB[t][0];
+    o.push({ n, t: c ? "fenêtre de toit" : { porte: "porte", pf: "porte-fenêtre", fe: "fenêtre", haut: "fenêtre" }[t], w, h, s: Math.round(w * h * 100) / 100, p: t === "porte" && !c });
+  }
+  const sh = q.c ? shabE(q.e, HP) : N > 1 ? M.sh : M.niv[0].tx.reduce((s, t) => s + (t[0] === "Garage" ? 0 : t[3]), 0), tot = o.reduce((s, b) => s + b.s, 0);
+  return { o, sh, tot, min: sh / 6, ok: tot >= sh / 6 - 4e-3, porte: o.filter((b) => b.p).reduce((s, b) => s + b.s, 0) };
+}
+const VEC = { N: [0, 1], S: [0, -1], E: [1, 0], O: [-1, 0] };
+function dessinMaison(k, i, e, u, terr = 3) {
+  const M = PTM[k], q = M.niv[i], O = [], C = i > 0 && e.c, N = "#1e1e1e", G = "#8a8f94", R = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]], f = (p, c, x = {}) => O.push({ k: "f", p, f: c, ...x }), l = (p, w = 0.1, c = N, x = {}) => O.push({ k: "l", p, c, w, ...x }), t = (x, y, z, s, a = {}) => O.push({ k: "t", x, y, s: String(s), z, a: "middle", c: "#111111", ...a }), ga = k === "g";
+  if (!i) {
+    const a = ga ? 1.09 : 0.6;
+    f(R([a, M.d, a + 4, M.d + terr]), "#f3efe6", { c: G, w: 0.1 });
+    t(a + 2, M.d + terr / 2, 0.95, "Terrasse 4,00 x 3,00 m", { c: "#555555", co: 1 });
+  }
+  if (ga && i) {
+    f(R([0, -GAR.d, GAR.w, 0]), "#eeeeec", { c: G, w: 0.13 });
+    t(GAR.w / 2, -GAR.d / 2, 0.8, "Toiture du garage", { c: "#555555", co: 1 });
+  }
+  f(ga && !i ? [[0, -GAR.d], [GAR.w, -GAR.d], [GAR.w, 0], [M.w, 0], [M.w, M.d], [0, M.d]] : R([0, 0, M.w, M.d]), N);
+  for (const [n, r] of q.v) f(R(r), n === "Garage" ? "#f4f4f2" : n === "Gaine" ? "#b9bcc0" : "#ffffff");
+  for (const r of q.ma || []) f(R(r), N);
+  for (const m of q.mk || []) m[0] === "r" ? f(R(m.slice(1)), "#ffffff", { c: G, w: 0.09 }) : l(Array.from({ length: 21 }, (_, j) => [m[1] + m[3] * Math.cos(j * Math.PI / 10), m[2] + m[3] * Math.sin(j * Math.PI / 10)]), 0.09, G);
+  for (const p of q.l || []) l(p, 0.09, "#55595e");
+  for (const [x, y, s, w, o] of q.po) {
+    const d = VEC[s], n = VEC[o], h = [x + d[0] * w, y + d[1] * w];
+    f(d[0] ? R([Math.min(x, h[0]), y - 0.09, Math.max(x, h[0]), y + 0.09]) : R([x - 0.09, Math.min(y, h[1]), x + 0.09, Math.max(y, h[1])]), "#ffffff");
+    if (!n) {
+      l([[x, y], h], 0.1);
+      continue;
+    }
+    l([[x, y], [x + n[0] * w, y + n[1] * w]], 0.28);
+    l(Array.from({ length: 13 }, (_, j) => {
+      const a = j * Math.PI / 24;
+      return [x + w * (n[0] * Math.cos(a) + d[0] * Math.sin(a)), y + w * (n[1] * Math.cos(a) + d[1] * Math.sin(a))];
+    }), 0.08, G, { d: [0.8, 0.6] });
+  }
+  if (!C) for (const [s, a, b, ty] of q.fe) {
+    if (s === "pg") {
+      f(R([0, a, 0.33, b]), "#ffffff");
+      for (const x of [0.14, 0.2]) l([[x, a], [x, b]], 0.1);
+      l([[0, a], [0, b]], 0.1);
+      continue;
+    }
+    const ya = s === "av" ? 0 : M.d - 0.36, yb = s === "av" ? 0.36 : M.d;
+    f(R([a, ya, b, yb]), "#ffffff");
+    const m = s === "av" ? 0.2 : M.d - 0.2;
+    if (ty === "porte") {
+      l([[a, 0], [b, 0]], 0.1);
+      l([[a, m], [a, m + b - a]], 0.28);
+      l(Array.from({ length: 13 }, (_, j) => {
+        const c = j * Math.PI / 24;
+        return [a + (b - a) * Math.sin(c), m + (b - a) * Math.cos(c)];
+      }), 0.08, G, { d: [0.8, 0.6] });
+    } else {
+      for (const z of [m - 0.03, m + 0.03]) l([[a, z], [b, z]], 0.1);
+      l([[a, s === "av" ? 0 : M.d], [b, s === "av" ? 0 : M.d]], 0.1);
+    }
+  }
+  if (ga && !i) {
+    f(R([PORTG[0], -GAR.d, PORTG[1], -0.87]), "#ffffff");
+    l([[PORTG[0], -0.93], [PORTG[1], -0.93]], 0.28);
+    f(R([0.45, -0.5, 2.72, 3.9]), "#f4f4f2", { c: G, w: 0.08, d: 1 });
+  }
+  if (C) {
+    const r = Math.min(M.d / 2, perduT(e, HP));
+    for (const [a, b] of [[0.36, r], [M.d - r, M.d - 0.36]]) f(R([0.32, a, M.w - 0.32, b]), "#c9cdd2", { o: 0.45 });
+    for (const y of [r, M.d - r]) l([[0.32, y], [M.w - 0.32, y]], 0.13, "#555555", { d: [1.2, 0.8] });
+    t(M.w * 0.73, M.d - 0.36 - u * 0.75, 0.75, "Hauteur de moins de 1,80 m", { c: "#444444", co: 1 });
+    for (const [s, a, b] of q.fe) {
+      const y = s === "av" ? M.d / 4 : M.d * 0.75, m = (a + b) / 2;
+      f(R([m - 0.39, y - 0.5, m + 0.39, y + 0.5]), "#ffffff", { c: "#4f6b85", w: 0.15 });
+      l([[m - 0.39, y - 0.5], [m + 0.39, y + 0.5]], 0.06, "#4f6b85");
+    }
+  }
+  for (let [n, x, y, s, c] of q.tx) {
+    if (C) for (const f2 of q.fe) {
+      const Y = f2[0] === "av" ? M.d * 0.25 : M.d * 0.75;
+      if (Math.abs(y - Y) < 0.5 + u * 0.8 && x > f2[1] - 0.9 && x < f2[2] + 0.9) y = Y + (f2[0] === "av" ? 1 : -1) * (0.5 + u * 0.9);
+    }
+    const z = n.length > 12 ? 0.9 : 1, T2 = (dy, z2, q2, a) => t(x, y + dy * u, z2, q2, { h: 1, by: y, dy: dy * u, ...a });
+    if (n === "Pl." || n === "Dgt" || n === "WC") {
+      T2(C ? 0 : 0.5, 0.8, n === "Dgt" ? "Dégag." : n, { b: 1 });
+      if (!C) T2(-0.55, 0.7, nf(s, 2) + " m²");
+      continue;
+    }
+    T2(C ? 0 : 0.6, z, n, { b: 1 });
+    if (!C) {
+      T2(-0.6, 0.85, nf(s, 2) + " m²");
+      if (c) T2(-1.65, 0.75, c, { c: "#555555" });
+    }
+  }
+  const cote = (a, b, s) => {
+    const v = a[0] === b[0];
+    l([a, b], 0.09);
+    for (const p of [a, b]) l([[p[0] - u * 0.25, p[1] - u * 0.25], [p[0] + u * 0.25, p[1] + u * 0.25]], 0.18);
+    t((a[0] + b[0]) / 2 - (v ? u * 0.65 : 0), (a[1] + b[1]) / 2 + (v ? 0 : u * 0.65), 0.9, s, v ? { r: 90, co: 1 } : { co: 1 });
+  }, bas = (ga ? -GAR.d : 0) - u * 2.1;
+  cote([0, bas], [M.w, bas], nf(M.w, 2));
+  cote([-u * 1.3, 0], [-u * 1.3, M.d], nf(M.d, 2));
+  if (ga && !i) cote([-u * 1.3, -GAR.d], [-u * 1.3, 0], nf(GAR.d, 2));
+  return { O, cadre: [-u * 3, bas - u * 1.2, M.w + u * 1.2, M.d + (i ? u * 2 : terr + u * 1.5)] };
+}
+function typesP(els) {
+  const o = [];
+  for (const e of els) {
+    const k = typeM(e);
+    if (!k) continue;
+    const c = !!e.c, q = o.find((x) => x.k === k && x.c === c && x.n === e.n);
+    q ? q.nb++ : o.push({ k, c, n: e.n, e, nb: 1 });
+  }
+  return o.sort((a, b) => a.k < b.k ? -1 : 1);
+}
+const nomTM = (q) => "Maison " + PTM[q.k].nom + (q.c ? ", adaptée en RDC + combles" : "");
+function typesDossier(L) {
+  const o = [];
+  for (const m of L) for (const q of typesP(P.m[m].els)) {
+    const x = o.find((y) => y.k === q.k && y.c === q.c && y.n === q.n);
+    x ? x.par.push([m, q.nb]) : o.push({ ...q, par: [[m, q.nb]] });
+  }
+  return o;
+}
+function pageMaison(d, q) {
+  const M = PTM[q.k], sc = 50, mm = 1e3 / sc, u = 2.5 * sc / 1e3, N = q.n > 1 || q.c ? [0, 1] : [0], ba = 261, pos = [22, 22 + M.w * mm + 19];
+  tx(d, nomTM(q) + " - " + q.par.map(([m, n]) => n + " " + (n > 1 ? "maisons" : "maison") + " (" + NOM[m].toLowerCase() + ")").join(", "), 10, 13, { z: 11, b: 1, c: NOIR });
+  const D = N.map((i) => dessinMaison(q.k, i, q.e, u, 1.2)), yb = ba + D[0].cadre[1] * mm;
+  N.forEach((i, n) => {
+    const X = (a) => pos[n] + a * mm, Y = (b2) => yb - b2 * mm;
+    pdfO(d, D[n].O, X, Y, u * mm / 0.3528);
+    tx(d, i ? q.c ? "Combles" : "Étage" : "Rez-de-chaussée", X(M.w / 2), ba + 7, { z: 10, b: 1, c: NOIR, a: "center" });
+    const x2 = X(M.xc), h = Y(M.d) - 5, b = Y(M.niv[i].v.length && q.k === "g" && !i ? -GAR.d : 0) + 4;
+    d.setDrawColor(...RED);
+    d.setLineWidth(0.2);
+    d.setLineDashPattern([4, 0.8, 0.8, 0.8], 0);
+    d.line(x2, h, x2, h + 5);
+    d.line(x2, b - 4, x2, b);
+    d.setLineDashPattern([], 0);
+    tx(d, "B'", x2 + 1.2, h + 2, { z: 9, b: 1, c: RED });
+    tx(d, "B", x2 + 1.2, b, { z: 9, b: 1, c: RED });
+  });
+  const x = pos[N.length - 1] + M.w * mm + 10, W = 410 - x, rdc = M.niv[0].tx.filter((t) => t[0] !== "Garage"), et = M.niv[1].tx, S2 = (l) => l.reduce((s, t) => s + t[3], 0), L = (t) => [{ Dgt: "Dégagement", "Pl.": "Placard" }[t[0]] || t[0], nf(t[3], 2) + " m²"], tot = shabE(q.e, HP);
+  const R1 = [...rdc.map(L), [{ s: "Rez-de-chaussée" }, { s: nf(S2(rdc), 2) + " m²", b: 1 }], ...q.c ? [["Combles, partie de plus de 1,80 m de haut", "environ " + nf(Math.max(0, tot - S2(rdc))) + " m²"]] : N.length > 1 ? [...et.map(L), [{ s: "Étage" }, { s: nf(S2(et), 2) + " m²", b: 1 }]] : [], [{ s: "Surface habitable" }, { s: q.c ? "environ " + nf(tot) + " m²" : nf(N.length > 1 ? M.sh : S2(rdc), 2) + " m²", b: 1 }], ...q.k === "g" ? [["Garage", "14,03 m²"]] : [], ["Terrasse", "12,00 m²"]];
+  let y = tab(d, x, 22, W, "SURFACES", R1, 7.6) + 5;
+  const B = baiesM(q), mq = B.min - B.tot, n2 = (v) => v.toFixed(2).replace(".", ",");
+  y = tab(d, x, y, W, "SURFACE DES BAIES (RE2020)", [...B.o.map((b) => [b.n + ", " + b.t, n2(b.w) + " x " + n2(b.h) + " m", n2(b.s) + " m²"]), [{ s: "Total des baies" }, "", { s: n2(B.tot) + " m²", b: 1 }], [{ s: "Minimum : 1/6 de la surface habitable" }, nf(B.sh, 2) + " / 6", { s: n2(B.min) + " m²", b: 1 }], [{ s: "Résultat" }, "1/" + nf(B.sh / B.tot, 1), { s: B.ok ? "Respecté" : "Manque " + n2(mq) + " m²", b: 1 }]], 7.2, 0.5) + 5;
+  y = tx(d, "Baies mesurées en tableau, porte d'entrée comprise. Largeurs du plan type, hauteurs supposées : 2,15 m pour les portes, 1,25 m pour les fenêtres, 0,75 m pour la salle d'eau." + (q.c ? " Fenêtres de toit supposées de 0,78 x 1,18 m." : "") + (!B.ok && q.k === "n" ? " Correction possible : porte-fenêtre de 1,80 x 2,15 m à la place de la fenêtre du séjour, soit " + n2(B.tot - 1.15 + 3.87) + " m² au total." : ""), x, y, { z: 7.5, w: W, c: B.ok ? GR : RED }) + 2;
+  for (const s of [q.k === "g" ? "Le garage se place à gauche ou à droite selon la position de la maison : le plan est alors inversé." : "La baie en pignon suppose une maison en bout de rangée, côté libre. Sinon, le séjour s'ouvre sur la façade du jardin.", q.c ? "Plan type prévu en R+1, à adapter ici en RDC + combles : chambres et pièces d'eau à redistribuer sous la toiture." : "", "BB' : position de la coupe détaillée" + (q.k === "g" ? ", dans l'axe du garage." : "."), "Plan de principe redessiné d'après le plan type de l'agence, mobilier à titre indicatif."]) if (s) y = tx(d, s, x, y, { z: 7.5, w: W, c: GR }) + 2;
+  return "1/" + sc;
+}
+function svgMaison(q, W, H) {
+  const N = q.n > 1 || q.c ? [0, 1] : [0], tour = (O) => O.map((r) => {
+    var _a;
+    return r.k === "t" ? { ...r, x: (_a = r.by) != null ? _a : r.y, y: -r.x + (r.dy || 0), r: r.co ? r.r ? 0 : 90 : 0 } : { ...r, p: r.p.map(([x2, y]) => [y, -x2]) };
+  });
+  let u = 0.3, D, w, y0, y1;
+  const mes = () => {
+    D = N.map((i) => {
+      const d = dessinMaison(q.k, i, q.e, u), [a, b, c, e] = d.cadre;
+      return { O: tour(d.O), c: [b, -c, e, -a] };
+    });
+    w = D.reduce((s, d) => s + d.c[2] - d.c[0] + u * 2, 0);
+    y0 = Math.min(...D.map((d) => d.c[1]));
+    y1 = Math.max(...D.map((d) => d.c[3]));
+  };
+  mes();
+  for (let i = 0; i < 3; i++) {
+    u = Math.max(w / W, (y1 - y0) / H) * 11;
+    mes();
+  }
+  let x = 0;
+  return `<svg viewBox="0 ${-y1} ${w} ${y1 - y0}" role="img" aria-label="Plans types de la maison">${D.map((d) => {
+    const g = `<g transform="translate(${x - d.c[0]} 0)">${svgO(d.O, u, u / 2.6)}</g>`;
+    x += d.c[2] - d.c[0] + u * 2;
+    return g;
+  }).join("")}</svg>`;
+}
+function dxfMaisons(E, o, tr) {
+  const b = bbox(T.P), p0 = tr(T.G([b[2] + 40, b[3]])), u = 0.2;
+  let x = 0;
+  for (const q of typesP(o.els)) for (const i of q.n > 1 || q.c ? [0, 1] : [0]) {
+    const D = dessinMaison(q.k, i, q.e, u), g = (p) => [p0[0] + x + p[0], p0[1] + 12 + p[1]];
+    E.push({ t: "tx", l: "MAISONS_TEXTES", p: g([0, -3]), s: nomTM(q) + " - " + (i ? q.c ? "Combles" : "Etage" : "RDC"), h: 0.3 });
+    for (const r of D.O) if (r.k === "t") E.push({ t: "tx", l: "MAISONS_TEXTES", p: g([r.x - r.s.length * 0.27 * r.z * u, r.y - r.z * u * 0.25]), s: r.s, h: r.z * u * 0.75 });
+    else E.push({ t: "pl", l: r.f === "#1e1e1e" ? "MAISONS_MURS" : r.k === "f" && r.f === "#ffffff" && !r.c ? "MAISONS_VIDES" : "MAISONS_TRAITS", c: r.k === "f" ? 1 : 0, p: r.p.map(g) });
+    x += PTM[q.k].w + 4;
+  }
+}
+const CAL_MAISONS = [["MAISONS_MURS", 7], ["MAISONS_VIDES", 9], ["MAISONS_TRAITS", 8], ["MAISONS_TEXTES", 7]];
+function intM(b, c, els) {
+  const k = typeM(b.e);
+  if (!k || b.plat) return null;
+  const { e } = b, [ua, va] = loc(e, c.at(b.a)), [ub, vb] = loc(e, c.at(b.b));
+  if (Math.abs(va - vb) < e.d * 0.96 || Math.abs(ua - ub) > 0.4) return null;
+  const sg = sgM(e, els), x = Math.max(0.4, Math.min(e.w - 0.4, e.w / 2 - sg * (ua + ub) / 2)), g = va > vb, m = g ? 1 : -1, S2 = (y) => g ? b.a + y : b.b - y, M = PTM[k], L = e.n + (e.c ? 1 : 0), niv = [];
+  for (let i = 0; i < Math.min(2, L); i++) {
+    const q = M.niv[i], V = q.v.filter(([, r2]) => x > r2[0] && x < r2[2]).map(([n, r2]) => ({ n, a: r2[1], b: r2[3] })).sort((p, r2) => p.a - r2.a), W = [];
+    for (const v of V) {
+      const p = W[W.length - 1];
+      if (p && v.a <= p.b + 0.01) {
+        p.b = Math.max(p.b, v.b);
+        p.n = p.n || v.n;
+      } else W.push({ ...v });
+    }
+    const po = q.po.filter(([X, , s, w]) => VEC[s][0] && x > Math.min(X, X + VEC[s][0] * w) && x < Math.max(X, X + VEC[s][0] * w)).map((p) => p[1]), fe = (s) => q.fe.find((f) => f[0] === s && x > f[1] && x < f[2]), vide = (X, Y) => q.v.some(([, r2]) => X >= r2[0] - 0.01 && X <= r2[2] + 0.01 && Y >= r2[1] && Y <= r2[3]);
+    const vue = q.po.filter(([X, Y, s, w, o]) => {
+      if (VEC[s][0] || X <= x || !o) return false;
+      const ym = Y + VEC[s][1] * w / 2;
+      for (let z = x; z < X - 0.1; z += 0.05) if (!vide(z, ym)) return false;
+      return true;
+    }).map(([, Y, s, w]) => [Math.min(Y, Y + VEC[s][1] * w), Math.max(Y, Y + VEC[s][1] * w)]);
+    niv.push({ W, po, av: fe("av"), ar: fe("ar"), vue });
+  }
+  const r = M.esc.r, tr = L > 1 && x > r[0] && x < r[2] ? [r[1], r[3]] : null;
+  return { k, M, x, g, m, S: S2, niv, tr, gar: k === "g" && x < GAR.w - 0.05, vue: m === -sg, L };
+}
+function dessinInt(b, I, { f, l, t, u, det, zt }) {
+  const { e, as, he } = b, z0 = as.z0, etg = heE(e.t, HP), { S: S2, M, x, m } = I, D = M.d, P2 = (y0, h0, y1, h1, c = COU.poche, o = {}) => f([[S2(y0), h0], [S2(y1), h0], [S2(y1), h1], [S2(y0), h1]], c, o), T2 = (y, z, s, o) => t(S2(y), z, s, o), G = "#8a8f94", gris = "#eef0f1", mur = 0.35;
+  if (I.gar) {
+    const p = -GAR.d;
+    P2(p, z0 - PLATE, 0, z0 - PLA, COU.forme);
+    P2(p, z0, 0, z0 + 2.72, "#ffffff");
+    P2(p, z0 - PLA, 0, z0);
+    P2(p, z0 + 2.5, 0, z0 + 2.72);
+    P2(p, z0 + 2.72, p + 0.2, z0 + GAR.h);
+    P2(p, z0 + HPG, p + 0.24, z0 + 2.5);
+    P2(p - 0.1, z0 - PLATE - 0.5, p + 0.35, z0 - PLATE);
+  } else if (I.k === "g" && !I.vue && det) P2(-GAR.d, z0, 0, z0 + GAR.h, gris, { c: G, w: 0.13 });
+  const nf1 = b.libre ? e.n - 1 : e.n;
+  for (let i = 1; i <= nf1; i++) {
+    const y = z0 + i * etg, q = i === 1 && I.tr ? [[0, I.tr[0]], [I.tr[1], D]] : [[0, D]];
+    for (const [a, c] of q) {
+      P2(a, y - PLA, c, y);
+      if (det) l([[S2(Math.max(a, mur)), y - 0.06], [S2(Math.min(c, D - mur)), y - 0.06]], "#c8c8c8", 0.1);
+    }
+  }
+  if (det) l([[S2(I.gar ? -0.87 : mur), z0 - 0.06], [S2(D - mur), z0 - 0.06]], "#c8c8c8", 0.1);
+  if (det && I.vue) I.niv.forEach((q, i) => {
+    for (const [a, c] of q.vue) if (!(i && e.c && zt && zt(S2((a + c) / 2)) < z0 + i * etg + 2.04)) P2(a, z0 + i * etg, c, z0 + i * etg + 2.04, gris, { c: G, w: 0.13 });
+  });
+  const facade = (y, s, q, bas, ht) => {
+    const ext = y + s * 0.2, int = y + s * mur, pan = (h0, h1) => {
+      if (h1 - h0 < 0.01) return;
+      if (det) {
+        P2(ext, h0, int, h1, COU.isol);
+        P2(y, h0, ext, h1);
+        l([[S2(int), h0], [S2(int), h1]], "#111111", 0.15);
+      } else P2(y, h0, int, h1);
+    };
+    if (!q) return pan(bas, ht);
+    const [a, c] = HAUTB[q[3]];
+    pan(bas, bas + a);
+    pan(bas + c, ht);
+    const v = y + s * 0.24;
+    P2(y, bas + a, int, bas + c, "#ffffff");
+    for (const d of q[3] === "porte" ? [0] : [-0.025, 0.025]) l([[S2(v + d), bas + a], [S2(v + d), bas + c]], q[3] === "porte" ? "#111111" : "#4f6b85", q[3] === "porte" ? 0.35 : 0.15);
+    if (det) {
+      for (const h of [bas + a, bas + c - 0.06]) P2(v - 0.045, h, v + 0.045, h + 0.06, "#6b6e70");
+      if (a) P2(y - s * 0.05, bas + a - 0.05, ext, bas + a, "#6b6e70");
+      if (q[3] !== "porte") P2(y + s * 0.05, bas + c, y + s * 0.2, bas + c + 0.2, "#ffffff", { c: "#111111", w: 0.1 });
+    }
+  };
+  for (let i = 0; i < Math.max(1, I.L); i++) {
+    const q = I.niv[i], bas = z0 + i * etg, der = i === I.L - 1, ht = der ? z0 + he : bas + etg - PLA, sous = i && e.c;
+    if (ht <= bas) continue;
+    if (!i && I.gar) {
+      P2(0, z0 + 2.2, mur, z0 + etg - PLA);
+    } else facade(0, 1, sous ? null : q.av, bas, ht);
+    facade(D, -1, sous ? null : q.ar, bas, ht);
+    if (det || !i && I.gar) for (let j = 1; j < q.W.length; j++) {
+      const a = q.W[j - 1].b, c = q.W[j].a, o = q.po.some((y) => y > a - 0.1 && y < c + 0.1), h1 = i === 1 && e.c || i === e.n - 1 && b.libre ? bas + PLAF : bas + etg - PLA, h = zt && i === I.L - 1 ? Math.min(h1, zt(S2((a + c) / 2))) : h1;
+      if (!det && (a + c) / 2 < 4) continue;
+      if (a < mur + 0.01 || c > D - mur - 0.01 || h < bas) continue;
+      P2(a, o ? Math.min(h, bas + 2.04) : bas, c, h, c - a > 0.12 ? COU.poche : "#6a6d70");
+      if (o && det) for (const s of [a, c]) l([[S2(s), bas], [S2(s), bas + 2.04]], G, 0.1);
+    }
+  }
+  if (I.gar) {
+    const y = -0.9;
+    if (det) {
+      P2(y - 0.03, z0, y + 0.03, z0 + HPG, "#b9bec2", { c: "#111111", w: 0.18 });
+      for (let i = 1; i < 5; i++) l([[S2(y - 0.05), z0 + HPG * i / 5], [S2(y + 0.05), z0 + HPG * i / 5]], "#111111", 0.18);
+      l([[S2(y + 0.08), z0 + 0.1], [S2(y + 0.08), z0 + HPG - 0.15], [S2(y + 0.14), z0 + HPG + 0.02], [S2(y + 0.3), z0 + HPG + 0.1], [S2(y + 2.5), z0 + HPG + 0.1]], "#555555", 0.13, { d: [1.4, 0.8] });
+    } else l([[S2(y), z0], [S2(y), z0 + HPG]], "#111111", 0.3);
+  }
+  if (det) {
+    escM(I, { f, P: P2, l, S: S2, z0, etg, G });
+    meuble(I, { f, l, P: P2, S: S2, z0, etg, G });
+    I.niv.forEach((q, i) => {
+      for (const w of q.W) {
+        const a = Math.max(w.a, -0.87), c = w.b, n = w.n || "", L = c - a;
+        if (!n || L < 1.1 && n !== "Escalier") continue;
+        const bas = z0 + i * etg;
+        let h = bas + (i ? 2.25 : 2);
+        if (i === 1 && e.c && zt) h = Math.min(h, Math.min(zt(S2(Math.max(a, 0.9))), zt(S2(Math.min(c, D - 0.9)))) - 0.3);
+        if (n === "Escalier" || h < bas + 0.9) continue;
+        const z = Math.min(1, L / u / (n.length * 0.6));
+        T2(n === "Garage" ? 3.45 : (a + c) / 2, h, n, { z, b: 1, h: 0 });
+      }
+    });
+    const y = z0 - PLATE - 0.85, W = I.niv[0].W, cot = (a, c, v, z = 0.85) => {
+      l([[S2(a), v], [S2(c), v]], "#b3261e", 0.13);
+      for (const s of [a, c]) l([[S2(s) - u * 0.28, v - u * 0.28], [S2(s) + u * 0.28, v + u * 0.28]], "#b3261e", 0.25);
+      t(S2((a + c) / 2), v + u * 0.65, nf(c - a, 2), { z: Math.min(z, (c - a) / u / 2.4), c: "#b3261e" });
+    };
+    for (const w of W) if (w.b - w.a > 0.5) cot(w.a, w.b, y);
+    cot(0, D, y - u * 2);
+    if (I.gar) cot(-GAR.d, 0, y - u * 2);
+    if (I.gar) {
+      const s = S2(-GAR.d) - m * u * 0.8, v = z0 + 1.25;
+      l([[S2(-0.93), v], [s - m * u * 0.6, v + 0.35]], "#b3261e", 0.13);
+      ["Porte de garage", "sectionnelle", "h. " + nf(HPG, 2) + " m"].forEach((q, i) => t(s - m * u * 0.8, v + 0.35 - i * u * 1.15, q, { a: m > 0 ? "end" : "start", c: "#b3261e", z: 0.9 }));
+    }
+  }
+}
+function escM(I, { f, P: P2, l, S: S2, z0, etg, G }) {
+  if (I.L < 2) return;
+  const E = I.M.esc, [a0, b0, a1, b1] = E.r, n = 14, hm = etg / n;
+  if (E.t === "x") {
+    if (I.x < a0 || I.x > a1) return;
+    const h = E.h0 + Math.max(0, (I.x - E.d[0]) / (E.d[1] - E.d[0])) * (etg - E.h0), k = Math.max(1, Math.round(h / hm));
+    P2(b0, z0 + k * hm - 0.2, b1 - 0.02, z0 + k * hm);
+    if (I.vue) for (let i = k + 1; i <= n; i++) l([[S2(b0), z0 + i * hm], [S2(b1), z0 + i * hm]], G, 0.13);
+    l([[S2(b1), z0 + k * hm], [S2(b1), z0 + etg + 0.95]], "#555555", 0.2);
+  } else if (I.x > a0 && I.x < a1) {
+    const q = [], m = 11, d = (E.d[1] - E.d[0]) / m;
+    let h = 3 * hm;
+    q.push([S2(E.d[0]), z0], [S2(E.d[0]), z0 + h]);
+    for (let i = 0; i < m; i++) {
+      q.push([S2(E.d[0] + i * d), z0 + Math.min(etg, h + hm)], [S2(E.d[0] + (i + 1) * d), z0 + Math.min(etg, h + hm)]);
+      h += hm;
+    }
+    q.push([S2(E.d[1]), z0 + etg - 0.3], [S2(E.d[0] + 0.5), z0]);
+    f(q, COU.poche);
+  }
+}
+function toitM(b, I, { f, l, zh, zb }) {
+  if (!b.e.c) return;
+  const q = PTM[I.k].niv[1].fe;
+  for (const s of ["av", "ar"]) {
+    const w = q.find((f2) => f2[0] === s && Math.abs(I.x - (f2[1] + f2[2]) / 2) < FTOIT[0] / 2);
+    if (!w) continue;
+    const y = I.M.d * (s === "av" ? 0.25 : 0.75), x = I.S(y), p = Math.atan2(Math.abs(zh(x + 0.3) - zh(x - 0.3)), 0.6), h = FTOIT[1] / 2 * Math.cos(p), X = [x - h, x + h];
+    f([[X[0], zh(X[0]) + 0.05], [X[1], zh(X[1]) + 0.05], [X[1], zb(X[1]) - 0.02], [X[0], zb(X[0]) - 0.02]], "#ffffff");
+    for (const d of [0.02, -0.05]) l(X.map((x2) => [x2, zh(x2) + d]), "#4f6b85", 0.18);
+    for (const x2 of X) l([[x2, zh(x2) + 0.05], [x2, zb(x2)]], "#111111", 0.18);
+  }
+}
+function meuble(I, { f, l, P: P2, S: S2, z0, etg, G }) {
+  if (I.gar) {
+    const c = 1.75, p = [[-2.05, 0.34], [-2.08, 0.8], [-1.5, 0.95], [-1, 1.43], [0.5, 1.43], [1.15, 0.96], [1.98, 0.8], [2.05, 0.34]], q = ([a, h]) => [S2(c - a * 0.98), z0 + h];
+    f(p.map(q), "#dfe3e6", { c: G, w: 0.13 });
+    f([[-1.35, 0.98], [-0.95, 1.35], [0.44, 1.35], [0.95, 0.98]].map(q), "#f6f8f9", { c: G, w: 0.1 });
+    for (const a of [-1.28, 1.3]) f(Array.from({ length: 18 }, (_, i) => q([a + 0.33 * Math.cos(i * Math.PI / 9), 0.33 + 0.33 * Math.sin(i * Math.PI / 9)])), "#8d9296", { c: G, w: 0.1 });
+  }
+  if (I.k === "g" && I.x < 2.24 && I.L > 1) {
+    const z = z0 + etg;
+    P2(6.95, z + 0.12, 8.35, z + 0.5, "#e9ebec", { c: G, w: 0.13 });
+    P2(6.95, z + 0.12, 7, z + 0.95, "#d5d8da", { c: G, w: 0.1 });
+  }
+  if (I.k === "g") {
+    P2(7.1, z0, 7.15, z0 + 0.4, G);
+    P2(8.05, z0, 8.1, z0 + 0.4, G);
+    P2(6.95, z0 + 0.4, 8.25, z0 + 0.46, "#d5d8da", { c: G, w: 0.1 });
+  } else {
+    P2(4.8, z0, 4.85, z0 + 0.7, G);
+    P2(5.45, z0, 5.5, z0 + 0.7, G);
+    P2(4.7, z0 + 0.7, 5.6, z0 + 0.75, "#d5d8da", { c: G, w: 0.1 });
+    if (I.L > 1) {
+      const z = z0 + etg;
+      P2(7.1, z + 0.12, 8, z + 0.5, "#e9ebec", { c: G, w: 0.13 });
+    }
+  }
+}
+function coupeBB(o) {
+  const I = o.els.filter((e2) => typeM(e2));
+  let e = null;
+  if (I.length) {
+    const v = S.topo ? coupe(o).bat.map((b2) => b2.e) : [], g = I.some((e2) => e2.ga), l2 = I.filter((e2) => !g || e2.ga);
+    e = l2.find((e2) => v.includes(e2)) || l2[0];
+  }
+  if (!e) return null;
+  const sg = sgM(e, o.els), p = glo(e, sg * (e.w / 2 - PTM[typeM(e)].xc), 0), q = glo(e, 0, 1), l = traverse(p, [(q[0] - e.x) * sg, (q[1] - e.y) * sg]);
+  if (!l) return null;
+  const o2 = { ...o, cp: l }, b = coupe(o2).bat.find((b2) => b2.e === e);
+  return b ? { o: o2, b } : null;
+}
 </script>
 <script>const VEH = { L: 9.5, w: 2.55, ro: 3.2, R: 8.2 };
 const caisse = (s, m = 0) => {
@@ -10448,6 +10983,36 @@ function axoScene(els, sol, V) {
     const c = axes(e.a);
     return (b[0] - a[0]) * c[0] + (b[1] - a[1]) * c[1];
   };
+  const tabl = M("#cfc8ba", 1), menu = (a, b, x, w, z, h, ty) => {
+    pan(a, b, x - 0.05, w + 0.1, z - (ty === "fe" || ty === "haut" ? 0.05 : 0), h + 0.1, 0.015, tabl);
+    pan(a, b, x, w, z, h, 0.03, cadre);
+    if (ty === "porte") {
+      pan(a, b, x + 0.06, w - 0.12, z, h - 0.06, 0.05, porte);
+      pan(a, b, x + w - 0.22, 0.05, z + 0.95, 0.16, 0.07, rive);
+      return;
+    }
+    const v = ty === "haut" ? 0 : 0.14, n = ty === "pf" ? w > 2.1 ? 3 : w > 1.1 ? 2 : 1 : w > 1.1 ? 2 : 1, l = (w - 0.07 * 2 - 0.08 * (n - 1)) / n;
+    if (v) pan(a, b, x + 0.02, w - 0.04, z + h - v, v - 0.02, 0.045, tabl);
+    for (let i = 0; i < n; i++) pan(a, b, x + 0.07 + i * (l + 0.08), l, z + 0.08, h - v - 0.15, 0.05, verre);
+    if (ty !== "pf") {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], N = [d[1], -d[0]], q = (u, o, z2) => [a[0] + d[0] * u + N[0] * o, a[1] + d[1] * u + N[1] * o, z2];
+      pan(a, b, x - 0.08, w + 0.16, z - 0.1, 0.07, 0.1, rive);
+      face([q(x - 0.08, 0, z - 0.03), q(x - 0.08, 0.1, z - 0.03), q(x + w + 0.08, 0.1, z - 0.03), q(x + w + 0.08, 0, z - 0.03)], rive);
+    }
+  };
+  const baiesT = (e, k, sg, a, b, z0, etg, lib) => {
+    const A = loc(e, a), B2 = loc(e, b), pg = Math.abs(A[0] - B2[0]) < 0.05, M2 = PTM[k], c = pg ? (A[0] > 0 ? 1 : -1) === sg ? "pg" : "" : A[1] > 0 ? "av" : "ar";
+    if (!c) return;
+    for (let i = 0; i < Math.min(2, e.n); i++) for (let [s, x0, x1, ty] of M2.niv[i].fe) if (s === c) {
+      if (k === "n" && !i && s === "ar" && !lib) {
+        x0 = e.w / 2 - 1.25;
+        x1 = e.w / 2 + 1.25;
+        ty = "pf";
+      }
+      const d = (x) => pg ? Math.abs(e.d / 2 - x - A[1]) : Math.abs(sg * (e.w / 2 - x) - A[0]), h = HAUTB[ty];
+      menu(a, b, Math.min(d(x0), d(x1)), x1 - x0, z0 + i * etg + h[0], h[1] - h[0], ty);
+    }
+  };
   const baies = (e, a, b, z0, etg, n, k) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (k === "av") {
@@ -10485,11 +11050,14 @@ function axoScene(els, sol, V) {
       }
       return z0 + he + Math.max(0, h) * (hf - he);
     };
+    const kM = typeM(e), sM = kM && sgM(e, els);
     F0.forEach((a, i) => {
       const b = F0[(i + 1) % F0.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       if (t.plat) face([[...a, bas(a)], [...b, bas(b)], [...b, z0 + he + RELEVE], [...a, z0 + he + RELEVE]], mur);
       else face([[...a, bas(a)], [...b, bas(b)], [...b, hz(b) - 0.06], ...hz(m) > hz(a) + 0.05 ? [[...m, hz(m) - 0.06]] : [], [...a, hz(a) - 0.06]], mur);
-      if (e.t === "ind") {
+      if (kM) {
+        if (!(Math.abs(loc(e, a)[0] - loc(e, b)[0]) < 0.05 && !pigLib(e, els, sM))) baiesT(e, kM, sM, a, b, z0, etg, pigLib(e, els, sM));
+      } else if (e.t === "ind") {
         const va = loc(e, a)[1], vb = loc(e, b)[1];
         if (Math.abs(va - vb) < 0.05 && L > 4) baies(e, a, b, z0, etg, e.n, va > 0 ? "av" : "ar");
       } else if (L > 5) baies(e, a, b, z0, etg, e.n, "col");
@@ -10522,8 +11090,9 @@ function axoScene(els, sol, V) {
         for (const [u, k] of [[u0, g[0]], [u1, g[1]]]) if (k) face([at(u, x, ze), at(u, 0, zf), at(u, 0, zf - th), at(u, x, ze - 0.16)], rive);
         if (e.c) {
           const n = Math.max(1, Math.floor(2 * hl / 3.4)), c = Math.cos(Math.atan(pe));
-          for (let i = 0; i < n; i++) {
-            const u = -hl + 2 * hl * (i + 0.5) / n, y = tr * 0.5, q = (du, dx, h) => {
+          const lu = kM && !lon ? PTM[kM].niv[1].fe.filter((f) => f[0] === (s > 0 ? "av" : "ar")).map((f) => sM * (e.w / 2 - (f[1] + f[2]) / 2)) : Array.from({ length: n }, (_, i) => -hl + 2 * hl * (i + 0.5) / n);
+          for (const u of lu) {
+            const y = tr * 0.5, q = (du, dx, h) => {
               const X = y + dx;
               return at(u + du, s * (X + h * Math.sin(Math.atan(pe))), z0 + hf - X * pe + h * c);
             };
@@ -10540,8 +11109,10 @@ function axoScene(els, sol, V) {
       G.forEach((a, i) => {
         const b = G[(i + 1) % 4];
         if (loc(q, a)[1] > 0 && loc(q, b)[1] > 0) {
-          pan(a, b, 0.3, GAR.w - 0.6, z0, 2.2, 0.03, cadre);
-          pan(a, b, 0.36, GAR.w - 0.72, z0, 2.14, 0.05, portail);
+          const x = Math.abs(loc(e, a)[0]) > e.w / 2 - 0.1 ? PORTG[0] : GAR.w - PORTG[1], w = PORTG[1] - PORTG[0];
+          pan(a, b, x - 0.05, w + 0.1, z0, HPG + 0.05, 0.015, tabl);
+          pan(a, b, x, w, z0, HPG, 0.03, rive);
+          for (let j = 0; j < 5; j++) pan(a, b, x + 0.04, w - 0.08, z0 + 0.02 + j * (HPG - 0.04) / 5, (HPG - 0.04) / 5 - 0.045, 0.05, portail);
         }
       });
     }
@@ -11328,7 +11899,7 @@ function pageModele(d, m) {
   }
   const p = (v) => nf(v) + " m² (" + nf(v / T.A * 100) + " %)";
   R1.push(["- Niveaux :", hs || "-"], ["- Toiture :", nomT([...b.C, ...I])], ["- Surface de plancher estimée :", { s: nf(b.sdp) + " m²", b: 1 }], ["- Surface habitable estimée :", nf(b.shab) + " m²"], ["- Places de stationnement :", { s: b.pl + " pour " + b.req + " exigées", w: b.pl < b.req }], ...b.ss ? [["      En sous-sol :", b.ss]] : [], ...I.some((e) => e.ga) ? [["      Dans les garages :", I.filter((e) => e.ga).length]] : [], ["      Devant les maisons :", b.dev - I.filter((e) => e.ga).length], ["      Le long des voies :", b.nap], ["      Dont places PMR (3,30 m) :", b.am.pmr.length], ...b.otes ? [["      Supprimées (piétons, giration) :", b.otes]] : [], ["- Places en pavés enherbés :", nf(b.paves) + " m²"], ["- Voirie créée :", nf(b.lin) + " m"], ["- Surface du terrain :", nf(T.A) + " m²"], ...S.topo ? [["- Altitudes du terrain (NGF) :", nf(S.topo.min, 2) + " à " + nf(S.topo.max, 2) + " m"]] : [], ["- Emprise au sol :", p(b.emp)], ["- Voirie et stationnement :", p(b.oc.park + b.oc.voie)], ["- Jardins des maisons :", p(b.oc.jard)], ["- Espaces verts communs :", p(b.oc.vert)], ["- Pleine terre :", p(b.pt)], ...HP.pay !== false ? [["- Arbres de haute tige :", paysage(els).arbres.length]] : [], ...HP.hai !== false ? [["- Haies (limites / jardins) :", nf(dessin(els).haies.per) + " m / " + nf(dessin(els).haies.jar) + " m"]] : []);
-  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type à adapter en RDC + combles. " : "") + (vieux() ? "Règles du PLU lues par une ancienne version de l'outil, à relire. " : "") + (bandes(b) ? bandes(b) + " " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + toitTxt(b).join(" ") + " Plantations : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
+  const nb = Object.keys(b.er).length, av = (I.some((e) => e.sh && e.n < 2) ? "Maison type à adapter en RDC + combles. " : "") + (vieux() ? "Règles du PLU lues par une ancienne version de l'outil, à relire. " : "") + (bandes(b) ? bandes(b) + " " : bandeS() && b.V.length ? "Voie intérieure conforme : pas de bande secondaire, règles de la bande principale sur tout le terrain. " : "") + (nb ? nb + " élément(s) à reprendre, en rouge dans le logiciel. " : "") + (nonVerif().length ? nonVerif().length + " règle(s) lue(s) automatiquement dans le PLU, à vérifier. " : "") + toitTxt(b).join(" ") + " Plantations : principe. Fond : DGFiP, IGN. " + (S.topo ? "Courbes de niveau tous les " + nf(niveauxTN().step, niveauxTN().prec) + " m et points de niveau : terrain naturel, NGF, " + S.topo.g.src + ", à confirmer par un géomètre." : "Relief non disponible : pas de niveaux sur ce plan.");
   const hNote = (z) => {
     d.setFont(d.police, "normal");
     d.setFontSize(z);
@@ -11443,8 +12014,9 @@ async function dossier() {
     pg("GIRATION - " + NOM[m], () => pageGiration(d, m, GI[m]));
     if (P.m[m].els.some((e) => e.t === "col")) pg("PLANS D'ETAGE DE PRINCIPE - " + NOM[m], () => pageEtages(d, m));
     if (S.topo) pg("COUPE DE PRINCIPE AA' - " + NOM[m], () => pageCoupe(d, m));
-    if (S.topo && maisonDet(P.m[m])) pg("COUPE SUR UNE MAISON - " + NOM[m], () => pageCoupeM(d, m));
+    if (S.topo && (coupeBB(P.m[m]) || maisonDet(P.m[m]))) pg((coupeBB(P.m[m]) ? "COUPE BB' SUR UNE MAISON - " : "COUPE SUR UNE MAISON - ") + NOM[m], () => pageCoupeM(d, m));
   }
+  for (const q of typesDossier(L)) pg("PLANS TYPES - " + nomTM(q).replace(/,.*/, ""), () => pageMaison(d, q));
   pg("REGLES ET HYPOTHESES", () => pageHyp(d));
   for (const m of L) pg("VUE AXONOMETRIQUE - " + NOM[m], () => pageAxo(d, m, AX[m]));
   return d.output("blob");
@@ -11522,7 +12094,8 @@ function dxfProjet(cc) {
   dxfTopo(E, els, tr);
   dxfCoupe(E, cur(), tr);
   dxfEtages(E, cur(), tr);
-  return dxf(E, [...CAL_TOPO, ...CAL_COUPE, ...CAL_ETAGES, ["PAYSAGE_HAIES", 96], ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["RECULS_COTES", 5], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_VOIRIE", 8], ["PROJET_PLACES", 9], ["PROJET_SEUILS", 9], ["PROJET_PAVES_ENHERBES", 82], ["PROJET_PMR", 5], ["PROJET_CHEMINEMENTS", 42], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
+  dxfMaisons(E, cur(), tr);
+  return dxf(E, [...CAL_TOPO, ...CAL_COUPE, ...CAL_ETAGES, ...CAL_MAISONS, ["PAYSAGE_HAIES", 96], ["0", 7], ["TERRAIN", 1], ["CADASTRE_PARCELLES", 8], ["CADASTRE_BATI", 9], ["ZONE_IMPLANTATION", 3], ["RECULS_COTES", 5], ["PROJET_IMMEUBLES", 30], ["PROJET_MAISONS", 40], ["PROJET_LOTS", 92], ["PROJET_VOIRIE", 8], ["PROJET_PLACES", 9], ["PROJET_SEUILS", 9], ["PROJET_PAVES_ENHERBES", 82], ["PROJET_PMR", 5], ["PROJET_CHEMINEMENTS", 42], ["PROJET_VOIE_AXE", 5], ["PROJET_TOITURES", 7], ["PROJET_TOITURES_HACHURE", 9], ["PROJET_ACCES", 1], ["PAYSAGE_ARBRES", 94], ["PAYSAGE_GAZON", 73], ["PROJET_TEXTES", 7]]);
 }
 </script>
 <script>let P = null, T = null, HP = null, B = null;
@@ -11582,7 +12155,11 @@ const impOK = (b) => {
   const d = b == null ? void 0 : b.ds;
   return !!(d && d.txt && !d.ko && b.V.length);
 };
-const bandes = (b = B) => /bande (constructible )?secondaire/i.test(["hf", "ht"].map((k) => texteR(k)).join(" ")) ? impOK(b) ? "" : "Le PLU fixe une hauteur plus faible dans la bande secondaire, au fond du terrain. Le logiciel applique partout celle de la bande principale : à vérifier pour les bâtiments éloignés de la voie." : "";
+const bandeS = () => /bande (constructible )?secondaire|(au-delà|au delà) de la bande/i.test(["hf", "ht", "rl", "rv", "emp"].map((k) => texteR(k)).join(" "));
+const bandes = (b = B) => {
+  var _a;
+  return bandeS() && !impOK(b) ? "Le PLU prévoit une bande secondaire au fond du terrain. Elle ne s'applique pas quand la voie intérieure est conforme, ce qui n'est pas le cas ici" + (((_a = b == null ? void 0 : b.V) == null ? void 0 : _a.length) ? " : voie ou retournement à reprendre." : " : aucune voie intérieure.") + " Les reculs et hauteurs de la bande principale sont donc à vérifier au fond du terrain." : "";
+};
 const cur = () => P.m[P.vue] || { els: [] };
 const newId = () => cur().els.reduce((m, e) => Math.max(m, e.id), 0) + 1;
 const nomP = () => {

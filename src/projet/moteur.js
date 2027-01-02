@@ -465,13 +465,13 @@ function acces(T,w){const L=[];for(const e of T.E){if(!e.v)continue;const q=L[L.
 
 // ---- modèle 1 : immeubles collectifs
 // plus grand immeuble en L possible, essayé dans les quatre sens
-function placeL(g,m,ep,Lx,capA,eo){const ok=somme(g,m),{st}=g,e=Math.ceil(ep/st-1e-6);let best=null;const T0=[35,31,27].filter(v=>v<=Math.max(Lx,0)+1e-6);
+function placeL(g,m,ep,Lx,capA,eo,b0,h){const vN=new Map,pN=(w,b,a,s)=>{const k=[w,b,a,s].join();if(!vN.has(k)){const e=caleL({t:'col',x:0,y:0,a:g.th+a,w,d:ep,b,s,n:b0.n,c:b0.c},h);vN.set(k,e?auNord(e,h)*40:0)}return vN.get(k)};const ok=somme(g,m),{st}=g,e=Math.ceil(ep/st-1e-6);let best=null;const T0=[35,31,27].filter(v=>v<=Math.max(Lx,0)+1e-6);
  for(const w of T0)for(const b of T0){const A=ep*(w+b-ep);if(b<ep+8||eo&&b>w||A>capA||best&&A<best.A)continue;const W=Math.ceil(w/st-1e-6),Q=Math.ceil(b/st-1e-6);
-  for(let j=0;j+Q<g.ny;j+=2)for(let i=0;i+W<g.nx;i+=2)for(const haut of[1,0])for(const s of[1,-1]){const j1=haut?j+Q-e:j,ia=s>0?i+W-e:i;if(!ok(i,j1,i+W,j1+e)||!ok(ia,j,ia+e,j+Q))continue;const k=(j+(Q>>1))*g.nx+i+(W>>1),sc=A-g.dv[k]*2;
+  for(let j=0;j+Q<g.ny;j+=2)for(let i=0;i+W<g.nx;i+=2)for(const haut of[1,0])for(const s of[1,-1]){const j1=haut?j+Q-e:j,ia=s>0?i+W-e:i;if(!ok(i,j1,i+W,j1+e)||!ok(ia,j,ia+e,j+Q))continue;const k=(j+(Q>>1))*g.nx+i+(W>>1),sc=A-g.dv[k]*2-pN(w,b,haut?0:Math.PI,haut?s:-s);
    if(!best||sc>best.sc)best={sc,A,w,b,u:g.x+(i+W/2)*st,v:g.y+(j1+e/2)*st,a:haut?0:Math.PI,s:haut?s:-s}}}
  return best}
 // variante en L : le premier immeuble posé autour de la voie est en L, les suivants sont des barres
-const poseL=(g,m,ep,reste,b,h,eo)=>{const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,eo);if(!q)return null;const p=g.G([q.u,q.v]);return caleL({t:'col',x:p[0],y:p[1],a:g.th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c},h)};
+const poseL=(g,m,ep,reste,b,h,eo)=>{const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,eo,b,h);if(!q)return null;const p=g.G([q.u,q.v]);return caleL({t:'col',x:p[0],y:p[1],a:g.th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c},h)};
 // voie droite depuis la voie publique, bordée de places des deux côtés et terminée par une aire de retournement
 function mails(T,g,els,h){const{nx,ny,st}=g,ok=somme(g,mask(g,k=>g.reg[k]&&g.dl[k]>=1&&g.dv[k]>=1.5,els,e=>e.t==='old'?1:e.t==='col'?AI:3)),out=[],hr=Math.ceil(RET/st-1e-6);
  for(const rg of[2,1]){const D=rg*PL_L+ALLEE,q=Math.ceil(D/st-1e-6);
@@ -489,7 +489,11 @@ function mails(T,g,els,h){const{nx,ny,st}=g,ok=somme(g,mask(g,k=>g.reg[k]&&g.dl[
 // chaque immeuble demande sa cage d'escalier et son ascenseur : on vise des bâtiments proches des dimensions maximales (35 x 16 m).
 // Dès qu'il y en a deux, aucun ne doit être nettement plus court ; un immeuble seul peut l'être, mais il est moins bien noté.
 const petitI=(l,h)=>{if(l.length<2)return null;const m=Math.min(val(h.lm,30),val(h.lx,35)*.9),q=l.filter(e=>!enL(e)).sort((a,b)=>Math.max(a.w,a.d)-Math.max(b.w,b.d))[0];return q&&Math.max(q.w,q.d)<m-.05?q:null};
-const trapu=(l,h)=>l.reduce((s,e)=>s+(e.t==='col'&&!enL(e)?Math.max(0,val(h.lx,35)-3-e.w)*.12:0),0);
+// façade d'un immeuble tournée vers le nord (à moins de 60°), en mètres
+const facN=e=>{const F=foot(e);let A=0,s=0;F.forEach((p,i)=>{const q=F[(i+1)%F.length];A+=p[0]*q[1]-q[0]*p[1]});F.forEach((p,i)=>{const q=F[(i+1)%F.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l>.1&&-(q[0]-p[0])/l*Math.sign(A)>.5)s+=l});return s};
+// un immeuble en L est admis avec quelques logements au nord, mais on cherche à en exposer le moins possible (David, 2 janvier 2027)
+const auNord=(e,h)=>enL(e)?nordC(e,h)*.4+facN(e)*.05:0;
+const trapu=(l,h)=>l.reduce((s,e)=>s+(e.t==='col'?enL(e)?auNord(e,h):Math.max(0,val(h.lx,35)-3-e.w)*.12:0),0);
 // bâtiments autour d'une voie bordée de stationnement ; la longueur de la voie s'ajuste au nombre de places à fournir
 // o.col : immeubles, o.ind : maisons, les deux pour le modèle mixte (o.regC : secteur des immeubles, o.capC : leur emprise)
 function genMail(T,R,h,o){const{base,rv,ang,capT,obj,vm}=o,vis=n=>val(h.vis,0)>0?Math.ceil(n/+h.vis):0,b=bati('col',R,h),kk=(b.n+b.kf)*.66,rlC=recLim(R,b.n*val(h.he,2.72)+(h.toc==='attique'?RELEVE:0)),{MT,SQ}=o.ind?typesM(T,R,h,1):{MT:[],SQ:[]};if(o.ind&&!MT.length)return null;
@@ -590,7 +594,7 @@ function genCol1(T,R,h,o){const base=o.base||[],b=bati('col',R,h),H=b.n*val(h.he
   const deja=base.some(e=>e.t==='vo');for(const ac of deja?[1,5.5+val(h.vw,5)/2]:[null,...acces(T,val(h.vw,5))]){const seen=new Set;for(const f of[1,.9,.8,.7,.62,.54,.46,.38,.3,.22,.14]){const els=[...base];let emp=0,nb=0,l=0;
    for(let i=0;i<val(h.nb,4);i++){let reste=cap*f-emp;if(obj!=null){const r=obj-els.filter(e=>e.t==='col').reduce((s,e)=>s+logE(e,h),0);if(r<=0)break;reste=Math.min(reste,Math.ceil(r*moy(h)/kk*1.001))}
     const m=mask(g,k=>g.reg[k]&&g.dv[k]>=rv&&g.dl[k]>=rl,ac&&!deja?[...els,ac]:els,e=>e.t==='vo'?(deja?Math.max(ac,AI):AI-.5):e.t==='rt'?AI:e.t==='pk'?AK(e):e.t==='ind'?val(h.dm,8):val(h.db,16));let e=null;
-    if(l<nL){const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,o.eo);if(q){const p=g.G([q.u,q.v]);e=caleL({t:'col',x:p[0],y:p[1],a:th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c},h);l++}}
+    if(l<nL){const q=placeL(g,m,ep,Math.min(CARRE,val(h.lx,35)),reste,o.eo,b,h);if(q){const p=g.G([q.u,q.v]);e=caleL({t:'col',x:p[0],y:p[1],a:th+q.a,w:q.w,d:ep,b:q.b,s:q.s,n:b.n,c:b.c},h);l++}}
     if(!e&&nL!==9){const Lx=Math.min(val(h.lx,35),reste/ep);if(Lx<val(h.ln,16))break;const q=bande(g,m,ep,val(h.ln,16),Lx,(l,k)=>l-g.dv[k]*.12);if(q){const p=g.G([q.u,q.v]);e={t:'col',x:p[0],y:p[1],a:th,w:Math.floor(q.L*100+1e-6)/100,d:ep,n:b.n,c:b.c}}}
     if(!e||!cale(e,h,obj!=null?obj-els.filter(x=>x.t==='col').reduce((s,x)=>s+logE(x,h),0):1/0)||petitI([...els.filter(x=>x.t==='col'),e],h))break;els.push(e);emp+=empE(e);nb++}
    if(nL&&!l)continue;const B=els.filter(e=>e.t==='col'),key=B.map(e=>[e.x,e.y,e.w,e.b||0].map(v=>v.toFixed(1))).join();if(!B.length||seen.has(key))continue;seen.add(key);
