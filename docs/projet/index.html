@@ -77,6 +77,8 @@ details{border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}summary
 #wrap.cou #plan{height:54%}#wrap.cou #insp{bottom:calc(46% + 12px)}#wrap.cou #busy{bottom:calc(46% + 12px)}
 #coupe .lgd{font-size:12px;color:var(--soft);display:flex;gap:4px 5px;flex-wrap:wrap;align-items:center}#coupe .lgd i{width:14px;height:10px;border:1px solid #777;margin-left:7px}
 #tools .tl[hidden]{display:none}
+/* téléphone : l'accueil remplace le plan vide, au lieu de passer dessous */
+@media(max-width:900px){body:has(#home:not([hidden])) main,body:has(#home:not([hidden])) aside{display:none}#home{padding:20px 14px}}
 </style></head><body>
 <header><b>ACDM ARCHITECTURE</b><span class="sub">Études de projet</span><span class="sp"></span><span id="sav" role="status"></span>
 <button id="bHome">Mes projets</button><button id="bFile">Enregistrer un fichier</button><button id="bPdf">Dossier PDF</button><button id="bDxf">DXF</button></header>
@@ -88,7 +90,7 @@ details{border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}summary
 <div id="view"><button id="zP" aria-label="Agrandir">+</button><button id="zM" aria-label="Réduire">−</button><button id="zF">Tout voir</button><button id="bOrt" aria-pressed="false">Photo aérienne</button><button id="bTop" class="on" aria-pressed="true">Niveaux</button><button id="bCou" aria-pressed="false">Coupe</button><button id="bEta" aria-pressed="false">Étages</button></div>
 <div id="coupe" hidden></div><div id="insp" hidden></div><div id="busy" hidden role="status"></div></div>
 <div id="cmp" hidden></div><div id="kpi"></div></main>
-<div id="home"></div><input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
+<div id="home"></div><noscript><style>main,aside,header button{display:none!important}</style><div style="padding:24px 18px;font-size:16px;line-height:1.5"><b>Cet aperçu bloque le logiciel : aucun bouton ne peut répondre.</b><br>Ouvrez ce fichier sur un ordinateur avec Chrome, Edge ou Firefox.</div></noscript><input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
 <script>var __defProp=Object.defineProperty;var __defNormalProp=(obj,key,value)=>key in obj?__defProp(obj,key,{enumerable:true,configurable:true,writable:true,value}):obj[key]=value;var __publicField=(obj,key,value)=>__defNormalProp(obj,typeof key!=="symbol"?key+"":key,value);/** @license
  *
  * jsPDF - PDF Document creation from JavaScript
@@ -11262,7 +11264,7 @@ async function home() {
   } catch (x) {
   }
   const web = location.protocol !== "file:";
-  $("home").innerHTML = `<h1>Étudier la constructibilité d'un terrain : immeubles, maisons groupées ou les deux</h1><div class="in"><div class="bx"><h2>Nouveau projet</h2><p class="mut">Choisissez une étude faite avec l'outil d'urbanisme : terrain, règles et limites sont repris.</p><ul class="etl">${e.slice(0, 30).map((m) => `<li><button class="et" data-ne="${esc(m.id)}"><b>${esc((m.num ? m.num + " – " : "") + m.name)}</b><span class="mut">${esc([m.com, m.refs, nf(m.surf) + " m²"].filter(Boolean).join(" · "))}<br>${quand(m.date)}</span></button></li>`).join("") || `<li class="mut">${ko || "Aucune étude dans ce navigateur."}</li>`}</ul><p style="margin-top:14px"><button id="hF" class="pri">Ouvrir un fichier</button> ${web ? `<a href="../">Aller à l'outil d'urbanisme</a>` : ""}</p><p class="mut">Le fichier est celui créé par le bouton « Enregistrer » de l'outil d'urbanisme, ou un projet enregistré ici.</p></div>
+  $("home").innerHTML = `<h1>Étudier la constructibilité d'un terrain : immeubles, maisons groupées ou les deux</h1><div class="in"><div class="bx"><h2>Nouveau projet</h2><p class="mut">Choisissez une étude faite avec l'outil d'urbanisme : terrain, règles et limites sont repris.</p><ul class="etl">${e.slice(0, 30).map((m) => `<li><button class="et" data-ne="${esc(m.id)}"><b>${esc((m.num ? m.num + " – " : "") + m.name)}</b><span class="mut">${esc([m.com, m.refs, nf(m.surf) + " m²"].filter(Boolean).join(" · "))}<br>${quand(m.date)}</span></button></li>`).join("") || `<li class="mut">${ko || "Aucune étude dans ce navigateur."}</li>`}</ul><p style="margin-top:14px"><button id="hF" class="pri">Ouvrir un fichier</button> <a href="${web ? "../" : "https://acdm-blip.github.io/acdm-faisabilite/"}"${web ? "" : ' target="_blank" rel="noopener"'}>Aller à l'outil d'urbanisme</a></p><p class="mut">Le fichier est celui créé par le bouton « Enregistrer » de l'outil d'urbanisme, ou un projet enregistré ici.</p></div>
  <div class="bx"><h2>Mes projets</h2><ul class="etl">${p.map((m) => {
     var _a;
     return `<li><button class="et" data-op="${esc(m.id)}"><b>${esc((m.num ? m.num + " – " : "") + (m.name || "Projet sans nom"))}</b><span class="mut">${esc([(_a = m.site.parcels[0]) == null ? void 0 : _a.commune, ["col", "ind", "mix"].filter((k) => {
