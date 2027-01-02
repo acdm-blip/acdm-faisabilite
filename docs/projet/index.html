@@ -1522,6 +1522,8 @@ const DEF = {
   ver: 21,
   dg: 2,
   tc: 0.47,
+  fa: 3.5,
+  pf: "",
   cg: "auto",
   or: "eo",
   mv: 15,
@@ -1674,22 +1676,24 @@ const hautC = (h) => {
   const f = (p) => TOITURE / Math.cos(p * RD) - MURF * Math.tan(p * RD);
   return PLAF + EPF + (toitK("ind", h) === "tuile" ? f(val(h.pu, 20)) : Math.max(f(35), f(60)));
 };
-const hBat = (e, h) => e.t === "ind" && !e.c && !plat(e, h) ? (e.n - 1) * heE("ind", h) + hautC(h) : e.n * heE(e.t, h);
+const facade = (R, h) => rdcS(R, h) ? Math.max(val(h.he, 2.72), Math.min(val(h.fa, 3.5), val(R.hf, val(h.fa, 3.5)))) : null;
+const releve = (e, h) => e.t === "ind" && e.c && e.n === 1 && HM.fa != null && !plat(e, h) && HM.fa > heE("ind", h) + 0.01;
+const hBat = (e, h) => releve(e, h) ? HM.fa : e.t === "ind" && !e.c && !plat(e, h) ? (e.n - 1) * heE("ind", h) + hautC(h) : e.n * heE(e.t, h);
 const RELEVE = 0.4, RETRAIT = 2, HSP = 1.8;
 const toitK = (k, h) => k === "col" ? h.toc || "tuile" : h.toi === "tuile" ? "tuile" : "ardoise", plat = (e, h) => toitK(e.t, h) === "attique";
 const grosE = (k, R, e) => (isN(R.hfg) || isN(R.hg)) && k === "col" && (!e || empE(e) > val(R.gs, 0));
 const hfR = (k, R, h, e) => {
-  const t = toitK(k, h);
+  const t = e && metalE(e, h) ? "tuile" : toitK(k, h);
   return t === "attique" ? val(R.hfT, val(R.hf)) : t === "tuile" && R.ard ? val(R.hfE, val(R.hfT, val(R.hf))) : grosE(k, R, e) ? val(R.hfg, val(R.hf)) : val(R.hf);
 };
 const htR = (k, R, h, e) => {
-  const t = toitK(k, h);
+  const t = e && metalE(e, h) ? "tuile" : toitK(k, h);
   return t === "attique" ? val(R.hT, val(R.h)) : t === "tuile" && R.ard ? val(R.hT, val(R.h)) : grosE(k, R, e) ? val(R.hg, val(R.h)) : val(R.h);
 };
 const penteMin = (R, h) => Math.max(val(h.pa, 35), val(R.pta, 0)), penteMax = (R, h) => Math.max(penteMin(R, h), Math.min(val(h.pb, 45), val(R.ptb, 90)));
 let HM = { hi: 9, col: null, ind: null, pa: 35, pb: 45, R: {} };
 const calage = (R, h) => {
-  HM = { col: htR("col", R, h), ind: htR("ind", R, h), pa: penteMin(R, h), pb: penteMax(R, h), petit: toitK("col", h) === "ardoise" ? val(R.h) : null, R, hi: heR1(R, h) };
+  HM = { col: htR("col", R, h), ind: htR("ind", R, h), pa: penteMin(R, h), pb: penteMax(R, h), petit: toitK("col", h) === "ardoise" ? val(R.h) : null, R, hi: heR1(R, h), fa: facade(R, h) };
 };
 const compl = (h) => h.cg === "oui" && (h.mi || []).some((t) => t[4] && +t[2] > 0) ? h.mi.findIndex((t) => !t[4] && +t[1] > 0) : -1, profM = (h) => Math.max(0, ...(h.mi || []).filter((t, i) => +t[2] > 0 || h.cg !== "non" && i === compl({ ...h, cg: "oui" })).map((t) => val(t[3], 0))) || 10.15;
 const heR1 = (R, h) => {
@@ -1700,14 +1704,21 @@ const axeV = (e) => e.t === "col" && !enL(e) && e.d > e.w + 0.05, porteeT = (e) 
 const penteE = (e, h) => {
   if (plat(e, h)) return 0;
   if (toitK(e.t, h) === "tuile") return val(h.pu, 20);
+  if (releve(e, h)) return penteF(e, h);
   const mi = HM.pa, ma = HM.pb, ht = e.t === "col" && !grosE("col", HM.R, e) && HM.petit != null ? HM.petit : HM[e.t];
   return ht == null ? ma : Math.max(mi, Math.min(ma, Math.atan(Math.max(0, ht - hBat(e, h)) / (porteeT(e) / 2)) / RD));
 };
+const METAL = 30, penteF = (e, h) => {
+  if (isN(h.pf)) return Math.max(5, Math.min(60, +h.pf));
+  const d = porteeT(e) / 2, ht = HM.ind, g = (y) => Math.atan(Math.max(0, y - HM.fa) / d) / RD, y0 = heE("ind", h) + Math.tan(HM.pb * RD) * d, mx = ht == null ? 90 : g(ht), mn = val(HM.R.pta, 0);
+  return Math.max(5, Math.min(mx, Math.max(mn, g(y0))));
+};
+const metalE = (e, h) => e.t === "ind" && toitK("ind", h) === "ardoise" && releve(e, h) && penteE(e, h) < METAL - 0.05, matE = (e, h) => metalE(e, h) ? "metal" : toitK(e.t, h);
 const hFac = (e, h) => hBat(e, h) + (plat(e, h) ? RELEVE : 0);
 const hTot = (e, h) => hBat(e, h) + (plat(e, h) ? (e.c ? val(h.he, 2.72) : 0) + RELEVE : Math.tan(penteE(e, h) * RD) * porteeT(e) / 2);
 const attE = (e) => ({ ...e, w: e.w - 2 * RETRAIT, d: e.d - 2 * RETRAIT, ...enL(e) ? { b: e.b - 2 * RETRAIT } : {} }), perduT = (e, h) => {
   const p = penteE(e, h) * RD;
-  return (HSP + (e.t === "ind" ? val(h.tc, 0.47) / Math.cos(p) : 0)) / Math.tan(p);
+  return Math.max(0, HSP + (e.t === "ind" ? val(h.tc, 0.47) / Math.cos(p) : 0) - (releve(e, h) ? HM.fa - heE("ind", h) : 0)) / Math.tan(p);
 };
 const fracT = (e, h) => plat(e, h) ? empE(attE(e)) / empE(e) : isN(h.kc) ? +h.kc / 100 : Math.max(0, 1 - 2 * perduT(e, h) / porteeT(e));
 function niveaux(R, h, kind = "col", po = kind === "col" ? val(h.ep, 16) : 10.15) {
@@ -3958,7 +3969,7 @@ function genInd1(T, R, h, o) {
   var _a;
   const base = o.base || [], { MT, SQ } = typesM(T, R, h, h.pm === "groupe");
   if (!MT.length) return { s: -1 / 0, els: [...base], n: 0, ok: false };
-  const H = MT[0].n * heE("ind", h), rv = val(R.rv, 0), rl = recLim(R, H), jn = Math.min(val(h.ja, 8), val(h.jn, 5)), vw = val(h.vw, 5), fr = h.pm !== "groupe" ? Math.max(PL_L, val(h.fr, 5.5)) : 2, ja = val(h.ja, 8), gr = Math.max(1, val(h.gr, 3)), gm = Math.min(gr, Math.max(1, val(h.gm, 2))), ec = val(h.ec, 3), part = o.part || 1, capE = empMax(T, R) * part - base.reduce((s, e) => s + (e.t === "old" ? area([e.P]) : 0), 0), obj = (_a = o.obj) != null ? _a : val(h.obj);
+  const H = hBat({ t: "ind", n: MT[0].n, c: MT[0].c }, h), rv = val(R.rv, 0), rl = recLim(R, H), jn = Math.min(val(h.ja, 8), val(h.jn, 5)), vw = val(h.vw, 5), fr = h.pm !== "groupe" ? Math.max(PL_L, val(h.fr, 5.5)) : 2, ja = val(h.ja, 8), gr = Math.max(1, val(h.gr, 3)), gm = Math.min(gr, Math.max(1, val(h.gm, 2))), ec = val(h.ec, 3), part = o.part || 1, capE = empMax(T, R) * part - base.reduce((s, e) => s + (e.t === "old" ? area([e.P]) : 0), 0), obj = (_a = o.obj) != null ? _a : val(h.obj);
   let best = null;
   if (h.pm !== "devant") best = genMail(T, R, h, { base, rv, rl, ang: o.angles || angles(T), capT: capE, obj, vm: vertMin(T, R) * (o.reg ? part : 1) - (o.reg ? T.Ag * (1 - part) : 0), reg: o.reg, ind: 1 });
   for (const th of o.angles) {
@@ -4535,6 +4546,7 @@ function bilan(T, R, h, els) {
     if (ht != null && b > ht + 0.01) add(e, `${nf1(b)} m de hauteur totale au lieu de ${nf1(ht)} m`);
     if (nv != null && e.n + (e.c ? 1 : 0) > nv) add(e, `${e.n + (e.c ? 1 : 0)} niveaux au lieu de ${nv}`);
     else if (nv != null && R.cr && e.n > nv - 1) add(e, "le dernier niveau doit être en combles ou en attique");
+    if (releve(e, h) && !metalE(e, h) && penteE(e, h) < val(R.pta, 0) - 0.05) add(e, `toit d'ardoises à ${nf1(penteE(e, h))}° au lieu de ${nf1(R.pta)}° au moins`);
   }
   const pc = (v) => nf1(v / T.A * 100) + " %", m2 = (v) => Math.round(v).toLocaleString("fr-FR") + " m²", has = B.length > 0, ck = [];
   const line = (k, n2, rule, v, ok) => ck.push({ k, n: n2, rule, v: has || k === "pt" ? v : "-", ok: rule == null ? null : ok });
@@ -4869,6 +4881,8 @@ const DEF = {
   ver: 21,
   dg: 2,
   tc: 0.47,
+  fa: 3.5,
+  pf: "",
   cg: "auto",
   or: "eo",
   mv: 15,
@@ -5021,22 +5035,24 @@ const hautC = (h) => {
   const f = (p) => TOITURE / Math.cos(p * RD) - MURF * Math.tan(p * RD);
   return PLAF + EPF + (toitK("ind", h) === "tuile" ? f(val(h.pu, 20)) : Math.max(f(35), f(60)));
 };
-const hBat = (e, h) => e.t === "ind" && !e.c && !plat(e, h) ? (e.n - 1) * heE("ind", h) + hautC(h) : e.n * heE(e.t, h);
+const facade = (R, h) => rdcS(R, h) ? Math.max(val(h.he, 2.72), Math.min(val(h.fa, 3.5), val(R.hf, val(h.fa, 3.5)))) : null;
+const releve = (e, h) => e.t === "ind" && e.c && e.n === 1 && HM.fa != null && !plat(e, h) && HM.fa > heE("ind", h) + 0.01;
+const hBat = (e, h) => releve(e, h) ? HM.fa : e.t === "ind" && !e.c && !plat(e, h) ? (e.n - 1) * heE("ind", h) + hautC(h) : e.n * heE(e.t, h);
 const RELEVE = 0.4, RETRAIT = 2, HSP = 1.8;
 const toitK = (k, h) => k === "col" ? h.toc || "tuile" : h.toi === "tuile" ? "tuile" : "ardoise", plat = (e, h) => toitK(e.t, h) === "attique";
 const grosE = (k, R, e) => (isN(R.hfg) || isN(R.hg)) && k === "col" && (!e || empE(e) > val(R.gs, 0));
 const hfR = (k, R, h, e) => {
-  const t = toitK(k, h);
+  const t = e && metalE(e, h) ? "tuile" : toitK(k, h);
   return t === "attique" ? val(R.hfT, val(R.hf)) : t === "tuile" && R.ard ? val(R.hfE, val(R.hfT, val(R.hf))) : grosE(k, R, e) ? val(R.hfg, val(R.hf)) : val(R.hf);
 };
 const htR = (k, R, h, e) => {
-  const t = toitK(k, h);
+  const t = e && metalE(e, h) ? "tuile" : toitK(k, h);
   return t === "attique" ? val(R.hT, val(R.h)) : t === "tuile" && R.ard ? val(R.hT, val(R.h)) : grosE(k, R, e) ? val(R.hg, val(R.h)) : val(R.h);
 };
 const penteMin = (R, h) => Math.max(val(h.pa, 35), val(R.pta, 0)), penteMax = (R, h) => Math.max(penteMin(R, h), Math.min(val(h.pb, 45), val(R.ptb, 90)));
 let HM = { hi: 9, col: null, ind: null, pa: 35, pb: 45, R: {} };
 const calage = (R, h) => {
-  HM = { col: htR("col", R, h), ind: htR("ind", R, h), pa: penteMin(R, h), pb: penteMax(R, h), petit: toitK("col", h) === "ardoise" ? val(R.h) : null, R, hi: heR1(R, h) };
+  HM = { col: htR("col", R, h), ind: htR("ind", R, h), pa: penteMin(R, h), pb: penteMax(R, h), petit: toitK("col", h) === "ardoise" ? val(R.h) : null, R, hi: heR1(R, h), fa: facade(R, h) };
 };
 const compl = (h) => h.cg === "oui" && (h.mi || []).some((t) => t[4] && +t[2] > 0) ? h.mi.findIndex((t) => !t[4] && +t[1] > 0) : -1, profM = (h) => Math.max(0, ...(h.mi || []).filter((t, i) => +t[2] > 0 || h.cg !== "non" && i === compl({ ...h, cg: "oui" })).map((t) => val(t[3], 0))) || 10.15;
 const heR1 = (R, h) => {
@@ -5047,14 +5063,21 @@ const axeV = (e) => e.t === "col" && !enL(e) && e.d > e.w + 0.05, porteeT = (e) 
 const penteE = (e, h) => {
   if (plat(e, h)) return 0;
   if (toitK(e.t, h) === "tuile") return val(h.pu, 20);
+  if (releve(e, h)) return penteF(e, h);
   const mi = HM.pa, ma = HM.pb, ht = e.t === "col" && !grosE("col", HM.R, e) && HM.petit != null ? HM.petit : HM[e.t];
   return ht == null ? ma : Math.max(mi, Math.min(ma, Math.atan(Math.max(0, ht - hBat(e, h)) / (porteeT(e) / 2)) / RD));
 };
+const METAL = 30, penteF = (e, h) => {
+  if (isN(h.pf)) return Math.max(5, Math.min(60, +h.pf));
+  const d = porteeT(e) / 2, ht = HM.ind, g = (y) => Math.atan(Math.max(0, y - HM.fa) / d) / RD, y0 = heE("ind", h) + Math.tan(HM.pb * RD) * d, mx = ht == null ? 90 : g(ht), mn = val(HM.R.pta, 0);
+  return Math.max(5, Math.min(mx, Math.max(mn, g(y0))));
+};
+const metalE = (e, h) => e.t === "ind" && toitK("ind", h) === "ardoise" && releve(e, h) && penteE(e, h) < METAL - 0.05, matE = (e, h) => metalE(e, h) ? "metal" : toitK(e.t, h);
 const hFac = (e, h) => hBat(e, h) + (plat(e, h) ? RELEVE : 0);
 const hTot = (e, h) => hBat(e, h) + (plat(e, h) ? (e.c ? val(h.he, 2.72) : 0) + RELEVE : Math.tan(penteE(e, h) * RD) * porteeT(e) / 2);
 const attE = (e) => ({ ...e, w: e.w - 2 * RETRAIT, d: e.d - 2 * RETRAIT, ...enL(e) ? { b: e.b - 2 * RETRAIT } : {} }), perduT = (e, h) => {
   const p = penteE(e, h) * RD;
-  return (HSP + (e.t === "ind" ? val(h.tc, 0.47) / Math.cos(p) : 0)) / Math.tan(p);
+  return Math.max(0, HSP + (e.t === "ind" ? val(h.tc, 0.47) / Math.cos(p) : 0) - (releve(e, h) ? HM.fa - heE("ind", h) : 0)) / Math.tan(p);
 };
 const fracT = (e, h) => plat(e, h) ? empE(attE(e)) / empE(e) : isN(h.kc) ? +h.kc / 100 : Math.max(0, 1 - 2 * perduT(e, h) / porteeT(e));
 function niveaux(R, h, kind = "col", po = kind === "col" ? val(h.ep, 16) : 10.15) {
@@ -7305,7 +7328,7 @@ function genInd1(T, R, h, o) {
   var _a;
   const base = o.base || [], { MT, SQ } = typesM(T, R, h, h.pm === "groupe");
   if (!MT.length) return { s: -1 / 0, els: [...base], n: 0, ok: false };
-  const H = MT[0].n * heE("ind", h), rv = val(R.rv, 0), rl = recLim(R, H), jn = Math.min(val(h.ja, 8), val(h.jn, 5)), vw = val(h.vw, 5), fr = h.pm !== "groupe" ? Math.max(PL_L, val(h.fr, 5.5)) : 2, ja = val(h.ja, 8), gr = Math.max(1, val(h.gr, 3)), gm = Math.min(gr, Math.max(1, val(h.gm, 2))), ec = val(h.ec, 3), part = o.part || 1, capE = empMax(T, R) * part - base.reduce((s, e) => s + (e.t === "old" ? area([e.P]) : 0), 0), obj = (_a = o.obj) != null ? _a : val(h.obj);
+  const H = hBat({ t: "ind", n: MT[0].n, c: MT[0].c }, h), rv = val(R.rv, 0), rl = recLim(R, H), jn = Math.min(val(h.ja, 8), val(h.jn, 5)), vw = val(h.vw, 5), fr = h.pm !== "groupe" ? Math.max(PL_L, val(h.fr, 5.5)) : 2, ja = val(h.ja, 8), gr = Math.max(1, val(h.gr, 3)), gm = Math.min(gr, Math.max(1, val(h.gm, 2))), ec = val(h.ec, 3), part = o.part || 1, capE = empMax(T, R) * part - base.reduce((s, e) => s + (e.t === "old" ? area([e.P]) : 0), 0), obj = (_a = o.obj) != null ? _a : val(h.obj);
   let best = null;
   if (h.pm !== "devant") best = genMail(T, R, h, { base, rv, rl, ang: o.angles || angles(T), capT: capE, obj, vm: vertMin(T, R) * (o.reg ? part : 1) - (o.reg ? T.Ag * (1 - part) : 0), reg: o.reg, ind: 1 });
   for (const th of o.angles) {
@@ -7882,6 +7905,7 @@ function bilan(T, R, h, els) {
     if (ht != null && b > ht + 0.01) add(e, `${nf1(b)} m de hauteur totale au lieu de ${nf1(ht)} m`);
     if (nv != null && e.n + (e.c ? 1 : 0) > nv) add(e, `${e.n + (e.c ? 1 : 0)} niveaux au lieu de ${nv}`);
     else if (nv != null && R.cr && e.n > nv - 1) add(e, "le dernier niveau doit être en combles ou en attique");
+    if (releve(e, h) && !metalE(e, h) && penteE(e, h) < val(R.pta, 0) - 0.05) add(e, `toit d'ardoises à ${nf1(penteE(e, h))}° au lieu de ${nf1(R.pta)}° au moins`);
   }
   const pc = (v) => nf1(v / T.A * 100) + " %", m2 = (v) => Math.round(v).toLocaleString("fr-FR") + " m²", has = B.length > 0, ck = [];
   const line = (k, n2, rule, v, ok) => ck.push({ k, n: n2, rule, v: has || k === "pt" ? v : "-", ok: rule == null ? null : ok });
@@ -8873,7 +8897,7 @@ function coteM(b, bat, t, l, u) {
       t(x + u * 3.3, h - u * 0.75, "Plancher " + nf(PLA * 100) + " cm", { a: "start", z: 0.9, c: co });
     }
   }
-  const y = z0 + (e.c ? he : (e.n - 1) * etg), som = T2.reduce((m, p) => p[1] > m[1] ? p : m);
+  const y = z0 + (e.c ? e.n : e.n - 1) * etg, som = T2.reduce((m, p) => p[1] > m[1] ? p : m);
   if (!e.c) {
     v(x, y, y + PLAF);
     t(x + u * 3.3, y + PLAF - u * 0.75, "Faux plafond", { a: "start", z: 0.9, c: co });
@@ -9114,7 +9138,7 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
             return p[1] + (q[1] - p[1]) * (q[0] - p[0] ? (x - p[0]) / (q[0] - p[0]) : 0);
           }
           return T2[T2.length - 1][1];
-        }, X = [x0, ...S0, x1], mi2 = libre ? -1 / 0 : z0 + he;
+        }, X = [x0, ...S0, x1], mi2 = libre ? -1 / 0 : z0 + e.n * etg;
         if (!libre) for (const h2 of [h0, h1]) for (let i = 1; i < X.length; i++) {
           const p = zt2(X[i - 1]) - h2, q = zt2(X[i]) - h2;
           if ((p - mi2) * (q - mi2) < 0) X.splice(i, 0, X[i - 1] + (X[i] - X[i - 1]) * (mi2 - p) / (q - p)), i++;
@@ -9131,7 +9155,10 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
     for (let i = 1; i <= as.ss; i++) t(mi, z0 - i * SOUS + (SOUS - PLA) / 2, "Sous-sol", { z: h * zt });
     const ft = Math.max(...T2.map((p) => p[1]));
     if (b.plat) for (const [p, q] of b.rec) t((p + q) / 2, z0 + he + (b.hf - he - RELEVE - PLA) / 2, "Attique", { z: h * Math.min(1, (q - p) / u / 5) });
-    else if (e.c && ft - z0 - he > 1.6) t(mi, z0 + he + (ft - z0 - he - (ramp ? ep : 0)) * (ramp ? 0.42 : 0.36), "Combles", { z: h * zt * 0.9 });
+    else if (e.c && ft - z0 - he > 1.6) {
+      const s = ramp ? z0 + e.n * etg : z0 + he;
+      t(mi, s + (ft - s - (ramp ? ep : 0)) * (ramp ? 0.42 : 0.36), "Combles", { z: h * zt * 0.9 });
+    }
     b.ft = ft;
     const num = o.els.filter((x) => x.t === "ind").indexOf(e) + 1;
     t(mi, ft + u * 0.95, e.t === "col" ? "Bât. " + lettre(o.els.filter((x) => x.t === "col").indexOf(e)) : (z - a > u * 5.5 ? "Maison " : "") + num, { b: 1, h: 1 });
@@ -9388,7 +9415,7 @@ const maisonDet = (o) => {
 function pageCoupeM(d, m) {
   const o = P.m[m], b = maisonDet(o), f = { x: 8, y: 8, w: 404, h: 252 }, sc = [40, 50, 75, 100].find((s) => (b.b - b.a + 5) * 1e3 / s < f.w && (b.hf + 4.2) * 1e3 / s < f.h) || 100, k = 1e3 / sc, u = 2.9 * sc / 1e3, D = dessinCoupe(o, u, { det: b }), cx = Math.max(f.w / 2 / k - 6, Math.min(D.c.L + 6 - f.w / 2 / k, (b.a + b.b) / 2)), y0 = b.as.z0 - 2, X = (x) => f.x + f.w / 2 + (x - cx) * k, Y = (y) => f.y + f.h - (y - y0) * k;
   fenetre(d, f, () => pdfO(d, D.O, X, Y, u * k / 0.3528));
-  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? "Le rampant ferme les combles." : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} Coupe de principe.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
+  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. Le rampant ferme les combles.` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} Coupe de principe.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
   return "1/" + nf(sc);
 }
 function dxfCoupe(E, o, tr) {
@@ -10154,7 +10181,7 @@ function pageGiration(d, m, g) {
   return "1/" + nf(sc);
 }
 </script>
-<script>const AXO = { az: 38, el: 37, fond: [251, 250, 247], mur: "#f4f1ea", murC: "#efe9dd", bois: "#b08a62", tuile: "#bd8467", ardoise: "#6f7882", terrasse: "#d8d4cb", rive: "#6b6e70", cadre: "#3d4144", vitre: "#6d8496", vois: "#f2f0ea", voisT: "#f7f6f2", feuille: ["#8fa85f", "#7f9a55", "#9db36d"], haie: "#7c9651", tronc: "#7b6a58", soleil: [1.3, 1.18, 1], ciel: [0.43, 0.46, 0.52] };
+<script>const AXO = { az: 38, el: 37, fond: [251, 250, 247], mur: "#f4f1ea", murC: "#efe9dd", bois: "#b08a62", tuile: "#bd8467", ardoise: "#6f7882", metal: "#8f989d", terrasse: "#d8d4cb", rive: "#6b6e70", cadre: "#3d4144", vitre: "#6d8496", vois: "#f2f0ea", voisT: "#f7f6f2", feuille: ["#8fa85f", "#7f9a55", "#9db36d"], haie: "#7c9651", tronc: "#7b6a58", soleil: [1.3, 1.18, 1], ciel: [0.43, 0.46, 0.52] };
 const axoLin = Float32Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2)), axoC = (h) => rgb(h).map((v) => axoLin[v]);
 const axoH = (a, b, c = 0) => {
   const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
@@ -10246,7 +10273,7 @@ function axoScene(els, sol, V) {
   };
   const I = els.filter((e) => e.t === "ind");
   for (const e of els) if (e.t === "col" || e.t === "ind") {
-    const t = toit(e), as = S.topo ? assise(e) : null, z0 = as ? as.z0 - sol.b : 0, he = hBat(e, HP), hf = hTot(e, HP), etg = heE(e.t, HP), F0 = axoSens(foot({ ...e, ga: 0 })), bas = (p) => Math.min(z0, sol.z(p)) - 0.3, cm = toitK(e.t, HP) === "tuile" ? AXO.tuile : AXO.ardoise, hz = (p) => {
+    const t = toit(e), as = S.topo ? assise(e) : null, z0 = as ? as.z0 - sol.b : 0, he = hBat(e, HP), hf = hTot(e, HP), etg = heE(e.t, HP), F0 = axoSens(foot({ ...e, ga: 0 })), bas = (p) => Math.min(z0, sol.z(p)) - 0.3, mt = matE(e, HP), cm = AXO[mt] || AXO.ardoise, km = mt === "metal" ? 8 : 2, hz = (p) => {
       let h = 0;
       for (const [i, q] of (enL(e) ? parts(e) : [{ ...e, ga: 0 }]).entries()) {
         const [u, v] = loc(q, p), lon = enL(e) ? i === 1 : axeV(q), tr = (lon ? q.w : q.d) / 2;
@@ -10286,7 +10313,7 @@ function axoScene(els, sol, V) {
       }, g = [lib(-1) ? 0.12 : 0, lib(1) ? 0.12 : 0], u0 = -hl - g[0], u1 = hl + g[1], ze = z0 + he - o * pe, zf = z0 + hf, th = 0.24;
       for (const s of [1, -1]) {
         const x = s * (tr + o);
-        face([at(u0, x, ze), at(u1, x, ze), at(u1, 0, zf), at(u0, 0, zf)], M(cm, 2, { o: at(u0, 0, zf), a: e.a + (lon ? Math.PI / 2 : 0) }));
+        face([at(u0, x, ze), at(u1, x, ze), at(u1, 0, zf), at(u0, 0, zf)], M(cm, km, { o: at(u0, 0, zf), a: e.a + (lon ? Math.PI / 2 : 0) }));
         face([at(u0, x, ze), at(u1, x, ze), at(u1, x, ze - 0.16), at(u0, x, ze - 0.16)], rive);
         for (const [u, k] of [[u0, g[0]], [u1, g[1]]]) if (k) face([at(u, x, ze), at(u, 0, zf), at(u, 0, zf - th), at(u, x, ze - 0.16)], rive);
         if (e.c) {
@@ -10655,6 +10682,12 @@ async function rendu3D(els, f) {
           }
         } else {
           [R, V, N] = m.c;
+          if (m.k === 8) {
+            const u = (px - m.o[0]) * Math.cos(m.a) + (py - m.o[1]) * Math.sin(m.a), q = (u / 0.5 % 1 + 1) % 1 < 0.12 ? 0.74 : 1.02;
+            R *= q;
+            V *= q;
+            N *= q;
+          }
           if (m.k === 2) {
             const c = Math.cos(m.a), z = Math.sin(m.a), dx2 = px - m.o[0], dy2 = py - m.o[1], u = dx2 * c + dy2 * z, v = Math.hypot(-dx2 * z + dy2 * c, pz - m.o[2]), ra = Math.floor(v / 0.34), co2 = Math.floor(u / 0.26 + (ra & 1) * 0.5), fv = v / 0.34 - ra;
             const q = (0.84 + 0.3 * axoH(co2, ra, m.o[0])) * (fv > 0.8 ? 0.72 : 1);
@@ -11128,11 +11161,11 @@ const H1 = (d, s, x, y, z = 13) => {
 const nomT = (l) => {
   const o = {};
   for (const e of l) {
-    const k = toitK(e.t, HP);
+    const k = matE(e, HP);
     if (k === "attique") o[k] = [0];
     else (o[k] = o[k] || []).push(Math.round(penteE(e, HP)));
   }
-  return Object.entries(o).map(([k, v]) => k === "attique" ? "terrasse, attique en retrait de " + nf(RETRAIT) + " m" : (k === "tuile" ? "tuiles à " : "ardoises à ") + [...new Set(v)].sort((a, b) => a - b).join(" et ") + "°").join(" ; ") || "-";
+  return Object.entries(o).map(([k, v]) => k === "attique" ? "terrasse, attique en retrait de " + nf(RETRAIT) + " m" : (k === "tuile" ? "tuiles à " : k === "metal" ? "toiture métallique à joint debout à " : "ardoises à ") + [...new Set(v)].sort((a, b) => a - b).join(" et ") + "°").join(" ; ") || "-";
 };
 const occ = (b) => [["Bâtiments", b.oc.bat], ["Stationnement et accès", b.oc.park], ["Voirie et cheminements", b.oc.voie], ["Jardins des maisons", b.oc.jard], ["Espaces verts communs", b.oc.vert]];
 function pageCmp(d, L) {
@@ -11832,7 +11865,7 @@ function cotes() {
 const LBL = { tuile: "tuiles", ardoise: "ardoises", attique: "attique et toit terrasse", auto: "automatique", oui: "oui", non: "non", devant: "devant les maisons", groupe: "le long des voies", eo: "jamais au nord", libre: "libre", barre: "bâtiments simples", L: "avec un immeuble en L", voie: "côté voie", fond: "au fond", gauche: "à gauche depuis la voie", droite: "à droite depuis la voie" };
 const HY = [
   { n: "Collectif", m: ["col", "mix"], l: [["toc", "Toiture", "", ["tuile", "ardoise", "attique"]], ["nb", "Nombre maximum d'immeubles", ""], ["lm", "Longueur minimale dès deux immeubles", "m"], ["fo", "Forme des immeubles", "", ["barre", "L"]], ["nc", "Niveaux (RDC compris)", "", "auto"], ["cc", "Dernier niveau en combles ou attique", "", ["auto", "oui", "non"]], ["ep", "Épaisseur maximale", "m"], ["lx", "Longueur maximale", "m"], ["ln", "Longueur minimale", "m"], ["kp", "SDP / emprise bâtie", "%"], ["ss", "Niveaux de sous-sol (parking)", ""], ["ms", "Surface par place en sous-sol", "m²"], ["stc", "Places par logement collectif", "pl.", "st"]] },
-  { n: "Maisons", m: ["ind", "mix"], l: [["tc", "Épaisseur de toiture déduite des combles", "m"], ["toi", "Toiture", "", ["ardoise", "tuile"]], ["ni", "Niveaux maximum (RDC compris)", ""], ["cg", "Compléter avec le T4 sans garage", "", ["auto", "non", "oui"]], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison sans garage", "m"], ["ja", "Profondeur du jardin", "m"], ["jn", "Jardin réduit au besoin jusqu'à", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
+  { n: "Maisons", m: ["ind", "mix"], l: [["tc", "Épaisseur de toiture déduite des combles", "m"], ["fa", "RDC + combles : façade remontée jusqu'à", "m"], ["pf", "RDC + combles : pente de toiture", "°", "auto"], ["toi", "Toiture", "", ["ardoise", "tuile"]], ["ni", "Niveaux maximum (RDC compris)", ""], ["cg", "Compléter avec le T4 sans garage", "", ["auto", "non", "oui"]], ["gm", "Maisons accolées au minimum", ""], ["gr", "Maisons accolées au maximum", ""], ["ec", "Espace entre les groupes", "m"], ["pm", "Stationnement", "", ["devant", "groupe", "auto"]], ["fr", "Profondeur devant la maison sans garage", "m"], ["ja", "Profondeur du jardin", "m"], ["jn", "Jardin réduit au besoin jusqu'à", "m"], ["kpi", "SDP / emprise bâtie", "%"], ["ksi", "Surface habitable / SDP", "%"], ["sti", "Places par maison", "pl.", "st"]] },
   { n: "Répartition du terrain", m: ["mix"], l: [["pc", "Part du terrain pour le collectif", "%"], ["pos", "Place du collectif", "", ["auto", "voie", "fond", "gauche", "droite"]]] },
   { n: "Communes aux modèles", m: ["col", "ind", "mix"], l: [["or", "Orientation des séjours", "", ["eo", "libre"]], ["mv", "Voirie admise pour un logement de plus", "m"], ["obj", "Objectif de logements", "", "aucun"], ["he", "Hauteur d'un niveau, de sol fini à sol fini", "m"], ["pu", "Pente des toits en tuiles", "°"], ["pa", "Pente minimale en ardoises", "°"], ["pb", "Pente maximale en ardoises", "°"], ["kc", "Part comptée dans les combles", "%", "auto"], ["db", "Distance entre immeubles", "m"], ["dm", "Distance entre immeuble et maison", "m"], ["vw", "Largeur des voies", "m"], ["dg", "Dégagement au bout des voies en impasse", "m"], ["im", "Impasse admise sans retournement", "m"], ["bt", "Longueur admise de part et d'autre d'un T", "m"], ["rg", "Rayon de giration intérieur", "m"], ["ch", "Largeur des cheminements piétons", "m"], ["ai", "Distance entre immeuble et voie", "m"], ["pp", "Places PMR en collectif", "%"], ["vis", "Une place visiteur pour (logements)", "", "aucune"], ["da", "Espacement des arbres le long des voies", "m"], ["pay", "Dessiner les arbres", "", "bool"], ["hai", "Dessiner les haies", "", "bool"], ["keep", "Conserver le bâti existant", "", "bool"]] }
 ];
@@ -11863,7 +11896,7 @@ function bilUI() {
   const els = cur().els, er = els.filter((e) => b.er[e.id]), loin = b.ck.find((c) => c.k === "rv" && c.ok === null && c.rule), mq = b.ck.filter((c) => c.ok === null && c.rule == null && c.k !== "st").map((c) => c.n.toLowerCase()), manque = b.req - b.pl, nv = nonVerif(), py = paysage(els);
   $("bil").innerHTML = `<h2>${NOM[P.vue]}</h2>${vieux() ? `<div class="box r">${VIEUX}</div>` : ""}${bandes() ? `<div class="box">${bandes()}</div>` : ""}${!b.n && videTxt(P.vue) ? `<div class="box r">${esc(videTxt(P.vue))}</div>` : !b.n ? `<div class="box r">Aucune implantation trouvée avec ces règles et ces hypothèses. Réduisez les reculs, l'épaisseur ou la longueur minimale, ou placez les bâtiments vous-même.</div>` : ""}
  ${er.length || manque > 0 || b.ds.ko ? `<div class="box r"><b>À reprendre</b><ul>${er.slice(0, 8).map((e) => `<li>${nomE(els, e)} : ${[...new Set(b.er[e.id])].slice(0, 3).map(esc).join(" ; ")}</li>`).join("")}${er.length > 8 ? `<li>et ${er.length - 8} autres éléments</li>` : ""}${b.ds.isole || b.ds.imp ? `<li>${b.ds.isole ? "Une voie ou un stationnement n'est pas relié à la voie publique." : "Voie en impasse : la boucler, prévoir un carrefour en T ou ajouter une aire de retournement de 18 x 18 m."}</li>` : ""}${manque > 0 ? `<li>Il manque ${manque} place${manque > 1 ? "s" : ""} de stationnement.</li>` : ""}</ul></div>` : ""}
- ${mq.length || loin || b.hyp || nv.length || b.I.some((e) => e.sh && e.n < 2) ? `<div class="box"><b>À contrôler</b><ul>${nv.length ? `<li>${nv.length} règle${nv.length > 1 ? "s" : ""} lue${nv.length > 1 ? "s" : ""} automatiquement dans le PLU et pas encore vérifiée${nv.length > 1 ? "s" : ""} : voir l'onglet Règles.</li>` : ""}${loin ? `<li>Recul sur voie : le PLU demande ${loin.rule}, le premier bâtiment est à ${loin.v}. Ce recul est à justifier auprès de la mairie.</li>` : ""}${mq.length ? `<li>Règle non renseignée, donc non vérifiée : ${mq.join(", ")}.</li>` : ""}${b.I.some((e) => e.sh && e.n < 2) ? `<li>La maison type est un R+1. La hauteur permise n'autorise qu'un niveau${b.I.some((e) => e.c) ? " et des combles : l'étage est compté à " + nf(fracT(b.I.find((e) => e.c), HP) * 100) + " %" : ""}, le plan est donc à adapter.</li>` : ""}${b.C.length && HP.toc === "attique" ? "<li>Attique : vérifier que le règlement admet un niveau en retrait au-dessus de l'acrotère.</li>" : ""}${b.hyp ? `<li>Stationnement non trouvé dans le règlement. Hypothèse : ${[b.nC ? nf(parLog("col", R(), HP), 1) + " place par logement collectif" : "", b.nI ? nf(parLog("ind", R(), HP), 1) + " par maison" : ""].filter(Boolean).join(", ")}.</li>` : ""}</ul></div>` : ""}
+ ${b.I.some((e) => metalE(e, HP)) || mq.length || loin || b.hyp || nv.length || b.I.some((e) => e.sh && e.n < 2) ? `<div class="box"><b>À contrôler</b><ul>${b.I.some((e) => metalE(e, HP)) ? "<li>Pente inférieure à 30° : maisons en toiture métallique à joint debout. Vérifiez que le PLU l'admet.</li>" : ""}${nv.length ? `<li>${nv.length} règle${nv.length > 1 ? "s" : ""} lue${nv.length > 1 ? "s" : ""} automatiquement dans le PLU et pas encore vérifiée${nv.length > 1 ? "s" : ""} : voir l'onglet Règles.</li>` : ""}${loin ? `<li>Recul sur voie : le PLU demande ${loin.rule}, le premier bâtiment est à ${loin.v}. Ce recul est à justifier auprès de la mairie.</li>` : ""}${mq.length ? `<li>Règle non renseignée, donc non vérifiée : ${mq.join(", ")}.</li>` : ""}${b.I.some((e) => e.sh && e.n < 2) ? `<li>La maison type est un R+1. La hauteur permise n'autorise qu'un niveau${b.I.some((e) => e.c) ? " et des combles : l'étage est compté à " + nf(fracT(b.I.find((e) => e.c), HP) * 100) + " %" : ""}, le plan est donc à adapter.</li>` : ""}${b.C.length && HP.toc === "attique" ? "<li>Attique : vérifier que le règlement admet un niveau en retrait au-dessus de l'acrotère.</li>" : ""}${b.hyp ? `<li>Stationnement non trouvé dans le règlement. Hypothèse : ${[b.nC ? nf(parLog("col", R(), HP), 1) + " place par logement collectif" : "", b.nI ? nf(parLog("ind", R(), HP), 1) + " par maison" : ""].filter(Boolean).join(", ")}.</li>` : ""}</ul></div>` : ""}
  ${b.n ? tb(["Règle", "Exigence", ">Projet", ""], b.ck.map((c) => [c.n, esc(c.rule || "non renseignée"), c.v, et(c)])) : ""}
  <h2>Choix de la toiture</h2>${toitTxt(b).map((t) => `<p class="mut">${esc(t)}</p>`).join("")}
  <h2>Programme</h2>${tb(["Donnée", ">Total", ...b.nC && b.nI ? [">Collectif", ">Maisons"] : []], [["Logements", b.n, b.nC, b.nI], ["Surface de plancher", nf(b.sdp) + " m²", nf(b.sdpC) + " m²", nf(b.sdpI) + " m²"], ["Surface habitable", nf(b.shab) + " m²", nf(b.shC) + " m²", nf(b.shI) + " m²"], ["Places exigées", b.req, b.reqC, b.reqI]].map((l) => b.nC && b.nI ? l : l.slice(0, 2)))}

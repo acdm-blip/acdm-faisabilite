@@ -1,6 +1,6 @@
 // Vue axonométrique du projet, en fin de dossier : rendu d'architecture calculé point par point (lumière, ombres douces, matières)
 // Projection parallèle. Chaque face ou feuillage est dessiné dans une image de profondeur ; la couleur vient ensuite, en une passe.
-const AXO={az:38,el:37,fond:[251,250,247],mur:'#f4f1ea',murC:'#efe9dd',bois:'#b08a62',tuile:'#bd8467',ardoise:'#6f7882',terrasse:'#d8d4cb',rive:'#6b6e70',cadre:'#3d4144',vitre:'#6d8496',vois:'#f2f0ea',voisT:'#f7f6f2',feuille:['#8fa85f','#7f9a55','#9db36d'],haie:'#7c9651',tronc:'#7b6a58',soleil:[1.3,1.18,1],ciel:[.43,.46,.52]};
+const AXO={az:38,el:37,fond:[251,250,247],mur:'#f4f1ea',murC:'#efe9dd',bois:'#b08a62',tuile:'#bd8467',ardoise:'#6f7882',metal:'#8f989d',terrasse:'#d8d4cb',rive:'#6b6e70',cadre:'#3d4144',vitre:'#6d8496',vois:'#f2f0ea',voisT:'#f7f6f2',feuille:['#8fa85f','#7f9a55','#9db36d'],haie:'#7c9651',tronc:'#7b6a58',soleil:[1.3,1.18,1],ciel:[.43,.46,.52]};
 const axoLin=Float32Array.from({length:256},(_,i)=>Math.pow(i/255,2.2)),axoC=h=>rgb(h).map(v=>axoLin[v]);
 const axoH=(a,b,c=0)=>{const x=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return x-Math.floor(x)};
 // bruit doux : valeurs au hasard tous les mètres, interpolées
@@ -26,7 +26,7 @@ function axoScene(els,sol,V){const F=[],B=[],M=(c,k=0,x={})=>({c:axoC(c),k,...x}
  // toit terrasse : relevé, et dalle en retrait
  const terr=(P,Q,z,h)=>{P=axoSens(P);Q=axoSens(Q);anneau([P.map(p=>[...p,z+h]),Q.map(p=>[...p,z+h])],rive);ext(Q,z,z+h,murC);face(Q.map(p=>[...p,z+.08]),gris)};
  const I=els.filter(e=>e.t==='ind');
- for(const e of els)if(e.t==='col'||e.t==='ind'){const t=toit(e),as=S.topo?assise(e):null,z0=as?as.z0-sol.b:0,he=hBat(e,HP),hf=hTot(e,HP),etg=heE(e.t,HP),F0=axoSens(foot({...e,ga:0})),bas=p=>Math.min(z0,sol.z(p))-.3,cm=toitK(e.t,HP)==='tuile'?AXO.tuile:AXO.ardoise,
+ for(const e of els)if(e.t==='col'||e.t==='ind'){const t=toit(e),as=S.topo?assise(e):null,z0=as?as.z0-sol.b:0,he=hBat(e,HP),hf=hTot(e,HP),etg=heE(e.t,HP),F0=axoSens(foot({...e,ga:0})),bas=p=>Math.min(z0,sol.z(p))-.3,mt=matE(e,HP),cm=AXO[mt]||AXO.ardoise,km=mt==='metal'?8:2,
    hz=p=>{let h=0;for(const[i,q]of(enL(e)?parts(e):[{...e,ga:0}]).entries()){const[u,v]=loc(q,p),lon=enL(e)?i===1:axeV(q),tr=(lon?q.w:q.d)/2;if(Math.abs(u)<=q.w/2+.02&&Math.abs(v)<=q.d/2+.02)h=Math.max(h,1-Math.abs(lon?u:v)/tr)}return z0+he+Math.max(0,h)*(hf-he)};
   F0.forEach((a,i)=>{const b=F0[(i+1)%F0.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
    if(t.plat)face([[...a,bas(a)],[...b,bas(b)],[...b,z0+he+RELEVE],[...a,z0+he+RELEVE]],mur);else face([[...a,bas(a)],[...b,bas(b)],[...b,hz(b)-.06],...(hz(m)>hz(a)+.05?[[...m,hz(m)-.06]]:[]),[...a,hz(a)-.06]],mur);
@@ -35,7 +35,7 @@ function axoScene(els,sol,V){const F=[],B=[],M=(c,k=0,x={})=>({c:axoC(c),k,...x}
   else if(enL(e)){t.pans.forEach((q,i)=>{const P=q.p.map(p=>[...p,hz(p)]);face(P,M(cm,2,{o:P[0],a:e.a+(i>1?Math.PI/2:0)}))})}
   else{// pans avec débord de 20 cm à l'égout, 12 cm en pignon libre, et rive visible
    const lon=axeV(e),tr=(lon?e.w:e.d)/2,hl=(lon?e.d:e.w)/2,pe=(hf-he)/tr,at=(u,x,z)=>[...(lon?glo(e,x,u):glo(e,u,x)),z],o=.2,lib=s=>{const p=lon?glo(e,0,s*(hl+.3)):glo(e,s*(hl+.3),0);return !I.some(f=>f!==e&&dRect({...f,ga:0},p)<.02)},g=[lib(-1)?.12:0,lib(1)?.12:0],u0=-hl-g[0],u1=hl+g[1],ze=z0+he-o*pe,zf=z0+hf,th=.24;
-   for(const s of[1,-1]){const x=s*(tr+o);face([at(u0,x,ze),at(u1,x,ze),at(u1,0,zf),at(u0,0,zf)],M(cm,2,{o:at(u0,0,zf),a:e.a+(lon?Math.PI/2:0)}));face([at(u0,x,ze),at(u1,x,ze),at(u1,x,ze-.16),at(u0,x,ze-.16)],rive);for(const[u,k]of[[u0,g[0]],[u1,g[1]]])if(k)face([at(u,x,ze),at(u,0,zf),at(u,0,zf-th),at(u,x,ze-.16)],rive);
+   for(const s of[1,-1]){const x=s*(tr+o);face([at(u0,x,ze),at(u1,x,ze),at(u1,0,zf),at(u0,0,zf)],M(cm,km,{o:at(u0,0,zf),a:e.a+(lon?Math.PI/2:0)}));face([at(u0,x,ze),at(u1,x,ze),at(u1,x,ze-.16),at(u0,x,ze-.16)],rive);for(const[u,k]of[[u0,g[0]],[u1,g[1]]])if(k)face([at(u,x,ze),at(u,0,zf),at(u,0,zf-th),at(u,x,ze-.16)],rive);
     // fenêtres de toit des combles habitables
     if(e.c){const n=Math.max(1,Math.floor(2*hl/3.4)),c=Math.cos(Math.atan(pe));for(let i=0;i<n;i++){const u=-hl+2*hl*(i+.5)/n,y=tr*.5,q=(du,dx,h)=>{const X=y+dx;return at(u+du,s*(X+h*Math.sin(Math.atan(pe))),z0+hf-X*pe+h*c)};face([q(-.45,-.6*c,.08),q(.45,-.6*c,.08),q(.45,.6*c,.08),q(-.45,.6*c,.08)],cadre);face([q(-.38,-.53*c,.1),q(.38,-.53*c,.1),q(.38,.53*c,.1),q(-.38,.53*c,.1)],verre)}}}}
   if(e.ga&&!t.plat){const q=garage(e),G=axoSens(foot(q));ext(G,bas,z0+GAR.h,bois);terr(G,retrait(q,.15),z0+GAR.h-.2,.2);G.forEach((a,i)=>{const b=G[(i+1)%4];if(loc(q,a)[1]>0&&loc(q,b)[1]>0){pan(a,b,.3,GAR.w-.6,z0,2.2,.03,cadre);pan(a,b,.36,GAR.w-.72,z0,2.14,.05,portail)}})}}
@@ -90,7 +90,7 @@ async function rendu3D(els,f){const sol=axoSol(),c0=bbox(T.P),ac=fleches(els).fi
  for(let j=0;j<H;j++){for(let i=0;i<W;i++){const s=j*W+i,id=C.id[s],t=C.z[s],a=(i+.5-cx)/k,bb=(cy-j-.5)/k,px=r[0]*a+U[0]*bb+D[0]*t,py=r[1]*a+U[1]*bb+D[1]*t,pz=U[2]*bb+D[2]*t;let R,V,N,lum=1,plat0=0,bril=0;if(!id){im[s*4]=fr;im[s*4+1]=fg;im[s*4+2]=fb;im[s*4+3]=255;continue}nor(id,px,py,pz);
   if(id<0){const q=B[-id-1],v=q.v*(.82+.36*axoH(Math.floor(px*9),Math.floor(py*9),Math.floor(pz*9)));R=q.c[0]*v;V=q.c[1]*v;N=q.c[2]*v}
   else{const m=F[id-1].m;if(m.k===9){const x=Math.max(0,Math.min(S2.W-1.01,(px-b[0])*S2.q-.5)),y=Math.max(0,Math.min(S2.H-1.01,(b[3]-py)*S2.q-.5)),x0=x|0,y0=y|0,u=x-x0,v=y-y0,o=(y0*S2.W+x0)*4,e=S2.W*4,d=S2.d,f=c=>(d[o+c]*(1-u)+d[o+4+c]*u)*(1-v)+(d[o+e+c]*(1-u)+d[o+e+4+c]*u)*v;const r0=f(0),g0=f(1),b0=f(2);R=Math.pow(r0/255,2.2);V=Math.pow(g0/255,2.2);N=Math.pow(b0/255,2.2);if(g0>r0+7){const q=.8+.2*axoBruit(px*.35,py*.35)+.16*axoBruit(px*2.3,py*2.3)+.16*axoH(Math.floor(px*13),Math.floor(py*13));R*=q*1.02;V*=q;N*=q*.95}else{const q=.95+.1*axoH(Math.floor(px*16),Math.floor(py*16));R*=q;V*=q;N*=q}}
-   else{[R,V,N]=m.c;if(m.k===2){const c=Math.cos(m.a),z=Math.sin(m.a),dx=px-m.o[0],dy=py-m.o[1],u=dx*c+dy*z,v=Math.hypot(-dx*z+dy*c,pz-m.o[2]),ra=Math.floor(v/.34),co2=Math.floor(u/.26+(ra&1)*.5),fv=v/.34-ra;const q=(.84+.3*axoH(co2,ra,m.o[0]))*(fv>.8?.72:1);R*=q;V*=q;N*=q}
+   else{[R,V,N]=m.c;if(m.k===8){const u=(px-m.o[0])*Math.cos(m.a)+(py-m.o[1])*Math.sin(m.a),q=((u/.5)%1+1)%1<.12?.74:1.02;R*=q;V*=q;N*=q}if(m.k===2){const c=Math.cos(m.a),z=Math.sin(m.a),dx=px-m.o[0],dy=py-m.o[1],u=dx*c+dy*z,v=Math.hypot(-dx*z+dy*c,pz-m.o[2]),ra=Math.floor(v/.34),co2=Math.floor(u/.26+(ra&1)*.5),fv=v/.34-ra;const q=(.84+.3*axoH(co2,ra,m.o[0]))*(fv>.8?.72:1);R*=q;V*=q;N*=q}
     else if(m.k===3){const n=F[id-1].n,u=px*n[1]-py*n[0],c=Math.floor(u/.14),q=(.86+.24*axoH(c,7))*(u/.14-c>.86?.7:1);R*=q;V*=q;N*=q}
     else if(m.k===4){bril=.25+.5*Math.max(0,Math.min(1,(axoBruit(px*.5+py*.5,pz*.9)-.25)*1.4))}
     else if(m.k===5){const c=pz/.45;if(c-Math.floor(c)<.07){R*=.7;V*=.7;N*=.7}}

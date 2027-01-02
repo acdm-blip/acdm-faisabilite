@@ -59,7 +59,7 @@ function pageModele(d,m){const els=P.m[m].els,b=bilan(T,R(),HP,els),f={x:8,y:8,w
  return'1/'+nf(sc)}
 const H1=(d,s,x,y,z=13)=>{tx(d,s,x,y,{z,b:1});return y+7};
 // toitures présentes, avec leur pente
-const nomT=l=>{const o={};for(const e of l){const k=toitK(e.t,HP);if(k==='attique')o[k]=[0];else(o[k]=o[k]||[]).push(Math.round(penteE(e,HP)))}return Object.entries(o).map(([k,v])=>k==='attique'?'terrasse, attique en retrait de '+nf(RETRAIT)+' m':(k==='tuile'?'tuiles à ':'ardoises à ')+[...new Set(v)].sort((a,b)=>a-b).join(' et ')+'°').join(' ; ')||'-'};
+const nomT=l=>{const o={};for(const e of l){const k=matE(e,HP);if(k==='attique')o[k]=[0];else(o[k]=o[k]||[]).push(Math.round(penteE(e,HP)))}return Object.entries(o).map(([k,v])=>k==='attique'?'terrasse, attique en retrait de '+nf(RETRAIT)+' m':(k==='tuile'?'tuiles à ':k==='metal'?'toiture métallique à joint debout à ':'ardoises à ')+[...new Set(v)].sort((a,b)=>a-b).join(' et ')+'°').join(' ; ')||'-'};
 const occ=b=>[['Bâtiments',b.oc.bat],['Stationnement et accès',b.oc.park],['Voirie et cheminements',b.oc.voie],['Jardins des maisons',b.oc.jard],['Espaces verts communs',b.oc.vert]];
 function pageCmp(d,L){const n=L.length,w=(400-10*(n-1)-10)/n;let sc=0;L.forEach((m,i)=>{const f={x:15+i*(w+10),y:26,w,h:105};sc=sc||echelle(f);tx(d,m.nom||NOM[m],f.x,21,{z:n>3?10:12,b:1});if(m.els&&!m.ok)tx(d,'Aucun immeuble '+(m.L?'en L ':'')+'ne tient sur ce terrain avec ces règles.',f.x,40,{z:9,c:RED,w});else planPdf(d,f,sc,(m.els?m:P.m[m]).els,{lab:0})});
  const rows=lignesCmp(L);table(d,15,142,[{t:'',w:90},...L.map(m=>({t:m.nom||NOM[m],w:300/n,r:1}))],rows.map(r=>[r[0],...r.slice(1).map(c=>c.ko?{s:c.s,w:1,b:1}:c.s)]),{z:9.5,max:258});return'1/'+nf(sc)}
