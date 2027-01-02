@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACDM Architecture – Études de projet</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1d2126"><!--WEB-->
+<style>/*CSS*/</style></head><body>
+<header><b>ACDM ARCHITECTURE</b><span class="sub">Études de projet</span><span class="sp"></span><span id="sav" role="status"></span>
+<button id="bHome">Mes projets</button><button id="bFile">Enregistrer un fichier</button><button id="bPdf">Dossier PDF</button><button id="bDxf">DXF</button></header>
+<aside id="side"><nav id="tabs"><button data-t="bil" class="on">Bilan</button><button data-t="hyp">Hypothèses</button><button data-t="reg">Règles</button><button data-t="prj">Projet</button></nav>
+<section id="bil" class="on"></section><section id="hyp"></section><section id="reg"></section><section id="prj"></section></aside>
+<main id="main"><div id="mods" role="tablist"><button data-m="col">Immeubles collectifs</button><button data-m="ind">Maisons groupées</button><button data-m="mix">Mixte</button><button data-m="cmp">Comparer</button></div>
+<div id="wrap"><svg id="plan" tabindex="0" role="application" aria-label="Plan masse"></svg>
+<div id="tools"><label class="tl"><span id="lToi">Toiture</span> <select id="sToi"></select></label><label class="tl" id="tFo"><span>Forme</span> <select id="sFo"></select></label><button data-add="col">+ Immeuble</button><button data-add="ind">+ Maison</button><button data-add="pk">+ Stationnement</button><button data-add="vo">+ Voie</button><button data-add="rt">+ Retournement</button><button id="bUndo" title="Ctrl+Z">Annuler</button><button id="bGen">Proposer une implantation</button></div>
+<div id="view"><button id="zP" aria-label="Agrandir">+</button><button id="zM" aria-label="Réduire">−</button><button id="zF">Tout voir</button><button id="bOrt" aria-pressed="false">Photo aérienne</button><button id="bTop" class="on" aria-pressed="true">Niveaux</button><button id="bCou" aria-pressed="false">Coupe</button><button id="bEta" aria-pressed="false">Étages</button></div>
+<div id="coupe" hidden></div><div id="insp" hidden></div><div id="busy" hidden role="status"></div></div>
+<div id="cmp" hidden></div><div id="kpi"></div></main>
+<div id="home"></div><noscript><style>main,aside,header button{display:none!important}</style><div style="padding:24px 18px;font-size:16px;line-height:1.5"><b>Cet aperçu bloque le logiciel : aucun bouton ne peut répondre.</b><br>Ouvrez ce fichier sur un ordinateur avec Chrome, Edge ou Firefox.</div></noscript><input type="file" id="fO" accept=".json" hidden><div id="toast" role="status"></div>
+<!--JS-->
+</body></html>

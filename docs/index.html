@@ -713,7 +713,7 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:22px;width:min(560
 .eh{display:flex;gap:8px;align-items:center}.eh h2{margin:0;flex:1}#etu{width:min(680px,94vw);max-height:86vh}.etl{list-style:none;margin:8px 0;padding:0}.etl li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 0}.et{flex:1;min-width:0;text-align:left;border:0;padding:7px 6px;overflow-wrap:anywhere}.et:hover{background:var(--bg)}.et .mut{display:block;font-size:12.5px}.etl .sm{margin:0;flex:none}
 </style></head><body>
 <header><img id="logoTop" alt="" hidden><b>ACDM ARCHITECTURE</b><span class="sub">Études de faisabilité</span><span class="sp"></span><span id="sav" role="status"></span>
-<button id="bEtu">Mes études</button><button id="bOpen" title="Ouvrir un fichier d'étude">Ouvrir</button><button id="bSave" title="Enregistrer l'étude dans un fichier">Enregistrer</button><button id="bCfg">Réglages</button></header>
+<button id="bPrj" title="Étudier un projet sur ce terrain : immeubles, maisons groupées ou mixte" hidden>Étudier un projet</button><button id="bEtu">Mes études</button><button id="bOpen" title="Ouvrir un fichier d'étude">Ouvrir</button><button id="bSave" title="Enregistrer l'étude dans un fichier">Enregistrer</button><button id="bCfg">Réglages</button></header>
 <aside>
 <div class="search">
  <div class="seg"><button id="mA" class="on">Adresse</button><button id="mP">N° de parcelle</button></div>
@@ -1600,14 +1600,14 @@ function zoneHead(l) {
   return null;
 }
 function topicOf(l, next, z, n2, n3) {
-  if (l.length > 150 || isToc(l)) return null;
+  if (l.length > 150 || isToc(l) || /^\((?=[^)]*\)[,.;:\s])/.test(l) && /\d ?m/.test(l)) return null;
   if (l.length < 34 && next && /^(implantation|hauteur|emprise)/i.test(l) && !/[.;:]$/.test(l)) {
     for (const w of [next, n2, n3]) {
       if (!w || w.length > 34 || /^[A-Z]/.test(w)) break;
       l += " " + w;
     }
   }
-  const n = nrm(l), num3 = /^[\s"«(]*(article\b|[ivx]{1,4}\s*[.\-–):/]|\d+(\.\d+)+\.?[a-z]?\b(?!\s*(m\b|metre|%|place|logement|niveau|cm\b|km))|\d+\s*[.\-–):/]\s*[a-z]|[a-z]\s*[.)/]\s|\d?(au|u|a|n)[a-z]{0,3}\s*[-.]?\s*\d)/.test(n) || /^\d+\s+[A-ZÀ-Ý][a-zà-ÿ]/.test(l), up = l.replace(/[^A-Za-zÀ-ÿ]/g, ""), caps = up.length > 6 && up === up.toUpperCase(), plain = /^\W{0,3}[A-ZÀ-Ý]/.test(l) && l.length < 95 && !/[.;,]$/.test(l) && !/^\W*(en cas|dans|pour|si|lorsque|toutefois|les|des|sur|sous|a l'interieur)\b/.test(n), verb = /\b(est|sont|doit|doivent|peut|peuvent|sera|seront|ne|devra|devront|fixee?|limitee?|excede)\b/.test(n);
+  const n = nrm(l), num3 = /^[\s"«(]*(article\b|[ivx]{1,4}\s*[.\-–):/]|(?:[a-z]\.)?\d+(\.\d+)+\.?[a-z]?\b(?!\s*(m\b|metre|%|place|logement|niveau|cm\b|km))|\d+\s*[.\-–):/]\s*[a-z]|[a-z]\s*[.)/]\s|\d?(au|u|a|n)[a-z]{0,3}\s*[-.]?\s*\d)/.test(n) || /^\d+\s+[A-ZÀ-Ý][a-zà-ÿ]/.test(l), up = l.replace(/[^A-Za-zÀ-ÿ]/g, ""), caps = up.length > 6 && up === up.toUpperCase(), plain = /^\W{0,3}[A-ZÀ-Ý]/.test(l) && l.length < 95 && !/[.;,]$/.test(l) && !/^\W*(en cas|dans|pour|si|lorsque|toutefois|les|des|sur|sous|a l'interieur)\b/.test(n), verb = /\b(est|sont|doit|doivent|peut|peuvent|sera|seront|ne|devra|devront|fixee?|limitee?|excede)\b/.test(n);
   if (!(caps || (num3 || plain) && !verb)) return null;
   if (FENCE.test(n) || /\b(haies?|murs?)\b/.test(n) && !/hauteur des constr/.test(n)) return "x";
   const j = num3 || caps ? n + " " + nrm(next && next.length < 70 && !/^\W*\d/.test(next) ? next : "") : n;
@@ -1627,11 +1627,26 @@ function topicOf(l, next, z, n2, n3) {
   if (/^\W*(article|section|chapitre|titre)\b/.test(n) || new RegExp("^" + ZT + "\\s*[-.]?\\s*\\d+$").test(l) || (num3 || caps) && OTHER.test(n)) return "x";
   return null;
 }
+const suite = (l, i) => i > 0 && /^[a-zà-ÿ]/.test(l[i].l) && !/[.:;]\s*$/.test(l[i - 1].l);
+let STRICT = /* @__PURE__ */ new Set();
+const vise = (zone, vz) => variants(zone).filter((v, i) => v.length >= vz.length && (!i || !STRICT.has(v.toLowerCase())));
+function stricts(sel, zone, vz) {
+  const z = variants(zone)[0].toLowerCase(), V = variants(zone).slice(1).filter((v) => v.length > vz.length).map((v) => v.toLowerCase()), o = /* @__PURE__ */ new Set(), T = [];
+  for (let i = 0; i < sel.length; i++) {
+    const x = sel[i], m = !x.f && x.l.length < 110 && !suite(sel, i) && x.l.match(TAGL);
+    if (m) T.push((m[1].match(new RegExp("\\b" + ZT + "\\b", "g")) || []).map((q) => q.toLowerCase()));
+  }
+  if (T.some((t) => t.includes(z))) {
+    for (const v of V) if (T.some((t) => t.includes(v) && t.some((q) => q !== v && q.startsWith(v)))) o.add(v);
+  }
+  return o;
+}
 const has = (t, z) => t.some((x) => x.toLowerCase() === z.toLowerCase());
 const SECSP = /existante?s?\b.{0,20}(avant|a la date)|constructions? existantes?|cas particuliers|annexes?\b|services? publics?|extensions?|clotures?/, HASV = /\d\s*(%|m\b|metres?\b)|\br\s?\+\s?\d|[≥≤]/;
 const fixNum = (l) => /\d/.test(l) ? l.replace(/(\d), (\d{2}) ?(?=m(ètres?)?\b)/g, "$1,$2 ").replace(/\b(\d{1,2}) ?m (\d{2})\b(?! ?(m|%|places?|log))/g, "$1,$2 m") : l;
+const fixTete = (l) => l.replace(/^approuvé par [^|]{3,60}\| ?\d{1,2} \S+ \d{4}(?=\S)/i, "").replace(/(\S)PLAN LOCAL D[’']URBANISME[^a-z]*$/, "$1").trim();
 const fixLig = (pages0) => {
-  const pages = pages0.map((p) => p.map(fixNum));
+  const pages = pages0.map((p) => p.map((l) => fixNum(fixTete(l))).filter(Boolean));
   let n = 0, t = 0;
   for (const p of pages) for (const l of p) {
     t++;
@@ -1653,7 +1668,7 @@ function collectT(sel, vz, zone, com) {
   const all2 = [];
   sel.forEach((x, i) => {
     var _a, _b, _c;
-    const nx = ((_a = sel[i + 1]) == null ? void 0 : _a.l) || "", ht = /\bH[FT] ?[≤=] ?\d/.test(x.l), n1 = nrm(x.l), s = x.l.length < 110 && x.l.match(TAGL), every = /^\W*([a-z\d]{1,2}([.-]\d+)*\s*[.)-]*\s+)?(dans |pour |en )?(tous les|toutes les|l'ensemble des) (sous-)?(secteurs?|zones?)\b/.test(n1), nm = x.l.length < 150 && x.l.match(/^\W*((?:[A-Z]\.)?\d+(?:\.\d+)*)\.?\s+(?!(m|mètres?)\b)\D/);
+    const nx = ((_a = sel[i + 1]) == null ? void 0 : _a.l) || "", ht = /\bH[FT] ?[≤=] ?\d/.test(x.l), n1 = nrm(x.l), s = x.l.length < 110 && !suite(sel, i) && x.l.match(TAGL), every = /^\W*([a-z\d]{1,2}([.-]\d+)*\s*[.)-]*\s+)?(dans |pour |en )?(tous les|toutes les|l'ensemble des) (sous-)?(secteurs?|zones?)\b/.test(n1), nm = x.l.length < 150 && x.l.match(/^\W*((?:[A-Z]\.)?\d+(?:\.\d+)*)\.?\s+(?!(m|mètres?)\b)\D/);
     let k = ht || (s || every) && !Object.values(TOPICS).some((t2) => t2.r.test(n1)) ? null : topicOf(x.l, nx, vz, (_b = sel[i + 2]) == null ? void 0 : _b.l, (_c = sel[i + 3]) == null ? void 0 : _c.l);
     if (FENCE.test(n1)) lf = i;
     if (k === "hau" && t !== "hau" && i - lf < 40 && !/article|construct|batiment/.test(n1)) k = "x";
@@ -1670,6 +1685,7 @@ function collectT(sel, vz, zone, com) {
     }
     if (end) return;
     if (!k) {
+      if (s) n = 0;
       if (s) tag = s[1].match(new RegExp("\\b" + ZT + "\\b", "g"));
       else if (every || /^\W*\d+(\.\d+)+(?!\d|\s*(m\b|m[èe]tres?\b|%))/.test(x.l)) tag = null;
     }
@@ -1697,19 +1713,24 @@ function collectT(sel, vz, zone, com) {
     T[t].push({ p: x.p, l: x.l, tag, sp: spd > 0, cm: cm && cm !== me });
   });
   if (all2.some((x) => FENCE.test(nrm(x.l)))) T.clo = all2;
-  const topics = {}, mine = (x) => !x.tag || !zone || variants(zone).filter((v) => v.length >= vz.length).some((v) => has(x.tag, v));
+  const topics = {}, mine = (x) => !x.tag || !zone || vise(zone, vz).some((v) => has(x.tag, v));
   for (const k in T) {
     if (T[k].filter((x) => !x.h).length < 1) continue;
     const items = [];
     let last = 0, tail = false;
     for (const x of T[k]) {
-      const own = mine(x) && !x.cm, q = items[items.length - 1], up = /^\W{0,3}[A-ZÀ-Ý]/.test(x.l);
-      if (!q || x.h || q.h || q.own !== own || x.nw || q.sp !== !!x.sp || /^\W*([-•❖▪►→◦‐–]|\d+(\.\d+)*[.)\s](?!\s*(m\b|metre|mètre|%|places?|et \d|à \d)))/.test(x.l) || /^\W*[≥≤]|^\W*(R|L[12]?|EB|EPT|HF|HT) ?[≥≤=]/.test(x.l) || /[.;:]$/.test(q.s) && up || up && last < 72 && !tail) items.push({ p: x.p, s: x.l, own, h: x.h, sp: !!x.sp });
+      const own = mine(x) && !x.cm, tg = own && x.tag && zone ? Math.max(0, ...vise(zone, vz).filter((v) => v.length > vz.length && has(x.tag, v)).map((v) => v.length)) : 0, tk = (x.tag || []).join(), q = items[items.length - 1], up = /^\W{0,3}[A-ZÀ-Ý]/.test(x.l);
+      if (!q || x.h || q.h || q.own !== own || x.nw || q.sp !== !!x.sp || /^\W*([-•❖▪►→◦‐–]|\d+(\.\d+)*[.)\s](?!\s*(m\b|metre|mètre|%|places?|et \d|à \d)))/.test(x.l) || /^\W*[≥≤]|^\W*(R|L[12]?|EB|EPT|HF|HT) ?[≥≤=]/.test(x.l) || /[.;:]$/.test(q.s) && up || up && last < 72 && !tail && !/^\(/.test(x.l)) items.push({ p: x.p, s: x.l, own, h: x.h, sp: !!x.sp, tg, tk });
       else q.s += " " + x.l;
       tail = /\b(de|du|des|la|le|les|par|pour|à|au|aux|et|ou|en|sur|d['’]|l['’])\s*$/i.test(x.l);
       last = x.l.length;
     }
-    topics[k] = items.filter((q, i, a) => !q.h || k === "clo" || a[i + 1] && !a[i + 1].h).slice(0, k === "clo" ? 4e3 : 170);
+    {
+      const a = items.filter((q, i, a2) => !q.h || k === "clo" || a2[i + 1] && !a2[i + 1].h);
+      let m = 0;
+      topics[k] = k === "clo" ? a.slice(0, 4e3) : a.filter((q) => !q.own ? m < 170 : m++ < 170);
+    }
+    ;
     if (com) {
       for (const q of topics[k]) if (q.own && !q.h && q.s.length < 700) {
         const c = " " + cn(q.s) + " ";
@@ -1717,6 +1738,7 @@ function collectT(sel, vz, zone, com) {
       }
     }
   }
+  for (const k in topics) if (k !== "clo") markBande(topics[k]);
   if (topics.hau) markLab(topics.hau);
   if (topics.sta) markSta(topics.sta);
   return topics;
@@ -1762,15 +1784,20 @@ function analyse(pages0, zone, hint, com) {
       L.push({ p: i + 1, l, z: cur, g: gen, f: (j < 4 || j >= p.length - 3) && rep.get(rk1(l)) > 7 });
     });
   });
-  let sel = [], vz = "";
+  let sel = [], vz = "", nbT = 0;
+  STRICT = /* @__PURE__ */ new Set();
   for (const v of variants(zone)) {
     if (v.length < 2 && !L.some((x) => x.z && has(x.z, v))) continue;
     const s = L.filter((x) => x.z && has(x.z, v));
-    if (s.length > 40) {
+    if (s.length <= 40) continue;
+    STRICT = /* @__PURE__ */ new Set();
+    const q = collectT(s, v, zone, com), nb = ["voi", "lim", "emp", "hau", "ptt", "sta"].filter((k) => (q[k] || []).some((x) => !x.h)).length;
+    if (!sel.length || nb >= 3 && nb > nbT + 1) {
       sel = s;
       vz = v;
-      break;
+      nbT = nb;
     }
+    if (nbT >= 3) break;
   }
   if (sel.length <= 40 && hint) {
     let ok = true;
@@ -1800,8 +1827,23 @@ function analyse(pages0, zone, hint, com) {
     const near = hint && runs.find((r) => r[0].p <= hint + 3 && r[r.length - 1].p >= hint && r.length > 60);
     sel = near || runs[0];
   }
-  const topics = collectT(sel, vz, zone, com), V = values(topics), syn = {}, from = sel[0].p, to = sel[sel.length - 1].p, renv = {};
+  STRICT = stricts(sel, zone, vz);
+  const topics = collectT(sel, vz, zone, com), grand = renvois(topics, sel, vz, zone, com), V = (markToit(topics.hau), 0) || values(topics), syn = {}, from = sel[0].p, to = sel[sel.length - 1].p, renv = {};
   for (const k in ROWS) syn[k] = synth(k, topics, V, zone, vz);
+  const toit = { n: toits(topics.hau) };
+  {
+    const x = (V.cand.rv || []).find((x2) => x2.lab === "maximum" && /compris entre/i.test(x2.ctx)), m = pick(V, "rv");
+    if (x && m && x.ctx === m.ctx) toit.rvm = x.v;
+  }
+  {
+    const l = (topics.ptt || []).filter((q) => q.own && !q.sp && /marge de recul/.test(nrm(q.s)) && /au moins \d+ ?% de leur surface/.test(nrm(q.s))).sort((a, b) => (b.tg || 0) - (a.tg || 0))[0];
+    if (l) toit.ptv = { v: +/au moins (\d+) ?%/.exec(nrm(l.s))[1], p: l.p };
+  }
+  if (grand) {
+    toit.g = { s: grand.s, t: grand.t, ...toits(grand.l) };
+    const g = toit.g;
+    if (g.hf || g.h) syn[g.hf ? "hf" : "ht"].unshift({ t: `Constructions de plus de ${g.s} m² d'emprise${g.t ? ", terrain d'au moins " + g.t + " m²" : ""} : ` + [g.hf ? hTxt([{ v: g.hf, lab: "égout" }]) : "", g.h ? hTxt([{ v: g.h, lab: "faîtage" }]) : ""].filter(Boolean).join(", "), p: grand.p, lvl: 1 });
+  }
   for (const k in ROWS) {
     const q = (topics[ROWS[k].t] || []).find((q2) => q2.own && !q2.sp && /(document|reglement|plan)s? (graphique|de zonage|des hauteurs|de secteur)|plan de p\.?l\.?u|cartographi/.test(nrm(q2.s)) && (!ROWS[k].k || ROWS[k].k.test(nrm(q2.s))));
     if (q && !(/^h[ft]$/.test(k) && FENCE.test(nrm(q.s)))) renv[k] = q.p;
@@ -1854,7 +1896,103 @@ function analyse(pages0, zone, hint, com) {
       }
     }
   }
-  return { zone, vz, from, to, topics, syn, renv, off: pageOff(pages0), ...V };
+  return { zone, vz, from, to, topics, syn, renv, toit, lv: LV, off: pageOff(pages0), ...V };
+}
+const LV = 3;
+function renvois(T, sel, vz, zone, com) {
+  let big = null;
+  const memo = {};
+  for (const k in T) {
+    if (k === "clo") continue;
+    const add = [];
+    for (const q of T[k]) {
+      if (!q.own || q.h || q.sp) continue;
+      const n = nrm(q.s);
+      if (!/regles?\b.{0,80}(defini|prevu|fixe|edict)|(memes|les) (regles|dispositions) (que|qu'en)/.test(n) || !/appliqu|applicab|memes/.test(n)) continue;
+      const m = q.s.match(new RegExp("(?:secteurs?|zones?)\\s+(" + ZT + ")\\b"));
+      if (!m || vise(zone, vz).some((v) => v.toLowerCase() === m[1].toLowerCase())) continue;
+      const sv = STRICT;
+      STRICT = stricts(sel, m[1], vz);
+      const t = memo[m[1]] = memo[m[1]] || collectT(sel, vz, m[1], com);
+      STRICT = sv;
+      const l = (t[k] || []).filter((x) => x.own && !x.h && !T[k].some((y) => y.own && y.s === x.s));
+      if (!l.length) continue;
+      const c = n.match(/emprise au sol (?:superieure|de plus|excedant)[^\d]{0,12}(\d{2,5}) ?m/);
+      if (c) {
+        if (k === "hau" && !big) {
+          const t0 = n.match(/(?:emprise fonciere|terrain|unite fonciere)[^\d]{0,30}(\d{3,6}) ?m/);
+          big = { s: +c[1], t: t0 ? +t0[1] : 0, p: l[0].p, l, ref: m[1] };
+        }
+      } else add.push(...l);
+    }
+    T[k].push(...add);
+  }
+  return big;
+}
+function markBande(l) {
+  let bs = false, tk = "";
+  for (const q of l) {
+    const n = nrm(q.s);
+    if (q.h && /^\W*(article\b|(?:[a-z]\.)?\d+\.\d)/.test(n) || q.tk !== tk) {
+      bs = false;
+      tk = q.tk;
+    }
+    if (/bande[^.,;:]{0,25}secondaire|au-dela de (la|cette) bande/.test(n)) bs = !/bande[^.,;:]{0,25}principale/.test(n) || n.search(/secondaire|au-dela/) < n.search(/principale/);
+    else if (/bande[^.,;:]{0,25}principale|pas de bande|toutes? les? bandes?/.test(n)) bs = false;
+    q.bs = bs;
+  }
+}
+function markToit(l) {
+  if (!l) return;
+  let m = "", p = false;
+  for (const q of l) {
+    if (!q.own || q.h) continue;
+    const n = nrm(q.s);
+    if (/(autres? formes?|autres materiaux|toits?[- ]terrasses?|volumes secondaires)/.test(n)) m = "a";
+    else if (/(2|deux) (pentes|pans)|ardoise/.test(n)) m = "p";
+    else if (!heights(n, q.dl).length && /annexe|secteur/.test(n)) m = "";
+    if (m === "p" && heights(n, q.dl).length) p = true;
+    q.ar = m === "a";
+  }
+  if (!p) for (const q of l) q.ar = false;
+}
+function toits(l) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  const o = {};
+  let m = null, deb = false;
+  for (const q of l || []) {
+    if (!q.own || q.h || q.sp) continue;
+    const n = nrm(q.s), H = heights(n, q.dl);
+    if (/(autres? formes?|autres materiaux|toits?[- ]terrasses?|volumes secondaires)/.test(n)) {
+      m = "a";
+    } else if (/(2|deux) (pentes|pans)|ardoise/.test(n)) {
+      m = "p";
+      const a = n.match(/(\d{2}) ?°? ?(?:et|a|-) ?(\d{2}) ?°/);
+      if (a && o.pa == null) {
+        o.pa = +a[1];
+        o.pb = +a[2];
+      }
+      if (/ardoise/.test(n) && !/tuile/.test(n)) o.ard = 1;
+    } else if (!H.length) {
+      if (/annexe|secteur/.test(n)) m = null;
+      continue;
+    }
+    if (!m) continue;
+    for (const { v, lab } of H) if (m === "p") {
+      if (/égout|façade/.test(lab)) o.hf = (_a = o.hf) != null ? _a : v;
+      else o.h = (_b = o.h) != null ? _b : v;
+    } else if (/acrotere ou (au )?faitage/.test(n)) {
+      o.ac = (_c = o.ac) != null ? _c : v;
+      o.at = (_d = o.at) != null ? _d : v;
+    } else if (lab === "égout") o.ae = (_e = o.ae) != null ? _e : v;
+    else if (lab === "acrotère") o.ac = (_f = o.ac) != null ? _f : v;
+    else if (lab) o.at = (_g = o.at) != null ? _g : v;
+    else {
+      o.ac = (_h = o.ac) != null ? _h : v;
+      o.at = (_i = o.at) != null ? _i : v;
+    }
+  }
+  return o;
 }
 const MM = "\\d+(?:[.,]\\d+)?\\s*(?:m\\b(?!\\s*[²2³])|metres?\\b(?! carre))";
 const ECO = /biotope|\bcbs\b|eco-? ?amenag|coefficient de vegetalis|coefficient de nature|\bcv\b|(non|pas) impermeab|permeab/;
@@ -1936,7 +2074,7 @@ function synthClo(T, zone, vz, alien, strict) {
 }
 const MET_H = /\d\s*(m\b|c ?m\b|metres?\b)/, MET_H2 = /(\d{1,3}(?:[.,]\d{1,2})?)\s*(m\b(?!\s*[²2³])|cm\b|centimetres?\b|metres?\b(?! carre))/g;
 function synth(k, T, V, zone, vz, strict) {
-  const R = ROWS[k], all2 = (T[R.t] || []).filter((q) => q.own), out = [], seen = /* @__PURE__ */ new Set(), vs = variants(zone).filter((v) => v.length >= vz.length).map((v) => v.toLowerCase()), mainP = new Set(R.f.flatMap((f2) => (V.cand[f2] || []).filter((c) => c.main).map((c) => c.ctx)));
+  const R = ROWS[k], all2 = (T[R.t] || []).filter((q) => q.own), out = [], seen = /* @__PURE__ */ new Set(), vs = vise(zone, vz).map((v) => v.toLowerCase()), mainP = new Set(R.f.flatMap((f2) => (V.cand[f2] || []).filter((c) => c.main).map((c) => c.ctx)));
   let intro = "", hk = "";
   const alien = (u) => {
     const l = (u.match(/\b\d?(?:AU|U|A|N)[A-Z]?[a-z]{1,3}\d?\b|\bU[A-Z]\d?\b/g) || []).filter((x) => !/^(Au|Un|Une|As|An)/.test(x)).map((x) => x.toLowerCase());
@@ -1965,7 +2103,7 @@ function synth(k, T, V, zone, vz, strict) {
     }
     if (q.sp || intro === "!" || k === "sta" && (q.bike || q.reno || q.dest === "o" && !HAB.test(n0))) continue;
     for (const u of q.s.replace(/([^A-Z\s])\.\s+(?=[A-ZÀ-Ý])/g, "$1.").replace(/(places?) (?=\d+(?:[.,]\d+)? place)/g, k === "sta" ? "$1" : "$&").replace(/ (?=(?:Hébergements?|Bureaux?|Commerces?|Artisanat|Industries?|Restauration|Hôtels?|Entrepôts?)\b)/g, k === "sta" ? "" : " ").split(/\u0001|\s;\s|;\s(?=[-–‐A-Z])|\s[•▪❖⇒‐]\s/)) {
-      const n = nrm(u).replace(/\((cf|voir|schema)[^)]*\)/g, "").replace(/,? ?(y compris|a l'exception|hors|a l'exclusion)( de| des| les| pour)* (batiments? |constructions? )?annexes?,?/g, " ").replace(SOCX, " "), m = H || k === "lim" || k === "voi" ? noBand(n) : n;
+      const n = nrm(u).replace(/\ba (un )?rez-de-chaussee(?=,| et )/g, "").replace(/\((cf|voir|schema)[^)]*\)/g, "").replace(/,? ?(y compris|a l'exception|hors|a l'exclusion)( de| des| les| pour)* (batiments? |constructions? )?annexes?,?/g, " ").replace(SOCX, " "), m = H || k === "lim" || k === "voi" ? noBand(n) : n;
       if (n.length < 4 || !R.r.test(m) && !(k === "voi" && /^\W*(soit )?(a l'alignement|en limite de (l'|d')emprise)/.test(n)) || R.k && !R.k.test(n) && !(/^\W*(ils?|elles?|cette|cet?|celle)\b/.test(n) && R.k.test(nrm(q.s))) && !(R.k.test(hk) && (k === "ptt" || !/pleine terre/.test(hk))) || DEFN.test(n) || NOISE.all.test(n) && !/^\W*[≥≤]/.test(n) || NOISE[k] && NOISE[k].test(n) || alien(u)) continue;
       let hs = null, near = 0;
       if (H) {
@@ -2001,7 +2139,8 @@ function synth(k, T, V, zone, vz, strict) {
       const key = nrm(t).replace(/≥|>/g, "sup").replace(/≤|</g, "inf").replace(/\W/g, "").slice(0, k === "sta" ? 90 : 45);
       if (!t || seen.has(key)) continue;
       seen.add(key);
-      out.push({ t, p: q.p, lvl: 1, i: out.length, sc: (/max|min|atteindre|doit|doivent|devr|au moins|exced|[≥≤]|soit|limitee?|exige|: /.test(n) ? 2 : 0) + (mainP.has(q.s.slice(0, 260)) ? 2 : 0) + (intro ? 1 : 0) + (k === "sta" && /logement|habitat|studio|\bt[12]\b/.test(n) ? 2 : 0) + (vs.some((v) => v === vs[0] && new RegExp("\\b" + v + "\\b").test(n)) ? 1 : 0) - ((k === "sta" ? /social|locatif|pret aide|plai|sauf|toutefois|derog|hebergement/ : SOFT).test(n) ? 3 : 0) - (SPEC.test(n) ? 1 : 0) - (u.length > 190 && !hs ? 1 : 0) + (H && /(faitage|totale).*(egout|facade|\bhf\b)/.test(n) && /(major|augment)/.test(n) && k === "ht" ? 4 : 0) - (H && /limites? separ|au droit|mitoyen/.test(n) ? 4 : 0) });
+      if (q.bs && !/bande/.test(nrm(t))) t = cutN("Bande secondaire : " + t, 150);
+      out.push({ t, p: q.p, lvl: 1, i: out.length, tg: q.tg || 0, sc: (/max|min|atteindre|doit|doivent|devr|au moins|exced|[≥≤]|soit|limitee?|exige|: /.test(n) ? 2 : 0) + (mainP.has(q.s.slice(0, 260)) ? 2 : 0) + (intro ? 1 : 0) + (k === "sta" && /logement|habitat|studio|\bt[12]\b/.test(n) ? 2 : 0) + (vs.some((v) => v === vs[0] && new RegExp("\\b" + v + "\\b").test(n)) ? 1 : 0) - ((k === "sta" ? /social|locatif|pret aide|plai|sauf|toutefois|derog|hebergement/ : SOFT).test(n) ? 3 : 0) - (SPEC.test(n) ? 1 : 0) - (u.length > 190 && !hs ? 1 : 0) + (H && /(faitage|totale).*(egout|facade|\bhf\b)/.test(n) && /(major|augment)/.test(n) && k === "ht" ? 4 : 0) - (H && /limites? separ|au droit|mitoyen/.test(n) ? 4 : 0) });
     }
   }
   if (H || k === "clo") {
@@ -2013,6 +2152,9 @@ function synth(k, T, V, zone, vz, strict) {
   if (H) {
     const l = (T.hau || []).filter((q) => q.own && /\bH[FT] ?[≤=] ?\d/.test(q.s)).flatMap((q) => heights(nrm(q.s)).filter((x) => HFL.includes(x.lab) === (k === "hf") && x.lab).map((x) => ({ ...x, p: q.p }))), v = [...new Set(l.map((x) => x.v))];
     if (v.length > 3) return [{ t: "De " + String(Math.min(...v)).replace(".", ",") + " à " + hTxt([{ v: Math.max(...v), lab: l[0].lab }]) + " selon le secteur ou la part d'emprise : à préciser dans le tableau du règlement", p: l[0].p, lvl: 1 }];
+  }
+  if (out.some((x) => x.tg && x.sc > 0) || H && ["hf", "h", "niv"].some((f2) => (V.cand[f2] || []).some((c) => c.main && c.tg))) {
+    for (let i = out.length; i--; ) if (!out[i].tg) out.splice(i, 1);
   }
   const lg = k === "sta" ? out.filter((x) => /logement|habitat|studio|\bt ?[1-5]\b/.test(nrm(x.t))) : out, good = (lg.length ? lg : out).filter((x) => x.sc > 0), L = (good.length || H ? good : out).sort((a, b) => b.sc - a.sc || a.i - b.i).slice(0, k === "sta" ? 5 : 3).sort((a, b) => a.i - b.i).map((x) => ({ t: x.t, p: x.p, lvl: 1 }));
   if (L.length && !(V.notes[R.t] && k !== "ev" && !L.some((x) => x.p === V.np[R.t]) && R.t !== "ptt")) return L;
@@ -2100,9 +2242,9 @@ function heights(n, dl) {
 const LAB = { "égout": "à l'égout", "acrotère": "à l'acrotère", "faîtage": "au faîtage", "totale": "hauteur totale", "façade": "en façade" }, hTxt = (l) => [...new Set(l.map((x) => String(x.v).replace(".", ",") + " m" + (x.lab ? " " + LAB[x.lab] : "")))].join(", ");
 function values(T) {
   const c = {}, notes = {}, np = {}, add = (k, v, lab, q, main) => {
-    (c[k] = c[k] || []).push({ v, lab, p: q.p, ctx: q.s.slice(0, 260), main: !!main });
+    (c[k] = c[k] || []).push({ v, lab, p: q.p, ctx: q.s.slice(0, 260), main: !!main && !q.bs, tg: q.tg || 0, ...q.bs ? { bs: 1 } : {} });
   };
-  const it = (k) => (T[k] || []).filter((q) => q.own && !q.h).map((q) => ({ ...q, n: nrm(q.s).replace(/,? ?(y compris|a l'exception|hors|a l'exclusion)( de| des| les| pour)* (batiments? |constructions? )?annexes?,?/g, " ").replace(SOCX, " ").replace(/\b(une?)\b(?= place)/g, "1").replace(/\bdeux\b/g, "2").replace(/\btrois\b(?= metre)/g, "3").replace(/\bcinq\b(?= metre)/g, "5").replace(/\((\d+)\)/g, "") })).map((q) => ({ ...q, sp: q.sp || SPEC.test(q.n) }));
+  const it = (k) => (T[k] || []).filter((q) => q.own && !q.h).map((q) => ({ ...q, n: nrm(q.s).replace(/\ba (un )?rez-de-chaussee(?=,| et )/g, "").replace(/,? ?(y compris|a l'exception|hors|a l'exclusion)( de| des| les| pour)* (batiments? |constructions? )?annexes?,?/g, " ").replace(SOCX, " ").replace(/\b(neuves?|nouvelles?) et (d'|les )?extensions?/g, "$1").replace(/\b(une?)\b(?= place)/g, "1").replace(/\bdeux\b/g, "2").replace(/\btrois\b(?= metre)/g, "3").replace(/\bcinq\b(?= metre)/g, "5").replace(/\((\d+)\)/g, "") })).map((q) => ({ ...q, sp: q.sp || SPEC.test(q.n) }));
   const NR = /(non |pas |n'est pas |sans )(reglemente|fixe|objet|de regle)|il n'est pas fixe|sans objet|neant|implantation libre|^\W*libre\W*$/;
   for (const k in T) {
     if (k === "clo") continue;
@@ -2118,12 +2260,25 @@ function values(T) {
   }
   for (const q of it("ptt")) for (const m of all(/(\d{1,3}(?:[.,]\d+)?)\s*%/g, q.n)) {
     const v = num(m[1]);
-    if (v > 0 && v <= 100) add("pt", v, "", q, !q.sp && /pleine terre|non imperm|permeab|^\W*≥/.test(q.n) && !/veget|\bcbs\b|biotope/.test(q.n));
+    if (v > 0 && v <= 100) add("pt", v, "", q, !q.sp && !/marge de recul|lineaire sur rue/.test(q.n) && /pleine terre|non imperm|permeab|^\W*≥/.test(q.n) && !/veget|\bcbs\b|biotope/.test(q.n));
     if (v > 0 && v <= 100 && /espaces? (libres?|verts?|paysag|vegetal)|jardin|plante/.test(q.n) && !/pleine terre|permeab|existant/.test(q.n)) add("ev", v, "", q, true);
   }
   for (const q of it("hau")) {
-    for (const { v, lab } of heights(noBand(q.n), q.dl)) add(HFL.includes(lab) ? "hf" : "h", v, lab, q, !q.sp && !FENCE.test(q.n) && /hauteur|egout|faitage|acrotere|\bh[ft]\b|^\W*\d/.test(q.n) && !/bande (de|d')|recul|distance|retrait de|largeur|limites? separ/.test(q.n));
-    for (const m of all(/\br\s?\+\s?(\d)(\s?\+\s?(c|a|attique|combles?)\b)?/g, q.n)) add("niv", +m[1] + 1, "R+" + m[1] + (m[2] ? "+" + m[3].toUpperCase()[0] : ""), q, !q.sp);
+    for (const { v, lab } of heights(noBand(q.n), q.dl)) add(HFL.includes(lab) ? "hf" : "h", v, lab, q, !q.sp && !q.ar && !/bande[^.,;:]{0,25}secondaire/.test(q.n) && !FENCE.test(q.n) && /hauteur|egout|faitage|acrotere|\bh[ft]\b|^\W*\d|\br ?\+ ?\d|correspondant a/.test(q.n) && !/bande (de|d')|recul|distance|retrait de|largeur|limites? separ/.test(q.n));
+    {
+      const b2 = /bande[^.,;:]{0,25}secondaire|au-dela de (la|cette) bande/.test(q.n) ? 1 : 0, NB = { un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6 };
+      let vu = false;
+      for (const m of all(/\br\s?\+\s?(\d)(\s?\+\s?(couronnement|combles?|attique|c|a)(?![a-z]))?|\br\s?\+\s?(couronnement|combles?|attique|c)(?![a-z])/g, q.n)) {
+        vu = true;
+        const e = +(m[1] || 0), c2 = m[3] || m[4];
+        add("niv", e + 1 + (c2 ? 1 : 0), (e ? "R+" + e : "R") + (c2 ? "+" + (c2.length < 2 ? c2.toUpperCase() : c2) : ""), q, !q.sp && !b2);
+      }
+      if (!vu) for (const m of all(/\b(\d|un|deux|trois|quatre|cinq|six) niveaux?\b(?! (de (la|reference)|du|altim|ngf|naturel|fini))((?: habitables?| maximum)?(?:,? (?:plus|et|\+) (?:un )?(?:niveau de |niveau en )?(combles?|attique|couronnement))?)/g, q.n)) {
+        if (!/hauteur|exced|depass|maxim|limite/.test(q.n) || /sous-?sol|stationnement|par niveau|suppl/.test(q.n)) continue;
+        const v = (NB[m[1]] || +m[1]) + (m[5] ? 1 : 0);
+        add("niv", v, v - (m[5] ? 1 : 0) + " niveau" + (v - (m[5] ? 1 : 0) > 1 ? "x" : "") + (m[5] ? "+" + m[5] : ""), q, !q.sp && !b2);
+      }
+    }
   }
   for (const k of ["voi", "lim"]) {
     const f = k === "voi" ? "rv" : "rl";
@@ -2131,15 +2286,17 @@ function values(T) {
       const sp = q.sp;
       if (k === "voi" ? /(a|sur) l'alignement|(en|sur la) limite de (l'|d')emprise/.test(q.n) && !/par rapport a l'alignement/.test(q.n) : /(en|sur|jusqu'a|jusqu'en|aux?) (une?|l'une|la|les|des|chaque|au moins)?[\w' ]{0,25}limites?\b/.test(q.n) && /implant|edifi|soit|constru|autoris/.test(q.n) && !/recul|retrait|distance/.test(q.n)) add(f, 0, k === "voi" ? "à l'alignement" : "en limite", q, !sp);
       for (const m of all(k === "voi" ? /\br\s*[≥>]=?\s*(\d+(?:[.,]\d+)?)\s*m/g : /\bl[12]?\s*[≥>]=?\s*(\d+(?:[.,]\d+)?)\s*m/g, q.n)) add(f, num(m[1]), num(m[1]) ? "minimum" : k === "voi" ? "à l'alignement" : "en limite", q, !sp);
+      const fd = k === "lim" && /fond de (parcelle|terrain)/.test(q.n) && !/laterales?/.test(q.n);
       if (k === "lim") {
         const m = q.n.match(/moitie de (la|sa) (hauteur|difference)|\bh\s*\/\s*2|l\s*[=≥>]+\s*h\s*\/\s*2/) ? 2 : q.n.match(/tiers de (la|sa) hauteur|\bh\s*\/\s*3/) ? 3 : q.n.match(/(egale?|inferieure?) a (la|sa) hauteur\b|\bl\s*=\s*h\b(?!\s*\/)/) ? 1 : 0;
         if (m) add("rh", m, m === 1 ? "hauteur entière" : "hauteur / " + m, q, !sp);
       }
+      if (k === "voi") for (const m of all(/(?:recul|retrait)[^.;]{0,25}compris entre (\d+(?:[.,]\d+)?)(?: ?m(?:etres?)?)? et (\d+(?:[.,]\d+)?) ?m/g, q.n)) add(f, num(m[1]), num(m[1]) ? "minimum" : "à l'alignement", q, !sp);
       for (const m of all(MET, q.n)) {
         const v = num(m[1]), bef = q.n.slice(Math.max(0, m.index - 75), m.index), aft = q.n.slice(m.index, m.index + 45);
         if (v < 0.5 || v > 50 || !/recul|retrait|distance|eloign|marge|inferieur|minimum|minimal|moins/.test(bef + aft) || /hauteur|longueur|profondeur|excede|lineaire/.test(bef.slice(-45).replace(/.*(recul|retrait|distance|inferieur)/, "")) || /largeur (de|du|sur|inf|sup|au)/.test(bef)) continue;
         const mx = /maxim|au plus|superieure? a|compris entre/.test(bef.slice(-40) + aft.slice(0, 25));
-        add(f, v, mx ? "maximum" : "minimum", q, !sp && !mx);
+        add(f, v, mx ? "maximum" : "minimum", q, !sp && !mx && !fd);
       }
     }
   }
@@ -2148,7 +2305,13 @@ function values(T) {
     let m;
     if (m = w.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/)) {
       if (num(m[1]) <= 100) add("cbs", num(m[1]), "", q, !q.sp);
-    } else if (m = w.match(/(?:biotope|cbs|cv|vegetalisation|nature)\b[^\d%]{0,60}(0[.,]\d+)/)) add("cbs", Math.round(num(m[1]) * 100), "", q, !q.sp);
+    } else if (m = w.match(/(?:biotope|cbs|cv|vegetalisation|nature)\b[^\d%]{0,60}(0[.,]\d+)/)) {
+      add("cbs", Math.round(num(m[1]) * 100), "", q, !q.sp);
+      if (/dont 100 ?%[^.]{0,20}pleine terre/.test(q.n)) {
+        if (c.pt) c.pt = c.pt.filter((x) => x.ctx !== q.s.slice(0, 260));
+        add("pt", Math.round(num(m[1]) * 100), "", q, !q.sp);
+      }
+    }
   }
   for (const q of it("sta")) {
     if (q.bike || q.reno || q.dest === "o" && !HAB.test(q.n)) continue;
@@ -2160,6 +2323,12 @@ function values(T) {
   }
   if (c.st && c.sm) {
     for (const x of c.sm) if (!c.st.some((y) => y.main && Math.abs(y.p - x.p) < 2)) x.main = false;
+  }
+  for (const g of [["hf", "h", "niv"], ["rl", "rh"], ["rv"], ["ces"], ["pt"], ["ev"], ["cbs"], ["st", "sm"]]) {
+    const l = g.flatMap((k) => c[k] || []);
+    if (l.some((x) => x.main && x.tg)) {
+      for (const x of l) if (!x.tg) x.main = false;
+    }
   }
   return { cand: c, notes, np };
 }
@@ -2367,7 +2536,7 @@ const addrTxt = () => {
   return ((_a = S.addr) == null ? void 0 : _a.label) || ((_b = S.parcels[0]) == null ? void 0 : _b.commune) || "";
 };
 function tx(d, s, x, y, { z = 9, b = 0, c = INK, a = "left", w, ang } = {}) {
-  d.setFont("helvetica", b ? "bold" : "normal");
+  d.setFont(d.police || "helvetica", b ? "bold" : "normal");
   d.setFontSize(z);
   d.setTextColor(...c);
   const l = w ? d.splitTextToSize(T1(s), w) : T1(s).includes("\n") ? T1(s).split("\n") : T1(s);
@@ -2561,9 +2730,9 @@ function table(d, x, y, cols, rows, { z = 8.5, max = 255, lines = 4 } = {}) {
   y += 4;
   let i = 0;
   for (const r of rows) {
-    d.setFont("helvetica", "normal");
+    d.setFont(d.police || "helvetica", "normal");
     d.setFontSize(z);
-    const cells = r.map((v, j) => (d.setFont("helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal"), d).splitTextToSize(T1(v && v.s !== void 0 ? v.s : v), cols[j].w - 3).slice(0, lines)), h = Math.max(...cells.map((c) => c.length)) * z * 0.41 + 1.6;
+    const cells = r.map((v, j) => (d.setFont(d.police || "helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal"), d).splitTextToSize(T1(v && v.s !== void 0 ? v.s : v), cols[j].w - 3).slice(0, lines)), h = Math.max(...cells.map((c) => c.length)) * z * 0.41 + 1.6;
     if (y + h > max) {
       tx(d, `+ ${rows.length - i} ligne(s), voir le logiciel`, x, y, { z: 7.5, c: RED });
       return y + 6;
@@ -2571,7 +2740,7 @@ function table(d, x, y, cols, rows, { z = 8.5, max = 255, lines = 4 } = {}) {
     cx = x;
     cells.forEach((c, j) => {
       const v = r[j];
-      d.setFont("helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal");
+      d.setFont(d.police || "helvetica", (v == null ? void 0 : v.b) ? "bold" : "normal");
       d.setFontSize(z);
       d.setTextColor(...(v == null ? void 0 : v.url) ? [30, 80, 150] : (v == null ? void 0 : v.w) ? RED : INK);
       d.text(c, cols[j].r ? cx + cols[j].w - 2 : cx, y, { align: cols[j].r ? "right" : "left" });
@@ -3476,7 +3645,7 @@ function selon(f) {
 const ESS = [["voi", "Recul sur voie", ["rv"]], ["lim", "Recul sur limites", ["rl", "rh"]], ["emp", "Emprise au sol", ["ces"]], ["hf", "Hauteur égout ou façade", ["hf"]], ["ht", "Hauteur max. ou faîtage", ["h", "niv"]], ["eco", "Surface éco-aménagée", ["cbs"]], ["ptt", "Pleine terre", ["pt"]], ["ev", "Espaces verts", ["ev"]], ["sta", "Stationnement", ["st", "sm"]]];
 const essVal = (k, F) => {
   const r = S.rules, v = F.filter((f) => r[f] !== "" && r[f] != null);
-  return v.map((f) => f === "rh" ? +r.rh === 1 ? "H" : "H/" + nf(r.rh) : f === "rv" && +r.rv === 0 ? "à l'alignement" : f === "rl" && +r.rl === 0 ? "en limite possible" : f === "st" ? nf(r.st, +r.st % 1 ? 1 : 0) + " place(s)/logement" : f === "sm" ? "1 place/" + nf(r.sm) + " m²" : f === "niv" ? nf(r.niv) + " niveaux" : nf(r[f], +r[f] % 1 ? 1 : 0) + FN[f][1]).join(", ");
+  return v.map((f) => f === "rh" ? +r.rh === 1 ? "H" : "H/" + nf(r.rh) : f === "rv" && +r.rv === 0 ? "à l'alignement" : f === "rl" && +r.rl === 0 ? "en limite possible" : f === "st" ? nf(r.st, +r.st % 1 ? 1 : 0) + " place(s)/logement" : f === "sm" ? "1 place/" + nf(r.sm) + " m²" : f === "niv" ? S.auto.niv && !S.auto.niv.pick && S.auto.niv.lab || nf(r.niv) + " niveaux" : nf(r[f], +r[f] % 1 ? 1 : 0) + FN[f][1]).join(", ");
 };
 const parType = () => {
   const l = cands("st").filter((c) => c.lab), by = {};
@@ -3580,7 +3749,7 @@ async function startRegl(force) {
   const z = (_a = S.plu) == null ? void 0 : _a.zones[0], id = run;
   if (!z) return paintReg();
   const key = [z.fic, z.code, z.part].join("|");
-  if (!force && ((_b = S.regl) == null ? void 0 : _b.key) === key && ((_c = S.regl.syn) == null ? void 0 : _c.eco) && S.regl.off != null) return paintReg();
+  if (!force && ((_b = S.regl) == null ? void 0 : _b.key) === key && ((_c = S.regl.syn) == null ? void 0 : _c.eco) && S.regl.off != null && S.regl.lv >= LV) return paintReg();
   if (S.regl && S.regl.key !== key) for (const f in S.auto) {
     delete S.auto[f];
     S.rules[f] = "";
@@ -4563,6 +4732,18 @@ $("etN").onclick = async () => {
   msg("Saisissez l'adresse ou la parcelle du nouveau terrain.");
   $("qA").focus();
 };
+if (location.protocol !== "file:") {
+  $("bPrj").hidden = false;
+  $("bPrj").onclick = async () => {
+    if (!S.parcels.length) return location.href = "projet/";
+    if (rBusy) return toast("La lecture du règlement est en cours. Attendez la fin pour reprendre toutes les règles.");
+    if (await flush() && cur.id) {
+      const id = cur.id;
+      if (dirWait) await dirSync();
+      location.href = "projet/#etude=" + (cur.id || id);
+    } else toast("L'étude n'a pas pu être sauvegardée. Cliquez sur « Enregistrer », puis ouvrez le fichier dans les études de projet.", 9e3);
+  };
+}
 render();
 recents();
 dirInit();
