@@ -4,7 +4,7 @@
 const PL_W=2.5,PL_L=5,ALLEE=5.5,RET=18; // place 2,50 x 5,00 m, recul de 5,50 m, aire de retournement 18 x 18 m
 const CARRE=35; // un immeuble en L doit tenir dans un carré de 35 m
 const DEF={
- ver:21,dg:2,cg:'auto',or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
+ ver:21,dg:2,tc:.47,cg:'auto',or:'eo',mv:15,he:2.72,kc:'',toc:'tuile',toi:'ardoise',pu:20,pa:35,pb:45,lm:30,db:16,dm:8,vw:5.5,vis:'',obj:'',keep:false,
  fo:'barre',ep:16,lx:35,ln:16,nb:4,nc:'',cc:'auto',kp:85,ks:92,ss:0,ms:30,stc:'',ty:[[0,0],[6.4,40,38,42],[8.9,40,57,63],[11.4,20,70,90],[0,0]],
  ni:2,gm:2,gr:3,ec:3,fr:5.5,ja:8,jn:5,kpi:80,ksi:93,pm:'devant',sti:'',
  // maisons : surface habitable, largeur, part, profondeur, garage. Les deux premières sont les modèles T4 R+1 de l'agence (cotes hors tout),
@@ -81,7 +81,7 @@ const penteE=(e,h)=>{if(plat(e,h))return 0;if(toitK(e.t,h)==='tuile')return val(
 const hFac=(e,h)=>hBat(e,h)+(plat(e,h)?RELEVE:0);
 const hTot=(e,h)=>hBat(e,h)+(plat(e,h)?(e.c?val(h.he,2.72):0)+RELEVE:Math.tan(penteE(e,h)*RD)*porteeT(e)/2);
 // emprise de l'attique, et part utile du dernier niveau par rapport au niveau du dessous
-const attE=e=>({...e,w:e.w-2*RETRAIT,d:e.d-2*RETRAIT,...(enL(e)?{b:e.b-2*RETRAIT}:{})}),perduT=(e,h)=>HSP/Math.tan(penteE(e,h)*RD);
+const attE=e=>({...e,w:e.w-2*RETRAIT,d:e.d-2*RETRAIT,...(enL(e)?{b:e.b-2*RETRAIT}:{})}),perduT=(e,h)=>{const p=penteE(e,h)*RD;return(HSP+(e.t==='ind'?val(h.tc,.47)/Math.cos(p):0))/Math.tan(p)}; // maisons : charpente et couverture déduites (hypothèse tc)
 const fracT=(e,h)=>plat(e,h)?empE(attE(e))/empE(e):isN(h.kc)?+h.kc/100:Math.max(0,1-2*perduT(e,h)/porteeT(e));
 function niveaux(R,h,kind='col',po=kind==='col'?val(h.ep,16):10.15){const he=kind==='ind'?heR1(R,h):val(h.he,2.72),k=toitK(kind,h),hf=hfR(kind,R,h),ht=htR(kind,R,h),nv=val(R.niv),T=k==='attique',mt=T?RELEVE:Math.tan((k==='tuile'?val(h.pu,20):penteMin(R,h))*RD)*po/2,F=v=>Math.floor(v/he+1e-6);let n=null,c=false;
  if(hf!=null)n=F(hf-(T?RELEVE:0));if(ht!=null)n=n==null?F(ht-mt):Math.min(n,F(ht-mt));if(nv!=null)n=n==null?nv-(R.cr?1:0):Math.min(n,nv-(R.cr?1:0));if(n==null)return{n,c:k!=='tuile'};n=Math.max(1,n);const libre=nv==null||n+1<=nv;

@@ -58,3 +58,5 @@ Lecture du règlement (`src/regl.js`) : le chapitre retenu doit contenir des rè
 Toiture proposée d'office (`src/projet/contexte.js`) : matériau dominant des toits voisins à 200 m (BD TOPO), sinon ardoises au nord de la Loire et tuiles au sud ; quand le PLU permet 3 m ou plus au-dessus de l'égout, combles ou attique pour les immeubles. Un choix fait à la main est gardé.
 
 Planche de giration (`src/projet/giration.js`) : après chaque plan de masse, le dossier PDF montre le demi-tour d'un véhicule de service de 9,50 m sur la chaussée dessinée. Gabarit de principe, à faire valider par les secours et la collecte. Elle ne simule ni la sortie de chaque place, ni la desserte du bout de chaque voie.
+
+Coupes et axonométrie (`coupe.js`, `axono.js`) : planchers de 22 cm, charpente et couverture des maisons de 47 cm mesurées perpendiculairement à la pente, silhouettes, coupe cotée sur une maison, vue axonométrique de chaque modèle en fin de dossier. Les 47 cm sont aussi déduits de la surface des combles des maisons (réglage « Épaisseur de toiture déduite des combles », 0 pour l'annuler).
