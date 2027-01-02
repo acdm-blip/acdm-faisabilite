@@ -8874,6 +8874,25 @@ function silhouette(k) {
   [homme, femme, marche, enfant, sac].forEach((s, i) => memS[i] = s);
   return memS[k];
 }
+function plafC(T2, ep, y, x0, x1) {
+  const zt = (x) => {
+    for (let i = 1; i < T2.length; i++) if (x <= T2[i][0] + 1e-6) {
+      const [p, q] = [T2[i - 1], T2[i]];
+      return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0] || 1);
+    }
+    return T2[T2.length - 1][1];
+  }, o = [], n = Math.ceil((x1 - x0) / 0.02);
+  let a = null;
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, k = zt(x) - ep >= y;
+    if (k && a == null) a = x;
+    if (a != null && (!k || i === n)) {
+      if (x - a > 0.6) o.push([a, x]);
+      a = null;
+    }
+  }
+  return o;
+}
 function coteM(b, bat, t, l, u) {
   b = bat.find((x2) => x2.e === b.e && Math.abs(x2.a - b.a) < 0.01);
   const { e, a, b: z, as, he } = b, z0 = as.z0, etg = heE(e.t, HP), x = a + 0.35 + u * 2.6, co = "#b3261e", tr = (x2, y0, y1) => {
@@ -8901,7 +8920,11 @@ function coteM(b, bat, t, l, u) {
   if (!e.c) {
     v(x, y, y + PLAF);
     t(x + u * 3.3, y + PLAF - u * 0.75, "Faux plafond", { a: "start", z: 0.9, c: co });
-  } else v(som[0] + u * 5, y, zt(som[0] + u * 5) - ep);
+  } else {
+    const q = plafC(T2, ep, y + PLAF, a + 0.35, z - 0.35)[0], s = q ? Math.min(q[1] - u * 1.5, som[0] + u * 5) : som[0] + u * 5;
+    v(s, y, q ? y + PLAF : zt(s) - ep);
+    if (q) t(som[0], y + PLAF + EPF + u * 0.95, "Faux plafond", { z: 0.9, c: co });
+  }
   v(z + u * 7.5, z0, z0 + he);
   {
     const s = a + (som[0] - a) * 0.52, y1 = zt(s), g = som[0] > s ? 1 : -1, n = [-Math.sin(pen) * g, Math.cos(pen)], q = [s - n[0] * TOITURE, y1 - n[1] * TOITURE];
@@ -9150,6 +9173,8 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
       bd(ep - 0.03 * k, ep, in1, in2, COU.poche);
       l(T2.map((p) => [p[0], p[1]]), "#111111", 0.2);
     } else f([...T2, ...[...T2].reverse().map((p) => [p[0], Math.max(z0 + he - 0.02, p[1] - ep)])], COU.poche);
+    const sc = z0 + e.n * etg, pfc = e.c && !b.plat ? plafC(T2, ep, sc + PLAF, in1, in2) : [];
+    for (const [p, q] of pfc) f([[p, sc + PLAF], [q, sc + PLAF], [q, sc + PLAF + EPF], [p, sc + PLAF + EPF]], COU.plaf, { c: "#111111", w: 0.08 });
     const mi = (a + z) / 2, zt = Math.min(1, (z - a) / u / 9), h = Math.min(1, etg / u / 2.6);
     for (let i = 0; i < e.n; i++) t(mi, z0 + i * etg + (libre && i === e.n - 1 ? PLAF : etg - PLA) / 2, i ? "R+" + i : "RDC  " + n2(z0), { z: h * zt });
     for (let i = 1; i <= as.ss; i++) t(mi, z0 - i * SOUS + (SOUS - PLA) / 2, "Sous-sol", { z: h * zt });
@@ -9157,7 +9182,7 @@ function dessinCoupe(o, u, { plu = true, det = null } = {}) {
     if (b.plat) for (const [p, q] of b.rec) t((p + q) / 2, z0 + he + (b.hf - he - RELEVE - PLA) / 2, "Attique", { z: h * Math.min(1, (q - p) / u / 5) });
     else if (e.c && ft - z0 - he > 1.6) {
       const s = ramp ? z0 + e.n * etg : z0 + he;
-      t(mi, s + (ft - s - (ramp ? ep : 0)) * (ramp ? 0.42 : 0.36), "Combles", { z: h * zt * 0.9 });
+      t(mi, pfc.length ? s + PLAF / 2 : s + (ft - s - (ramp ? ep : 0)) * (ramp ? 0.42 : 0.36), "Combles", { z: h * zt * 0.9 });
     }
     b.ft = ft;
     const num = o.els.filter((x) => x.t === "ind").indexOf(e) + 1;
@@ -9415,7 +9440,7 @@ const maisonDet = (o) => {
 function pageCoupeM(d, m) {
   const o = P.m[m], b = maisonDet(o), f = { x: 8, y: 8, w: 404, h: 252 }, sc = [40, 50, 75, 100].find((s) => (b.b - b.a + 5) * 1e3 / s < f.w && (b.hf + 4.2) * 1e3 / s < f.h) || 100, k = 1e3 / sc, u = 2.9 * sc / 1e3, D = dessinCoupe(o, u, { det: b }), cx = Math.max(f.w / 2 / k - 6, Math.min(D.c.L + 6 - f.w / 2 / k, (b.a + b.b) / 2)), y0 = b.as.z0 - 2, X = (x) => f.x + f.w / 2 + (x - cx) * k, Y = (y) => f.y + f.h - (y - y0) * k;
   fenetre(d, f, () => pdfO(d, D.O, X, Y, u * k / 0.3528));
-  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. Le rampant ferme les combles.` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} Coupe de principe.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
+  tx(d, `Niveaux de ${nf(heE("ind", HP), 2)} m de sol fini à sol fini, planchers de ${nf(PLA * 100)} cm, charpente et couverture de ${nf(TOITURE * 100)} cm mesurées perpendiculairement à la pente (${nf(penteE(b.e, HP))}°). ${b.e.c ? `Façade à ${nf(b.he, 2)} m à l'égout. ${plafC(b.toit, TOITURE / Math.cos(penteE(b.e, HP) * RD), b.as.z0 + b.e.n * heE("ind", HP) + PLAF, b.a + 0.35, b.b - 0.35).length ? `Faux plafond à ${nf(PLAF, 2)} m dans les combles.` : `Combles trop bas pour un faux plafond à ${nf(PLAF, 2)} m.`}` : `Faux plafond à ${nf(PLAF, 2)} m à l'étage, toiture relevée en conséquence : égout à ${nf(b.he, 2)} m.`} Coupe de principe.`, f.x + 2, 267, { z: 7.5, w: f.w - 4, c: GR });
   return "1/" + nf(sc);
 }
 function dxfCoupe(E, o, tr) {

@@ -64,3 +64,5 @@ Coupes et axonométrie (`coupe.js`, `axono.js`) : planchers de 22 cm, charpente 
 Maisons R+1 : faux plafond à 2,50 m à l'étage, toiture relevée en conséquence (égout à 5,60 m en ardoises, 5,64 m en tuiles à 20°) ; la pente des ardoises baisse si le faîtage atteint le maximum du PLU. La vue axonométrique est une image calculée, insérée en fin de dossier.
 
 Maisons en RDC + combles : la façade monte à 3,50 m à l'égout quand le PLU le permet, et la pente diminue pour garder à peu près la même hauteur au faîtage, sans passer sous la pente minimale du PLU. Sous 30°, la toiture devient métallique à joint debout et le bilan demande de vérifier que le PLU l'admet. Hauteur de façade et pente se règlent dans « Hypothèses ».
+
+Combles aménagés (maisons et immeubles) : les coupes montrent un faux plafond à 2,50 m, là où la toiture le permet.
